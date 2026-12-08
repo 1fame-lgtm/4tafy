@@ -58,7 +58,7 @@ jobs:
           flutter analyze --no-fatal-infos
           flutter test test/widget_test.dart
 
-      - name: Compilation (sans signature : SideStore / AltStore signent à l'installation)
+      - name: "Compilation (sans signature, SideStore / AltStore signent à l'installation)"
         working-directory: ios_app
         run: |
           flutter build ios --release --no-codesign \
