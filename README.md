@@ -5,6 +5,11 @@ Importe tes sons depuis **YouTube, YouTube Music, Spotify, TikTok, SoundCloud, B
 (et ~1000 autres sites) ou depuis tes **fichiers MP3 / FLAC / WAV / OGG / M4A**, puis écoute-les hors-ligne
 dans une interface entièrement personnalisable.
 
+## Sur iPhone
+
+4tafy existe aussi en app iPhone (dossier `ios_app/`, mêmes fonctions), installable gratuitement avec SideStore ou
+AltStore et mise à jour automatiquement à chaque release : voir **[IPHONE.md](IPHONE.md)**.
+
 ## Fonctionnalités
 
 - **Import par lien** : colle un ou plusieurs liens (un par ligne)

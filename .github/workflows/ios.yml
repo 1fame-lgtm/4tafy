@@ -1,0 +1,105 @@
+# App iPhone : à chaque release GitHub, compile 4tafy.ipa sur un Mac de GitHub, l'ajoute à la release (à côté de
+# l'installateur PC) et met à jour la source SideStore / AltStore (altstore/source.json) → mise à jour automatique.
+# Un push dans ios_app/ compile aussi l'app (fichier dans les « Artifacts » de l'action), sans rien publier.
+name: App iPhone (IPA)
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release où ajouter l'IPA (vide = simple essai de compilation)"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths: ["ios_app/**", ".github/workflows/ios.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-${{ github.event.release.tag_name || inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      - name: Numéro de version
+        id: v
+        shell: bash
+        run: |
+          TAG="${{ github.event.release.tag_name || inputs.tag }}"
+          NUM=$(echo "$TAG" | grep -oE '[0-9]+(\.[0-9]+){0,2}' | head -1 || true)
+          if [ -z "$NUM" ]; then NUM="0.0.${{ github.run_number }}"; fi
+          while [ "$(echo "$NUM" | tr -cd '.' | wc -c)" -lt 2 ]; do NUM="$NUM.0"; done
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$NUM" >> "$GITHUB_OUTPUT"
+          echo "Version de l'app : $NUM (release : ${TAG:-aucune})"
+
+      - name: Dépendances
+        working-directory: ios_app
+        run: flutter pub get
+
+      - name: Vérifications
+        working-directory: ios_app
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test test/widget_test.dart
+
+      - name: Compilation (sans signature : SideStore / AltStore signent à l'installation)
+        working-directory: ios_app
+        run: |
+          flutter build ios --release --no-codesign \
+            --build-name "${{ steps.v.outputs.version }}" --build-number "${{ github.run_number }}"
+
+      - name: Fichier .ipa
+        working-directory: ios_app
+        run: |
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa && zip -qry 4tafy.ipa Payload
+          ls -l 4tafy.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 4tafy-ipa-${{ steps.v.outputs.version }}
+          path: ios_app/build/ipa/4tafy.ipa
+          retention-days: 30
+
+      - name: Ajout à la release
+        if: steps.v.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ steps.v.outputs.tag }}" ios_app/build/ipa/4tafy.ipa --clobber --repo "${{ github.repository }}"
+
+      - name: Source SideStore / AltStore
+        if: steps.v.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
+          VERSION: ${{ steps.v.outputs.version }}
+          BUILD: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
+        run: |
+          cp ios_app/build/ipa/4tafy.ipa "$RUNNER_TEMP/4tafy.ipa"
+          gh release view "$TAG" --repo "$REPO" --json body -q .body > "$RUNNER_TEMP/notes.txt" || true
+          git fetch origin main
+          git checkout -f -B main origin/main
+          python3 .github/scripts/update_source.py "$RUNNER_TEMP/4tafy.ipa" "$RUNNER_TEMP/notes.txt"
+          git add altstore/source.json
+          if git diff --cached --quiet; then echo "Source déjà à jour"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Source iPhone : 4tafy $VERSION"
+          git push origin main

@@ -1,0 +1,28 @@
+{
+  "name": "4tafy",
+  "identifier": "app.fourtafy.source",
+  "subtitle": "Lecteur de musique 4tafy pour iPhone",
+  "description": "Source officielle de 4tafy : l'app se met à jour toute seule dans SideStore / AltStore à chaque nouvelle version publiée sur GitHub.",
+  "iconURL": "https://raw.githubusercontent.com/1fame-lgtm/4tafy/main/altstore/icon.png",
+  "website": "https://github.com/1fame-lgtm/4tafy",
+  "tintColor": "#12a98c",
+  "apps": [
+    {
+      "name": "4tafy",
+      "bundleIdentifier": "app.fourtafy.fourtafy",
+      "developerName": "1fame-lgtm",
+      "subtitle": "Ta musique, tes playlists, tes paroles.",
+      "localizedDescription": "Lecteur de musique : ajoute des sons depuis la recherche, YouTube, Spotify ou Deezer, range-les en playlists, écoute hors connexion. Paroles karaoké, égaliseur, mode scène, versions Studio (slowed, nightcore, 8D), Wrapped, nouveautés de tes artistes.",
+      "iconURL": "https://raw.githubusercontent.com/1fame-lgtm/4tafy/main/altstore/icon.png",
+      "tintColor": "#12a98c",
+      "category": "entertainment",
+      "screenshotURLs": [],
+      "versions": [],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}
