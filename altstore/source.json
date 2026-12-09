@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.13.0",
+          "buildVersion": "5",
+          "date": "2026-12-09T18:30:04Z",
+          "localizedDescription": "## Nouveautés de la 1.13\n\n**Tes playlists du PC sur l'iPhone** : clic droit sur une playlist → « Envoyer vers l'iPhone ». Scanne le QR code avec l'appareil photo de l'iPhone : les sons sont copiés par le Wi-Fi, sans compte ni serveur en ligne. Les sons WebM / Opus de YouTube sont convertis en MP3 par le PC au passage (pas besoin de les retélécharger sur l'iPhone).\n\n**Tuto « 4tafy sur iPhone »** : une petite bannière sur l'Accueil ouvre un guide pas à pas pour installer l'app (AltStore), avec les solutions quand ça bloque.\n\n**Playlists Spotify en entier** : plus de limite à 100 titres avec ta clé Spotify gratuite (PC : Paramètres → Imports ; iPhone : Réglages → Import).\n\n**Plus rapide** : 4 sons téléchargés à la fois (réglable sur PC). Sur iPhone, les sons YouTube sont téléchargés par petits morceaux en parallèle.\n\n**PC plus simple** : bouton « Ajouter » en haut à droite (lien copié, fichiers, dossier, playlist), Ctrl+V n'importe où importe le lien copié, menu de gauche regroupé (Ma musique / Outils), fondu entre les pages.\n\n## Fichiers\n\n- `4tafy-Setup-1.13.exe` : installateur Windows (les 4tafy déjà installés proposent la mise à jour tout seuls).\n- `4tafy.zip` : code source (mise à jour de la version Python).\n- `4tafy.ipa` : app iPhone (ajoutée quelques minutes après la publication ; AltStore la propose tout seul).",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.13/4tafy.ipa",
+          "size": 8923709,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.12.0",
           "buildVersion": "3",
           "date": "2026-12-08T21:29:56Z",
@@ -32,11 +41,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.12.0",
-      "versionDate": "2026-12-08T21:29:56Z",
-      "versionDescription": "## Nouveautés de la 1.12\n\n**4tafy sur iPhone** : une app iPhone avec les mêmes fonctions (bibliothèque, playlists, recherche, paroles en karaoké, égaliseur, mode scène, Studio, statistiques, Wrapped). Le fichier `4tafy.ipa` est ajouté à cette release automatiquement. Installation et mises à jour automatiques avec SideStore ou AltStore : voir [IPHONE.md](https://github.com/1fame-lgtm/4tafy/blob/main/IPHONE.md).\n\n**Sortie haute qualité** : tous les sons passent par la chaîne 4tafy (48 kHz, 32 bits flottants), même sans effet. À fort volume, plus de saturation : les crêtes sont adoucies. Aux volumes normaux, rien n'est touché.\n\n**Plus aucun clic** : pause, reprise et changement de son en fondu. Après une longue pause, la sortie son se ferme et le PC peut se mettre en veille.\n\n## Aussi dans cette version (1.11)\n\n- **Beaucoup plus de paroles** : recherche plus fine, Genius en secours, les versions Studio reprennent les paroles de l'original. « Caler les paroles » et « Ajouter les paroles » quand il n'y a pas de minutage.\n- **Qualité audio au maximum** : son en direct en 48 kHz / 32 bits flottants ; Paramètres → Qualité audio → « Améliorer » re-télécharge en Opus les anciens sons en AAC 128 kb/s.\n- **Suivre des artistes** : bouton Suivre, leurs sorties en tête de l'accueil, notification quand un nouveau son sort.\n\n## Fichiers\n\n- `4tafy-Setup-1.12.exe` : installateur Windows (les 4tafy déjà installés proposent la mise à jour tout seuls).\n- `4tafy.zip` : code source (mise à jour de l",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.12/4tafy.ipa",
-      "size": 8880069
+      "version": "1.13.0",
+      "versionDate": "2026-12-09T18:30:04Z",
+      "versionDescription": "## Nouveautés de la 1.13\n\n**Tes playlists du PC sur l'iPhone** : clic droit sur une playlist → « Envoyer vers l'iPhone ». Scanne le QR code avec l'appareil photo de l'iPhone : les sons sont copiés par le Wi-Fi, sans compte ni serveur en ligne. Les sons WebM / Opus de YouTube sont convertis en MP3 par le PC au passage (pas besoin de les retélécharger sur l'iPhone).\n\n**Tuto « 4tafy sur iPhone »** : une petite bannière sur l'Accueil ouvre un guide pas à pas pour installer l'app (AltStore), avec les solutions quand ça bloque.\n\n**Playlists Spotify en entier** : plus de limite à 100 titres avec ta clé Spotify gratuite (PC : Paramètres → Imports ; iPhone : Réglages → Import).\n\n**Plus rapide** : 4 sons téléchargés à la fois (réglable sur PC). Sur iPhone, les sons YouTube sont téléchargés par petits morceaux en parallèle.\n\n**PC plus simple** : bouton « Ajouter » en haut à droite (lien copié, fichiers, dossier, playlist), Ctrl+V n'importe où importe le lien copié, menu de gauche regroupé (Ma musique / Outils), fondu entre les pages.\n\n## Fichiers\n\n- `4tafy-Setup-1.13.exe` : installateur Windows (les 4tafy déjà installés proposent la mise à jour tout seuls).\n- `4tafy.zip` : code source (mise à jour de la version Python).\n- `4tafy.ipa` : app iPhone (ajoutée quelques minutes après la publication ; AltStore la propose tout seul).",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.13/4tafy.ipa",
+      "size": 8923709
     }
   ],
   "news": []
