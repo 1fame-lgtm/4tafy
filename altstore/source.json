@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.14.0",
+          "buildVersion": "7",
+          "date": "2026-12-09T19:32:46Z",
+          "localizedDescription": "## 4tafy 1.14\n\n**Partager une playlist avec un lien**\n- Clic droit sur une playlist → « Partager la playlist » : un lien à envoyer à qui tu veux (WhatsApp, SMS, Discord…), ou un QR code pour les playlists courtes.\n- Sur iPhone, le lien ouvre 4tafy et ajoute la playlist. Sur PC, colle-le dans 4tafy (Ctrl+V).\n- La playlist est rangée dans le lien lui-même : rien à mémoriser, aucun serveur, le PC d'origine n'a pas besoin d'être allumé. Les sons sont retrouvés sur YouTube.\n- L'envoi par le Wi-Fi vers ton propre iPhone reste disponible (clic droit → « Envoyer vers mon iPhone (Wi-Fi) »).\n\n**Paramètres plus clairs (PC)**\n- Une carte par sujet : Général, Lecture, Sortie du son, Qualité audio, Imports, Spotify, Mises à jour, iPhone, Stockage.\n- Chaque réglage sur sa ligne, avec une explication courte et un interrupteur.\n\n**Installation** : télécharge `4tafy-Setup-1.14.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul. Sur iPhone, AltStore propose la mise à jour.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.14/4tafy.ipa",
+          "size": 8924914,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.13.0",
           "buildVersion": "5",
           "date": "2026-12-09T18:30:04Z",
@@ -41,11 +50,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.13.0",
-      "versionDate": "2026-12-09T18:30:04Z",
-      "versionDescription": "## Nouveautés de la 1.13\n\n**Tes playlists du PC sur l'iPhone** : clic droit sur une playlist → « Envoyer vers l'iPhone ». Scanne le QR code avec l'appareil photo de l'iPhone : les sons sont copiés par le Wi-Fi, sans compte ni serveur en ligne. Les sons WebM / Opus de YouTube sont convertis en MP3 par le PC au passage (pas besoin de les retélécharger sur l'iPhone).\n\n**Tuto « 4tafy sur iPhone »** : une petite bannière sur l'Accueil ouvre un guide pas à pas pour installer l'app (AltStore), avec les solutions quand ça bloque.\n\n**Playlists Spotify en entier** : plus de limite à 100 titres avec ta clé Spotify gratuite (PC : Paramètres → Imports ; iPhone : Réglages → Import).\n\n**Plus rapide** : 4 sons téléchargés à la fois (réglable sur PC). Sur iPhone, les sons YouTube sont téléchargés par petits morceaux en parallèle.\n\n**PC plus simple** : bouton « Ajouter » en haut à droite (lien copié, fichiers, dossier, playlist), Ctrl+V n'importe où importe le lien copié, menu de gauche regroupé (Ma musique / Outils), fondu entre les pages.\n\n## Fichiers\n\n- `4tafy-Setup-1.13.exe` : installateur Windows (les 4tafy déjà installés proposent la mise à jour tout seuls).\n- `4tafy.zip` : code source (mise à jour de la version Python).\n- `4tafy.ipa` : app iPhone (ajoutée quelques minutes après la publication ; AltStore la propose tout seul).",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.13/4tafy.ipa",
-      "size": 8923709
+      "version": "1.14.0",
+      "versionDate": "2026-12-09T19:32:46Z",
+      "versionDescription": "## 4tafy 1.14\n\n**Partager une playlist avec un lien**\n- Clic droit sur une playlist → « Partager la playlist » : un lien à envoyer à qui tu veux (WhatsApp, SMS, Discord…), ou un QR code pour les playlists courtes.\n- Sur iPhone, le lien ouvre 4tafy et ajoute la playlist. Sur PC, colle-le dans 4tafy (Ctrl+V).\n- La playlist est rangée dans le lien lui-même : rien à mémoriser, aucun serveur, le PC d'origine n'a pas besoin d'être allumé. Les sons sont retrouvés sur YouTube.\n- L'envoi par le Wi-Fi vers ton propre iPhone reste disponible (clic droit → « Envoyer vers mon iPhone (Wi-Fi) »).\n\n**Paramètres plus clairs (PC)**\n- Une carte par sujet : Général, Lecture, Sortie du son, Qualité audio, Imports, Spotify, Mises à jour, iPhone, Stockage.\n- Chaque réglage sur sa ligne, avec une explication courte et un interrupteur.\n\n**Installation** : télécharge `4tafy-Setup-1.14.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul. Sur iPhone, AltStore propose la mise à jour.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.14/4tafy.ipa",
+      "size": 8924914
     }
   ],
   "news": []
