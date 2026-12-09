@@ -30,7 +30,7 @@ class _SearchPageState extends State<SearchPage> {
   List<OnlinePlaylist> lists = [];
   int _seq = 0;
 
-  bool get isLink => RegExp(r'^https?://|(youtu\.be|youtube\.com|spotify\.com|deezer\.com|deezer\.page)', caseSensitive: false)
+  bool get isLink => RegExp(r'^(https?|fourtafy)://|(youtu\.be|youtube\.com|spotify\.com|deezer\.com|deezer\.page)', caseSensitive: false)
       .hasMatch(q.trim());
 
   void _changed(String v) {

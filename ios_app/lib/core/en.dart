@@ -305,6 +305,9 @@ const Map<String, String> en = {
   "Recevoir du PC": "Receive from PC",
   "Copie tes playlists du PC sur ton iPhone, sans compte ni serveur.":
       "Copy your playlists from the PC to your iPhone, no account or server needed.",
+  "« {} » : {} sons en cours d'ajout": "\"{}\": adding {} songs",
+  "Lien de partage abîmé (incomplet ?) : recopie-le en entier": "Broken share link (incomplete?): copy it again in full",
+  "Playlist partagée": "Shared playlist",
   "Sur le PC, fais un clic droit sur une playlist, puis « Envoyer vers l'iPhone ».": "On the PC, right-click a playlist, then \"Send to iPhone\".",
   "Scanne le QR code avec l'appareil photo de l'iPhone (même Wi-Fi que le PC).":
       "Scan the QR code with the iPhone camera (same Wi-Fi as the PC).",

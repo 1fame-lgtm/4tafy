@@ -17,6 +17,7 @@ import 'core/theme.dart';
 import 'services/extras.dart';
 import 'services/importer.dart';
 import 'services/pc_sync.dart';
+import 'services/share_link.dart';
 import 'services/spotify.dart';
 import 'ui/add_menu.dart';
 import 'ui/home.dart';
@@ -48,6 +49,8 @@ Future<void> main() async {
   final first = WidgetsBinding.instance.platformDispatcher.defaultRouteName;
   if (PcLink.parse(first) != null) {
     WidgetsBinding.instance.addPostFrameCallback((_) => openReceive(PcLink.parse(first)));
+  } else if (SharedPlaylist.isShare(first)) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_openShared(first)));
   }
   unawaited(player.restoreSession());
   unawaited(backgroundChecks());
@@ -55,11 +58,26 @@ Future<void> main() async {
 
 final _links = _LinkObserver();
 
+/// Lien de partage d'une playlist ouvert (envoyé par un ami ou scanné) : la playlist s'ajoute à la bibliothèque.
+Future<void> _openShared(String link) async {
+  try {
+    toast(await importer.addLink(link));
+    selectTab?.call(2);
+  } catch (e) {
+    toast(e.toString().replaceFirst('Exception: ', ''));
+  }
+}
+
 /// Liens ouverts pendant que l'app tourne (QR code du PC scanné avec l'appareil photo).
 class _LinkObserver with WidgetsBindingObserver {
   @override
   Future<bool> didPushRouteInformation(RouteInformation routeInformation) async {
-    final link = PcLink.parse(routeInformation.uri.toString());
+    final text = routeInformation.uri.toString();
+    if (SharedPlaylist.isShare(text)) {
+      unawaited(_openShared(text));
+      return true;
+    }
+    final link = PcLink.parse(text);
     if (link == null) return false;
     openReceive(link);
     return true;

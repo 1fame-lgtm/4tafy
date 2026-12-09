@@ -13,6 +13,7 @@ import '../core/norm.dart';
 import '../core/paths.dart';
 import 'deezer.dart';
 import 'net.dart';
+import 'share_link.dart';
 import 'spotify.dart';
 import 'youtube.dart';
 
@@ -170,6 +171,18 @@ class Importer extends ChangeNotifier {
   /// Un lien collé : YouTube (vidéo / playlist), Spotify, Deezer. Renvoie un message pour l'utilisateur.
   Future<String> addLink(String url, {String? playlistId, bool newPlaylist = true}) async {
     url = url.trim();
+    final shared = SharedPlaylist.parse(url);
+    if (shared != null) {   // lien de partage 4tafy : la playlist est dans le lien
+      final first = shared.tracks.where((t) => t.videoId.isNotEmpty).firstOrNull;
+      final pid = newPlaylist ? _playlistFor(shared.name, first == null ? '' : videoThumb(first.videoId)) : playlistId;
+      for (final t in shared.tracks) {
+        final vid = t.videoId.isEmpty ? null : t.videoId;
+        add(ImportJob(title: t.title, artist: t.artist, duration: t.duration, videoId: vid, source: 'youtube',
+            sourceId: vid == null ? '' : 'Youtube:$vid', playlistId: pid,
+            key: vid == null ? '${t.artist} - ${t.title}' : 'Youtube:$vid'));
+      }
+      return trf('« {} » : {} sons en cours d\'ajout', [shared.name, shared.tracks.length]);
+    }
     if (url.contains('spotify')) {
       final (name, cover, tracks, cut) = await spotifyFetch(url);
       final pid = tracks.length > 1 && newPlaylist ? _playlistFor(name, cover) : playlistId;

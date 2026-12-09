@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Playlist partagée · 4tafy</title>
+<style>
+  :root { --bg:#060b14; --card:#0f1a2b; --txt:#eef3fa; --sub:#8fa6bf; --acc:#2ee6b0; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;
+         background:var(--bg); color:var(--txt); font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  main { width:100%; max-width:440px; background:var(--card); border-radius:20px; padding:28px 24px; }
+  .brand { color:var(--acc); font-weight:700; letter-spacing:.2px; font-size:14px; }
+  h1 { font-size:24px; margin:8px 0 4px; overflow-wrap:anywhere; }
+  .sub { color:var(--sub); margin:0 0 18px; }
+  ol { margin:0 0 20px; padding:0; list-style:none; max-height:260px; overflow:auto; }
+  li { display:flex; gap:10px; padding:7px 0; border-top:1px solid #1a2840; min-width:0; }
+  li span { color:var(--sub); width:24px; flex:none; text-align:right; }
+  li b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  li i { color:var(--sub); font-style:normal; }
+  a.btn, button { display:block; width:100%; text-align:center; border:0; border-radius:999px; padding:14px;
+         font-family:inherit; font-size:16px; font-weight:600; cursor:pointer; text-decoration:none; margin-top:10px; }
+  a.btn { background:var(--acc); color:#04221a; }
+  button { background:#1a2840; color:var(--txt); }
+  .help { color:var(--sub); font-size:14px; margin-top:18px; }
+  .help a { color:var(--acc); }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">4tafy</div>
+  <h1 id="name">Playlist partagée</h1>
+  <p class="sub" id="count">Lecture du lien…</p>
+  <ol id="list"></ol>
+  <a class="btn" id="open" href="#">Ouvrir dans 4tafy (iPhone)</a>
+  <button id="copy" type="button">Copier le lien (4tafy sur PC : Ctrl+V)</button>
+  <p class="help">Pas encore 4tafy ? Sur PC : <a href="https://github.com/1fame-lgtm/4tafy/releases/latest">télécharge-le ici</a>.
+    Sur iPhone : installe-le avec AltStore, le tuto est dans 4tafy sur PC (Accueil, bannière « 4tafy sur iPhone »).</p>
+</main>
+<script>
+(async () => {
+  const s = new URLSearchParams(location.search).get("s") || "";
+  const app = "fourtafy://playlist?s=" + encodeURIComponent(s);
+  document.getElementById("open").href = app;
+  document.getElementById("copy").onclick = async (e) => {
+    try { await navigator.clipboard.writeText(location.href); e.target.textContent = "Lien copié"; }
+    catch { e.target.textContent = "Copie impossible : copie l'adresse de la page"; }
+  };
+  try {
+    const b64 = s.replace(/-/g, "+").replace(/_/g, "/");
+    const bin = Uint8Array.from(atob(b64 + "=".repeat((4 - b64.length % 4) % 4)), c => c.charCodeAt(0));
+    const raw = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate"))).text();
+    const d = JSON.parse(raw);
+    const tracks = d.t || [];
+    document.getElementById("name").textContent = d.n || "Playlist partagée";
+    document.title = (d.n || "Playlist") + " · 4tafy";
+    document.getElementById("count").textContent = tracks.length + (tracks.length > 1 ? " sons" : " son");
+    const list = document.getElementById("list");
+    tracks.slice(0, 200).forEach((t, i) => {
+      const li = document.createElement("li");
+      const n = document.createElement("span"); n.textContent = i + 1;
+      const b = document.createElement("b"); b.textContent = t[1] || "?";
+      const a = document.createElement("i"); a.textContent = t[2] ? " · " + t[2] : "";
+      b.appendChild(a); li.append(n, b); list.appendChild(li);
+    });
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent)) location.href = app;   // 4tafy installé : il s'ouvre tout seul
+  } catch {
+    document.getElementById("count").textContent = "Lien incomplet : demande à ton ami de le renvoyer en entier.";
+  }
+})();
+</script>
+</body>
+</html>
