@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.15.0",
+          "buildVersion": "11",
+          "date": "2026-12-09T20:27:07Z",
+          "localizedDescription": "## 4tafy 1.15\n\n**PC : plus simple**\n- Clic droit sur un son ou une playlist : seulement l'essentiel. Le reste (Studio, effets, modifier, exporter, 8D…) est rangé sous « Plus ».\n- Dans la recherche, un clic sur un son l'ajoute à ta bibliothèque et le lance dès qu'il est prêt.\n\n**iPhone : ajouts même app fermée**\n- Les sons trouvés continuent de se télécharger quand tu fermes l'app ou verrouilles l'iPhone. Ils apparaissent dans ta bibliothèque dès que tu reviens dans l'app.\n- Une playlist entière part plus vite : les sons sont cherchés 4 à la fois, sans attendre la fin des téléchargements.\n- Aucun changement d'interface.\n\n**Installation** : télécharge `4tafy-Setup-1.15.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul. Sur iPhone, AltStore propose la mise à jour.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.15/4tafy.ipa",
+          "size": 9799335,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.14.0",
           "buildVersion": "7",
           "date": "2026-12-09T19:32:46Z",
@@ -50,11 +59,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.14.0",
-      "versionDate": "2026-12-09T19:32:46Z",
-      "versionDescription": "## 4tafy 1.14\n\n**Partager une playlist avec un lien**\n- Clic droit sur une playlist → « Partager la playlist » : un lien à envoyer à qui tu veux (WhatsApp, SMS, Discord…), ou un QR code pour les playlists courtes.\n- Sur iPhone, le lien ouvre 4tafy et ajoute la playlist. Sur PC, colle-le dans 4tafy (Ctrl+V).\n- La playlist est rangée dans le lien lui-même : rien à mémoriser, aucun serveur, le PC d'origine n'a pas besoin d'être allumé. Les sons sont retrouvés sur YouTube.\n- L'envoi par le Wi-Fi vers ton propre iPhone reste disponible (clic droit → « Envoyer vers mon iPhone (Wi-Fi) »).\n\n**Paramètres plus clairs (PC)**\n- Une carte par sujet : Général, Lecture, Sortie du son, Qualité audio, Imports, Spotify, Mises à jour, iPhone, Stockage.\n- Chaque réglage sur sa ligne, avec une explication courte et un interrupteur.\n\n**Installation** : télécharge `4tafy-Setup-1.14.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul. Sur iPhone, AltStore propose la mise à jour.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.14/4tafy.ipa",
-      "size": 8924914
+      "version": "1.15.0",
+      "versionDate": "2026-12-09T20:27:07Z",
+      "versionDescription": "## 4tafy 1.15\n\n**PC : plus simple**\n- Clic droit sur un son ou une playlist : seulement l'essentiel. Le reste (Studio, effets, modifier, exporter, 8D…) est rangé sous « Plus ».\n- Dans la recherche, un clic sur un son l'ajoute à ta bibliothèque et le lance dès qu'il est prêt.\n\n**iPhone : ajouts même app fermée**\n- Les sons trouvés continuent de se télécharger quand tu fermes l'app ou verrouilles l'iPhone. Ils apparaissent dans ta bibliothèque dès que tu reviens dans l'app.\n- Une playlist entière part plus vite : les sons sont cherchés 4 à la fois, sans attendre la fin des téléchargements.\n- Aucun changement d'interface.\n\n**Installation** : télécharge `4tafy-Setup-1.15.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul. Sur iPhone, AltStore propose la mise à jour.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.15/4tafy.ipa",
+      "size": 9799335
     }
   ],
   "news": []
