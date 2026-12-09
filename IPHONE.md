@@ -23,11 +23,15 @@ https://raw.githubusercontent.com/1fame-lgtm/4tafy/main/altstore/source.json
 
 ## Autre méthode : AltStore (avec le PC)
 
-1. Sur le PC, installe **AltServer** : <https://altstore.io> (il demande iTunes et iCloud **du site d'Apple**,
-   pas ceux du Microsoft Store).
-2. iPhone branché en USB, AltServer → *Install AltStore* → choisis ton iPhone, entre ton identifiant Apple.
-3. Dans AltStore : **Browse / Sources** → **+** → colle l'adresse de la source → installe **4tafy**.
-4. Les mises à jour arrivent dans **My Apps** (le PC avec AltServer doit être sur le même Wi-Fi pour renouveler).
+1. Sur le PC, installe **iTunes** (Microsoft Store) puis **AltServer** : <https://altstore.io>. iCloud n'est plus
+   nécessaire. Lance AltServer **en administrateur** (icône près de l'horloge).
+2. iPhone branché en USB et déverrouillé, « Se fier à cet ordinateur ». Dans iTunes : connecte-toi avec ton
+   identifiant Apple et coche **Synchroniser avec cet iPhone en Wi-Fi**.
+3. AltServer → *Install AltStore* → choisis ton iPhone, entre ton identifiant Apple. Sur l'iPhone :
+   **Réglages → Général → VPN et gestion de l'appareil** → fais confiance à ton identifiant, puis active le
+   **Mode développeur** (iOS 16+).
+4. Dans AltStore : **Browse / Sources** → **+** → colle l'adresse de la source → installe **4tafy**.
+5. Les mises à jour arrivent dans **My Apps** (le PC avec AltServer doit être sur le même Wi-Fi pour renouveler).
 
 ## Sans source : Sideloadly
 
