@@ -101,3 +101,8 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# connectivity_plus ≥ 7.1 (amené par background_downloader) utilise une fonction d'iOS 26 que le Mac de GitHub
+# (Xcode de macos-15) ne connaît pas : la compilation iPhone échoue. 7.0.0 fait la même chose sans elle.
+dependency_overrides:
+  connectivity_plus: 7.0.0
