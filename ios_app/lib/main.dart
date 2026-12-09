@@ -16,6 +16,9 @@ import 'core/store.dart';
 import 'core/theme.dart';
 import 'services/extras.dart';
 import 'services/importer.dart';
+import 'services/pc_sync.dart';
+import 'services/spotify.dart';
+import 'ui/add_menu.dart';
 import 'ui/home.dart';
 import 'ui/library_page.dart';
 import 'ui/now_playing.dart';
@@ -38,9 +41,29 @@ Future<void> main() async {
   importer.finished.listen((r) {
     if (r.$3 != null) toast(r.$3!);
   });
+  spotifyKeys = () => ((settings['spotify_id'] as String? ?? '').trim(), (settings['spotify_secret'] as String? ?? '').trim());
+  WidgetsBinding.instance.addObserver(_links);
   runApp(const FourtafyApp());
+  // app ouverte par le QR code du PC (lien « fourtafy://recevoir?… »)
+  final first = WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+  if (PcLink.parse(first) != null) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => openReceive(PcLink.parse(first)));
+  }
   unawaited(player.restoreSession());
   unawaited(backgroundChecks());
+}
+
+final _links = _LinkObserver();
+
+/// Liens ouverts pendant que l'app tourne (QR code du PC scanné avec l'appareil photo).
+class _LinkObserver with WidgetsBindingObserver {
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation routeInformation) async {
+    final link = PcLink.parse(routeInformation.uri.toString());
+    if (link == null) return false;
+    openReceive(link);
+    return true;
+  }
 }
 
 class FourtafyApp extends StatelessWidget {
@@ -58,7 +81,10 @@ class FourtafyApp extends StatelessWidget {
         theme: buildTheme(p),
         navigatorKey: rootNav,
         scaffoldMessengerKey: messengerKey,
-        home: const Shell(),
+        // l'app peut être ouverte par un lien (QR code du PC) : on démarre toujours sur l'écran principal
+        // (pas de « home » : Flutter refuse home + onGenerateInitialRoutes ; onGenerateRoute ne sert que de secours)
+        onGenerateInitialRoutes: (_) => [MaterialPageRoute<void>(builder: (_) => const Shell())],
+        onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => const Shell()),
       );
     },
   );
@@ -79,6 +105,9 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     pushInTab = (page) => _navs[tab].currentState?.push(MaterialPageRoute<void>(builder: (_) => page));
+    selectTab = (i) {
+      if (i != tab && mounted) setState(() => tab = i);
+    };
   }
 
   Widget _tabRoot(int i) => switch (i) { 0 => const HomePage(), 1 => const SearchPage(), _ => const LibraryPage() };

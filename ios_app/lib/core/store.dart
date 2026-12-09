@@ -44,6 +44,8 @@ class Settings extends ChangeNotifier {
     'clean_titles': true,
     'sleep_fade': true,
     'last_update_check': 0,
+    'spotify_id': '',       // clé Spotify de l'utilisateur (playlists de plus de 100 titres)
+    'spotify_secret': '',
   };
 
   late Map<String, dynamic> data;

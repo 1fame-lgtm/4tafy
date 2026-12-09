@@ -1,10 +1,11 @@
-// Import de sons : liens (YouTube, Spotify, Deezer), résultats de recherche, playlists, fichiers.
-// Une file d'attente, 2 téléchargements à la fois. Pour Spotify / Deezer, la bonne version est retrouvée sur
-// YouTube (titre, artiste, durée exacte), comme sur la version PC.
+// Import de sons : liens (YouTube, Spotify, Deezer), résultats de recherche, playlists, fichiers, envoi depuis le PC.
+// Une file d'attente, 4 téléchargements à la fois, sans limite de nombre. Pour Spotify / Deezer, la bonne version est
+// retrouvée sur YouTube (titre, artiste, durée exacte), comme sur la version PC.
 import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
 import '../core/i18n.dart';
 import '../core/library.dart';
@@ -23,9 +24,16 @@ class ImportJob {
   final String? videoId;      // vidéo YouTube précise (lien YouTube)
   final String? playlistId;   // playlist où ranger le son
   final String key;           // clé de l'élément en ligne (pour l'état des boutons « Ajouter »)
+  final String? fileUrl;      // fichier audio envoyé par le PC (copié tel quel, sans passer par YouTube)
+  final String fileExt;
+  final Map<String, dynamic> extra;   // champs repris du PC (j'aime, écoutes, titre d'origine…)
   ImportJob({required this.title, required this.artist, this.album = '', this.cover = '', this.duration = 0,
-      this.sourceId = '', this.source = 'search', this.videoId, this.playlistId, this.key = ''});
+      this.sourceId = '', this.source = 'search', this.videoId, this.playlistId, this.key = '', this.fileUrl,
+      this.fileExt = 'm4a', this.extra = const {}});
 }
+
+/// Téléchargements en même temps (YouTube supporte bien 4 ; au-delà, il bloque plus souvent).
+const parallelDownloads = 4;
 
 class Importer extends ChangeNotifier {
   final Library lib;
@@ -50,7 +58,7 @@ class Importer extends ChangeNotifier {
   }
 
   void _pump() {
-    while (running < 2 && _queue.isNotEmpty) {
+    while (running < parallelDownloads && _queue.isNotEmpty) {
       final j = _queue.removeAt(0);
       running++;
       _run(j).whenComplete(() {
@@ -77,6 +85,10 @@ class Importer extends ChangeNotifier {
         _finish(j, existing, null);
         return;
       }
+      if (j.fileUrl != null) {
+        await _fromPc(j);
+        return;
+      }
       var vid = j.videoId;
       var match = 'ok';
       var ytTitle = '';
@@ -100,6 +112,7 @@ class Importer extends ChangeNotifier {
         'source_id': j.sourceId.isNotEmpty ? j.sourceId : 'Youtube:$vid',
         'url': 'https://www.youtube.com/watch?v=$vid', 'match': match, 'yt_title': ytTitle,
         if (j.source == 'spotify' || j.source == 'deezer') 'query': {'title': j.title, 'artist': j.artist},
+        ...j.extra,
       });
       await _saveCover(t, j.cover.isNotEmpty ? j.cover : videoThumb(vid));
       if (j.playlistId != null) lib.addToPlaylist(j.playlistId!, [t.id]);
@@ -107,6 +120,30 @@ class Importer extends ChangeNotifier {
     } catch (e) {
       _finish(j, null, e.toString().replaceFirst('Exception: ', ''));
     }
+  }
+
+  /// Son envoyé par le PC : le fichier est copié directement (réseau local, bien plus rapide que YouTube).
+  Future<void> _fromPc(ImportJob j) async {
+    final file = File('${Paths.music.path}${Platform.pathSeparator}pc_${newId()}.${j.fileExt}');
+    final tmp = File('${file.path}.part');
+    // le PC peut d'abord convertir le son en MP3 (WebM / Opus de YouTube) : on lui laisse le temps
+    final r = await client.send(http.Request('GET', Uri.parse(j.fileUrl!))).timeout(const Duration(minutes: 4));
+    if (r.statusCode != 200) throw Exception(trf('Le PC a refusé le fichier (HTTP {})', [r.statusCode]));
+    final sink = tmp.openWrite();
+    try {
+      await r.stream.pipe(sink);
+    } finally {
+      await sink.close().catchError((_) {});
+    }
+    tmp.renameSync(file.path);
+    final t = lib.addTrack({
+      'title': j.title, 'artist': j.artist, 'album': j.album, 'duration': j.duration,
+      'path': Paths.relative(file.path), 'source': j.source, 'source_id': j.sourceId,
+      ...j.extra,
+    });
+    if (j.cover.isNotEmpty) await _saveCover(t, j.cover);
+    if (j.playlistId != null) lib.addToPlaylist(j.playlistId!, [t.id]);
+    _finish(j, t, null);
   }
 
   void _finish(ImportJob j, Track? t, String? err) {
@@ -134,11 +171,15 @@ class Importer extends ChangeNotifier {
   Future<String> addLink(String url, {String? playlistId, bool newPlaylist = true}) async {
     url = url.trim();
     if (url.contains('spotify')) {
-      final (name, cover, tracks) = await spotifyFetch(url);
+      final (name, cover, tracks, cut) = await spotifyFetch(url);
       final pid = tracks.length > 1 && newPlaylist ? _playlistFor(name, cover) : playlistId;
       for (final t in tracks) {
         add(ImportJob(title: t.title, artist: t.artist, duration: t.duration, sourceId: t.uri, source: 'spotify',
             playlistId: pid, key: t.uri));
+      }
+      if (cut) {
+        return trf('{} sons Spotify en cours d\'ajout. Spotify ne montre que les 100 premiers : ajoute ta clé '
+            'Spotify dans les Réglages pour avoir toute la playlist.', [tracks.length]);
       }
       return trf('{} sons Spotify en cours d\'ajout', [tracks.length]);
     }
@@ -184,13 +225,17 @@ class Importer extends ChangeNotifier {
 
   String _playlistFor(String name, String coverUrl) {
     final p = lib.createPlaylist(name.isEmpty ? tr('Nouvelle playlist') : name);
-    if (coverUrl.isNotEmpty) {
-      getBytes(coverUrl).then((b) {
-        final f = File('${Paths.covers.path}${Platform.pathSeparator}pl_${p.id}.jpg')..writeAsBytesSync(b);
-        lib.updatePlaylist(p.id, {'cover': Paths.relative(f.path)});
-      }).catchError((_) {});
-    }
+    playlistCoverFrom(p.id, coverUrl);
     return p.id;
+  }
+
+  /// Pochette d'une playlist téléchargée en arrière-plan.
+  void playlistCoverFrom(String pid, String coverUrl) {
+    if (coverUrl.isEmpty) return;
+    getBytes(coverUrl).then((b) {
+      final f = File('${Paths.covers.path}${Platform.pathSeparator}pl_$pid.jpg')..writeAsBytesSync(b);
+      lib.updatePlaylist(pid, {'cover': Paths.relative(f.path)});
+    }).catchError((_) {});
   }
 
   /// Fichiers audio choisis dans l'app Fichiers : copiés dans 4tafy.

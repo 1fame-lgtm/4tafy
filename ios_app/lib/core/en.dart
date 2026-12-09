@@ -288,4 +288,43 @@ const Map<String, String> en = {
   "octobre": "October",
   "novembre": "November",
   "décembre": "December",
+
+  // 1.13 : ajouter de la musique, recevoir du PC, clé Spotify
+  "Le PC a refusé le fichier (HTTP {})": "The PC refused the file (HTTP {})",
+  "{} sons Spotify en cours d'ajout. Spotify ne montre que les 100 premiers : ajoute ta clé Spotify dans les Réglages pour avoir toute la playlist.":
+      "Adding {} Spotify songs. Spotify only shows the first 100: add your Spotify key in Settings to get the whole playlist.",
+  "Le PC a refusé : le QR code a changé. Rescanne celui affiché sur le PC.":
+      "The PC refused: the QR code has changed. Scan the one shown on the PC again.",
+  "Le PC a répondu une erreur (HTTP {})": "The PC returned an error (HTTP {})",
+  "PC introuvable. Vérifie que l'iPhone et le PC sont sur le même Wi-Fi et que la fenêtre « Envoyer vers l'iPhone » est ouverte sur le PC.":
+      "PC not found. Check that the iPhone and the PC are on the same Wi-Fi and that the \"Send to iPhone\" window is open on the PC.",
+  "Playlist « {} » créée": "Playlist \"{}\" created",
+  "Recevoir des playlists du PC": "Receive playlists from the PC",
+  "Lien affiché sur le PC": "Link shown on the PC",
+  "Ce lien ne vient pas de 4tafy sur PC": "This link doesn't come from 4tafy on PC",
+  "Recevoir du PC": "Receive from PC",
+  "Copie tes playlists du PC sur ton iPhone, sans compte ni serveur.":
+      "Copy your playlists from the PC to your iPhone, no account or server needed.",
+  "Sur le PC, fais un clic droit sur une playlist, puis « Envoyer vers l'iPhone ».": "On the PC, right-click a playlist, then \"Send to iPhone\".",
+  "Scanne le QR code avec l'appareil photo de l'iPhone (même Wi-Fi que le PC).":
+      "Scan the QR code with the iPhone camera (same Wi-Fi as the PC).",
+  "Touche « Ouvrir dans 4tafy », choisis les playlists, c'est tout.":
+      "Tap \"Open in 4tafy\", pick the playlists, that's it.",
+  "J'ai copié le lien du PC": "I copied the PC link",
+  "Connecté à {}": "Connected to {}",
+  "Tout décocher": "Uncheck all",
+  "Tout cocher": "Check all",
+  "Aucune playlist choisie sur le PC.": "No playlist chosen on the PC.",
+  "{} son en cours de réception": "Receiving {} song",
+  "{} sons en cours de réception": "Receiving {} songs",
+  "Recevoir {} son": "Receive {} song",
+  "Recevoir {} sons": "Receive {} songs",
+  "Recevoir mes playlists du PC": "Receive my playlists from the PC",
+  "Import": "Import",
+  "Clé Spotify": "Spotify key",
+  "Aucune": "None",
+  "Ajoutée": "Added",
+  "Sans clé, Spotify ne donne que les 100 premiers titres d'une playlist. Crée une app gratuite sur developer.spotify.com (Dashboard → Create app), puis colle ici son Client ID et son Client secret. Ils restent sur ton iPhone.":
+      "Without a key, Spotify only gives the first 100 songs of a playlist. Create a free app on developer.spotify.com (Dashboard → Create app), then paste its Client ID and Client secret here. They stay on your iPhone.",
+  "Ouvrir le site": "Open the website",
 };

@@ -8,17 +8,12 @@ import '../app.dart';
 import '../core/i18n.dart';
 import '../core/library.dart';
 import '../core/norm.dart';
+import 'add_menu.dart';
 import 'artist.dart';
 import 'widgets.dart';
 
 class LibraryPage extends StatelessWidget {
   const LibraryPage({super.key});
-
-  Future<void> _newPlaylist(BuildContext context) async {
-    final name = await askText(context, tr('Nouvelle playlist'), hint: tr('Nom'));
-    if (name == null || name.trim().isEmpty) return;
-    library.createPlaylist(name.trim());
-  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -47,15 +42,16 @@ class LibraryPage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(gap, 12, 6, 8),
               child: Row(children: [
                 Expanded(child: Text(tr('Bibliothèque'), maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle(28))),
+                RoundIcon(Icons.computer_rounded, tooltip: tr('Recevoir des playlists du PC'), onTap: () => openReceive(null)),
                 RoundIcon(Icons.file_download_outlined, tooltip: tr('Importer des fichiers'), onTap: () => importFiles()),
-                RoundIcon(Icons.add_rounded, tooltip: tr('Nouvelle playlist'), onTap: () => _newPlaylist(context)),
+                RoundIcon(Icons.add_rounded, tooltip: tr('Nouvelle playlist'), onTap: () => newPlaylist(context)),
               ]),
             )),
             SliverList.list(children: rows),
             SliverToBoxAdapter(child: SectionTitle(tr('Playlists'))),
             if (library.playlists.isEmpty)
               SliverToBoxAdapter(child: EmptyNote(Icons.queue_music_rounded, tr('Aucune playlist pour l\'instant.'),
-                  action: PillButton(tr('Créer une playlist'), icon: Icons.add_rounded, onTap: () => _newPlaylist(context))))
+                  action: PillButton(tr('Créer une playlist'), icon: Icons.add_rounded, onTap: () => newPlaylist(context))))
             else
               SliverReorderableList(
                 itemCount: library.playlists.length,

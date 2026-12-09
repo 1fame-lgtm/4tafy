@@ -8,6 +8,7 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 import '../core/norm.dart';
 import 'js_solver.dart';
+import 'net.dart';
 
 /// Recherche (pas besoin de déchiffrement).
 final yt = YoutubeExplode();
@@ -122,30 +123,86 @@ Future<(Candidate?, bool)> bestMatch(String title, String artist, double duratio
 /// Infos d'une vidéo (titre, chaîne, durée).
 Future<Video> videoInfo(String url) => yt.videos.get(url);
 
-/// Vidéos d'une playlist YouTube.
+/// Vidéos d'une playlist YouTube (toute la playlist, sans limite).
 Future<(String, List<Video>)> playlistVideos(String url) async {
   final p = await yt.playlists.get(url);
-  final vids = await yt.playlists.getVideos(p.id).take(300).toList();
+  final vids = await yt.playlists.getVideos(p.id).toList();
   return (p.title, vids);
 }
 
 /// Flux audio d'une vidéo : on essaie plusieurs « clients » YouTube (le premier refusé, on passe au suivant).
+/// Le dernier client qui a marché est essayé en premier la fois suivante (pas d'essais ratés à chaque son).
+const _clientOrder = <List<YoutubeApiClient>?>[
+  null,
+  [YoutubeApiClient.androidVr],
+  [YoutubeApiClient.tv],
+  [YoutubeApiClient.safari],
+];
+var _goodClient = 0;
+
 Future<StreamManifest> _manifest(YoutubeExplode y, String videoId) async {
   Object? last;
-  for (final clients in <List<YoutubeApiClient>?>[
-    null,
-    [YoutubeApiClient.androidVr],
-    [YoutubeApiClient.tv],
-    [YoutubeApiClient.safari],
-  ]) {
+  final order = [_goodClient, for (var i = 0; i < _clientOrder.length; i++) if (i != _goodClient) i];
+  for (final i in order) {
     try {
-      final m = await y.videos.streamsClient.getManifest(videoId, ytClients: clients);
-      if (m.audioOnly.any((a) => a.url.host.isNotEmpty)) return m;
+      final m = await y.videos.streamsClient.getManifest(videoId, ytClients: _clientOrder[i]);
+      if (m.audioOnly.any((a) => a.url.host.isNotEmpty)) {
+        _goodClient = i;
+        return m;
+      }
     } catch (e) {
       last = e;
     }
   }
   throw Exception('YouTube refuse ce son pour le moment (${last ?? 'aucun flux audio'})');
+}
+
+/// Téléchargement par morceaux (vrai par défaut) : YouTube bride un long téléchargement à peu près à la vitesse de
+/// lecture, pas les petits morceaux. 4 morceaux de 1 Mo à la fois = plusieurs fois plus rapide.
+var chunkedDownloads = true;
+const _chunk = 1 << 20;
+const _chunkWorkers = 4;
+
+Future<List<int>> _range(Uri url, int a, int b) async {
+  Object? last;
+  for (var attempt = 0; attempt < 3; attempt++) {
+    try {
+      final r = await client.get(Uri.parse('$url&range=$a-$b'), headers: {'User-Agent': browserUA})
+          .timeout(const Duration(seconds: 30));
+      if ((r.statusCode == 200 || r.statusCode == 206) && r.bodyBytes.length == b - a + 1) return r.bodyBytes;
+      last = 'HTTP ${r.statusCode}';
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw Exception('morceau refusé ($last)');
+}
+
+Future<void> _chunked(Uri url, int total, File tmp, void Function(double)? progress) async {
+  final n = (total + _chunk - 1) ~/ _chunk;
+  final ready = <int, List<int>>{};
+  var next = 0, flushed = 0, got = 0;
+  final sink = tmp.openWrite();
+  try {
+    Future<void> worker() async {
+      while (next < n) {
+        final i = next++;
+        final a = i * _chunk, b = min(total, a + _chunk) - 1;
+        ready[i] = await _range(url, a, b);
+        got += b - a + 1;
+        if (progress != null) progress(got / total);
+        while (ready.containsKey(flushed)) {        // écrit dans l'ordre, au fur et à mesure
+          sink.add(ready.remove(flushed)!);
+          flushed++;
+        }
+      }
+    }
+
+    await Future.wait([for (var k = 0; k < min(_chunkWorkers, n); k++) worker()]);
+  } finally {
+    await sink.close();
+  }
+  if (flushed != n) throw Exception('téléchargement incomplet');
 }
 
 /// Télécharge l'audio d'une vidéo dans [folder], en AAC (m4a) : le format que le lecteur d'Apple lit
@@ -161,16 +218,25 @@ Future<File> downloadAudio(String videoId, Directory folder, {void Function(doub
   final file = File('${folder.path}${Platform.pathSeparator}Youtube_$videoId.$ext');
   final tmp = File('${file.path}.part');
   final total = pick.size.totalBytes;
-  var got = 0;
-  final sink = tmp.openWrite();
-  try {
-    await for (final chunk in y.videos.streamsClient.get(pick)) {
-      sink.add(chunk);
-      got += chunk.length;
-      if (progress != null && total > 0) progress(got / total);
+  var fast = false;
+  if (chunkedDownloads && total > 0) {
+    try {
+      await _chunked(pick.url, total, tmp, progress);
+      fast = true;
+    } catch (_) {}                       // refusé par morceaux : on reprend en un seul flux, comme avant
+  }
+  if (!fast) {
+    var got = 0;
+    final sink = tmp.openWrite();
+    try {
+      await for (final chunk in y.videos.streamsClient.get(pick)) {
+        sink.add(chunk);
+        got += chunk.length;
+        if (progress != null && total > 0) progress(got / total);
+      }
+    } finally {
+      await sink.close();
     }
-  } finally {
-    await sink.close();
   }
   if (file.existsSync()) file.deleteSync();
   tmp.renameSync(file.path);

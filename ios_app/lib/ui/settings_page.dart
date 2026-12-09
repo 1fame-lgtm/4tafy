@@ -13,6 +13,7 @@ import '../core/paths.dart';
 import '../core/store.dart';
 import '../core/theme.dart';
 import '../services/extras.dart';
+import 'add_menu.dart';
 import 'artist.dart';
 import 'home.dart';
 import 'sound.dart';
@@ -142,6 +143,11 @@ class _SettingsPageState extends State<SettingsPage> {
                 style: subStyle(12.5)),
           ),
         ]),
+        _group(tr('Import'), [
+          _link(Icons.computer_rounded, tr('Recevoir des playlists du PC'), () => openReceive(null)),
+          _link(Icons.key_rounded, tr('Clé Spotify'), _spotifyKey,
+              value: (settings['spotify_id'] as String? ?? '').isEmpty ? tr('Aucune') : tr('Ajoutée')),
+        ]),
         _group(tr('Outils'), [
           _link(Icons.bedtime_rounded, tr('Minuteur de sommeil'), () => showSleep(context),
               value: player.sleepAt == null ? null : trf('{} min', [player.sleepAt!.difference(DateTime.now()).inMinutes + 1])),
@@ -180,6 +186,38 @@ class _SettingsPageState extends State<SettingsPage> {
       ]),
     ),
   );
+
+  /// Identifiants Spotify de l'utilisateur : sans eux, Spotify ne montre que les 100 premiers titres d'une playlist.
+  Future<void> _spotifyKey() async {
+    final id = TextEditingController(text: settings['spotify_id'] as String? ?? '');
+    final secret = TextEditingController(text: settings['spotify_secret'] as String? ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: pal.panel,
+        title: Text(tr('Clé Spotify'), style: titleStyle(18)),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(tr('Sans clé, Spotify ne donne que les 100 premiers titres d\'une playlist. Crée une app gratuite sur '
+              'developer.spotify.com (Dashboard → Create app), puis colle ici son Client ID et son Client secret. '
+              'Ils restent sur ton iPhone.'), style: subStyle(13.5)),
+          const SizedBox(height: 12),
+          TextField(controller: id, decoration: const InputDecoration(hintText: 'Client ID')),
+          const SizedBox(height: 8),
+          TextField(controller: secret, obscureText: true, decoration: const InputDecoration(hintText: 'Client secret')),
+        ])),
+        actions: [
+          TextButton(onPressed: () => launchUrl(Uri.parse('https://developer.spotify.com/dashboard'),
+              mode: LaunchMode.externalApplication), child: Text(tr('Ouvrir le site'), style: TextStyle(color: pal.subtext))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler'), style: TextStyle(color: pal.subtext))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Enregistrer'), style: TextStyle(color: pal.accent))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    settings.set('spotify_secret', secret.text.trim(), save: false);
+    settings['spotify_id'] = id.text.trim();
+  }
 
   void _setLang(String l) {
     lang = l;

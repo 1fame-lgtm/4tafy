@@ -7,6 +7,7 @@ import '../core/i18n.dart';
 import '../core/library.dart';
 import '../services/deezer.dart';
 import '../services/extras.dart';
+import 'add_menu.dart';
 import 'artist.dart';
 import 'library_page.dart';
 import 'settings_page.dart';
@@ -46,7 +47,9 @@ class HomePage extends StatelessWidget {
             if (update.value != null) _UpdateBanner(update.value!),
             if (all.isEmpty)
               EmptyNote(Icons.library_music_rounded,
-                  tr('Ta bibliothèque est vide. Cherche un son, colle un lien YouTube, Spotify ou Deezer, ou importe tes fichiers.'))
+                  tr('Ta bibliothèque est vide. Cherche un son, colle un lien YouTube, Spotify ou Deezer, ou importe tes fichiers.'),
+                  action: PillButton(tr('Recevoir mes playlists du PC'), icon: Icons.computer_rounded,
+                      onTap: () => openReceive(null)))
             else
               _Shortcuts(),
             if (releases.value.isNotEmpty) ...[

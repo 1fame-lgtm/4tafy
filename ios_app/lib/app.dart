@@ -25,6 +25,9 @@ final notifier = Notifier();
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
 final rootNav = GlobalKey<NavigatorState>();
 
+/// Change d'onglet (0 Accueil, 1 Rechercher, 2 Bibliothèque).
+void Function(int tab)? selectTab;
+
 /// Sorties récentes des artistes écoutés / suivis (page d'accueil).
 final releases = ValueNotifier<List<OnlineItem>>([]);
 /// Mise à jour disponible (bandeau de la page d'accueil).

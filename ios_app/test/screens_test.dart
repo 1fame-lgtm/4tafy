@@ -21,6 +21,8 @@ import 'package:fourtafy/main.dart';
 import 'package:fourtafy/services/extras.dart';
 import 'package:fourtafy/services/importer.dart';
 import 'package:fourtafy/services/lyrics.dart';
+import 'package:fourtafy/services/pc_sync.dart';
+import 'package:fourtafy/ui/add_menu.dart';
 import 'package:fourtafy/ui/artist.dart';
 import 'package:fourtafy/ui/library_page.dart';
 import 'package:fourtafy/ui/now_playing.dart';
@@ -164,7 +166,7 @@ void main() {
 
   final only = Platform.environment['SCREENS'];
   for (final entry in sizes.entries.where((e) => only == null || e.key.startsWith(only))) {
-    testWidgets('écrans ${entry.key}', timeout: const Timeout(Duration(minutes: 4)), (t) async {
+    testWidgets('écrans ${entry.key}', timeout: const Timeout(Duration(minutes: 10)), (t) async {
       t.view.physicalSize = entry.value * 3;
       t.view.devicePixelRatio = 3;
       t.view.padding = const FakeViewPadding(top: 47 * 3, bottom: 34 * 3);
@@ -172,7 +174,10 @@ void main() {
       await t.runAsync(fakeData);
       final errors = <String>[];
       final old = FlutterError.onError;
-      FlutterError.onError = (d) => errors.add(d.exceptionAsString());
+      FlutterError.onError = (d) {
+        errors.add(d.exceptionAsString());
+        debugPrint('ERREUR ${d.exceptionAsString()} ${d.stack}');
+      };
 
       Future<void> shot(String name) async {
         await settle(t);
@@ -224,6 +229,20 @@ void main() {
       unawaited(showTrackMenu(rootNav.currentContext!, player.current!));
       await shot('17_menu_son');
       await back();
+      pushInTab!(const ReceivePage());
+      await shot('18_recevoir');
+      pushInTab!(ReceivePage(offer: PcOffer(const PcLink('192.168.1.20:8766', 'k'), 'DESKTOP-4TAFY', [
+        PcPlaylist('a', 'Rap FR', List.generate(142, (i) => 't$i'), false),
+        PcPlaylist('b', 'Soirée d\'été entre amis au bord de la piscine, version longue', List.generate(38, (i) => 't$i'), false),
+        PcPlaylist('c', 'Chill', ['t1'], false),
+      ], {})));
+      await shot('19_recevoir_choix');
+      await back();
+      // premier lancement : bibliothèque vide
+      player.forget(library.tracks.keys.toList());
+      library.removeTracks(library.tracks.keys.toList());
+      await t.tap(find.text('Accueil').last);
+      await shot('20_bibliotheque_vide');
 
       FlutterError.onError = old;
       player.dispose();
