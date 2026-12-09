@@ -308,6 +308,9 @@ const Map<String, String> en = {
   "« {} » : {} sons en cours d'ajout": "\"{}\": adding {} songs",
   "Lien de partage abîmé (incomplet ?) : recopie-le en entier": "Broken share link (incomplete?): copy it again in full",
   "Playlist partagée": "Shared playlist",
+  "Téléchargement de {} sons (continue même app fermée)": "Downloading {} songs (keeps going with the app closed)",
+  "Ajout de sons : {numFinished} sur {numTotal}": "Adding songs: {numFinished} of {numTotal}",
+  "Sons ajoutés à ta bibliothèque": "Songs added to your library",
   "Sur le PC, fais un clic droit sur une playlist, puis « Envoyer vers l'iPhone ».": "On the PC, right-click a playlist, then \"Send to iPhone\".",
   "Scanne le QR code avec l'appareil photo de l'iPhone (même Wi-Fi que le PC).":
       "Scan the QR code with the iPhone camera (same Wi-Fi as the PC).",

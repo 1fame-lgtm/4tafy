@@ -207,14 +207,29 @@ Future<void> _chunked(Uri url, int total, File tmp, void Function(double)? progr
 
 /// Télécharge l'audio d'une vidéo dans [folder], en AAC (m4a) : le format que le lecteur d'Apple lit
 /// nativement (le même sur PC pendant les tests). Renvoie le fichier écrit.
-Future<File> downloadAudio(String videoId, Directory folder, {void Function(double)? progress}) async {
-  final y = await _downloader();
+Future<AudioOnlyStreamInfo> _pickAudio(YoutubeExplode y, String videoId) async {
   final manifest = await _manifest(y, videoId);
   final audios = manifest.audioOnly.where((a) => a.url.host.isNotEmpty).toList()
     ..sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
   final mp4 = audios.where((a) => a.container == StreamContainer.mp4).toList();
-  final pick = mp4.isNotEmpty ? mp4.first : audios.first;
-  final ext = pick.container == StreamContainer.mp4 ? 'm4a' : pick.container.name;
+  return mp4.isNotEmpty ? mp4.first : audios.first;
+}
+
+String _extOf(AudioOnlyStreamInfo a) => a.container == StreamContainer.mp4 ? 'm4a' : a.container.name;
+
+/// Adresse directe du fichier audio d'une vidéo (pour un téléchargement confié à iOS) : adresse, extension, taille.
+/// « range » couvre tout le fichier : c'est ainsi que YouTube sert les flux sans les ralentir.
+Future<(String, String, int)> audioStream(String videoId) async {
+  final pick = await _pickAudio(await _downloader(), videoId);
+  final total = pick.size.totalBytes;
+  final url = total > 0 ? '${pick.url}&range=0-${total - 1}' : pick.url.toString();
+  return (url, _extOf(pick), total);
+}
+
+Future<File> downloadAudio(String videoId, Directory folder, {void Function(double)? progress}) async {
+  final y = await _downloader();
+  final pick = await _pickAudio(y, videoId);
+  final ext = _extOf(pick);
   final file = File('${folder.path}${Platform.pathSeparator}Youtube_$videoId.$ext');
   final tmp = File('${file.path}.part');
   final total = pick.size.totalBytes;

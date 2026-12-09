@@ -12,6 +12,7 @@ import '../core/library.dart';
 import '../core/norm.dart';
 import '../core/paths.dart';
 import 'deezer.dart';
+import 'bg_download.dart';
 import 'net.dart';
 import 'share_link.dart';
 import 'spotify.dart';
@@ -28,9 +29,10 @@ class ImportJob {
   final String? fileUrl;      // fichier audio envoyé par le PC (copié tel quel, sans passer par YouTube)
   final String fileExt;
   final Map<String, dynamic> extra;   // champs repris du PC (j'aime, écoutes, titre d'origine…)
+  final bool direct;          // téléchargé par l'app elle-même (pas confié à iOS), ex. nouvel essai après un échec
   ImportJob({required this.title, required this.artist, this.album = '', this.cover = '', this.duration = 0,
       this.sourceId = '', this.source = 'search', this.videoId, this.playlistId, this.key = '', this.fileUrl,
-      this.fileExt = 'm4a', this.extra = const {}});
+      this.fileExt = 'm4a', this.extra = const {}, this.direct = false});
 }
 
 /// Téléchargements en même temps (YouTube supporte bien 4 ; au-delà, il bloque plus souvent).
@@ -42,13 +44,14 @@ class Importer extends ChangeNotifier {
 
   final _queue = <ImportJob>[];
   int running = 0, done = 0, total = 0;
+  int downloading = 0;                             // sons confiés à iOS, pas encore arrivés
   String status = '';
   final Set<String> pending = {};                  // clés en cours
   final _doneCtrl = StreamController<(String, Track?, String?)>.broadcast();
   /// (clé, son ajouté ou null, erreur)
   Stream<(String, Track?, String?)> get finished => _doneCtrl.stream;
 
-  bool get busy => running > 0 || _queue.isNotEmpty;
+  bool get busy => running > 0 || _queue.isNotEmpty || downloading > 0;
 
   void add(ImportJob j) {
     _queue.add(j);
@@ -62,9 +65,16 @@ class Importer extends ChangeNotifier {
     while (running < parallelDownloads && _queue.isNotEmpty) {
       final j = _queue.removeAt(0);
       running++;
-      _run(j).whenComplete(() {
+      _run(j).then((handedOff) {
         running--;
-        done++;
+        if (handedOff) {
+          downloading++;           // compté comme fini quand iOS aura livré le fichier
+        } else {
+          done++;
+        }
+        if (_queue.isEmpty && running == 0 && downloading > 0) {
+          status = trf('Téléchargement de {} sons (continue même app fermée)', [downloading]);
+        }
         if (!busy) {
           status = '';
           done = total = 0;
@@ -75,7 +85,8 @@ class Importer extends ChangeNotifier {
     }
   }
 
-  Future<void> _run(ImportJob j) async {
+  /// Renvoie vrai si le téléchargement a été confié à iOS (il se termine plus tard, même app fermée).
+  Future<bool> _run(ImportJob j) async {
     status = trf('Ajout : {}', [j.title]);
     notifyListeners();
     try {
@@ -84,11 +95,11 @@ class Importer extends ChangeNotifier {
       if (existing != null && existing.exists) {
         if (j.playlistId != null) lib.addToPlaylist(j.playlistId!, [existing.id]);
         _finish(j, existing, null);
-        return;
+        return false;
       }
       if (j.fileUrl != null) {
         await _fromPc(j);
-        return;
+        return false;
       }
       var vid = j.videoId;
       var match = 'ok';
@@ -106,6 +117,20 @@ class Importer extends ChangeNotifier {
         duration = v.duration?.inSeconds.toDouble() ?? 0;
         ytTitle = v.title;
       }
+      if (backgroundDownloads && !j.direct) {
+        final (url, ext, _) = await audioStream(vid);
+        final handed = await downloadInBackground(url: url, filename: 'Youtube_$vid.$ext',
+            title: title.isEmpty ? vid : title, info: {
+          'key': j.key, 'title': title, 'artist': artist, 'album': j.album, 'duration': duration, 'source': j.source,
+          'source_id': j.sourceId.isNotEmpty ? j.sourceId : 'Youtube:$vid', 'vid': vid, 'match': match,
+          'yt_title': ytTitle, 'playlist': j.playlistId, 'cover': j.cover, 'extra': j.extra,
+          if (j.source == 'spotify' || j.source == 'deezer') 'query': {'title': j.title, 'artist': j.artist},
+        });
+        if (handed) {
+          status = trf('Ajout : {}', [title]);
+          return true;
+        }
+      }
       final file = await downloadAudio(vid, Paths.music);
       final t = lib.addTrack({
         'title': title, 'artist': artist, 'album': j.album, 'duration': duration,
@@ -120,6 +145,53 @@ class Importer extends ChangeNotifier {
       _finish(j, t, null);
     } catch (e) {
       _finish(j, null, e.toString().replaceFirst('Exception: ', ''));
+    }
+    return false;
+  }
+
+  /// Un téléchargement confié à iOS est fini (app ouverte, ou au retour dans l'app s'il a fini pendant qu'elle était
+  /// fermée) : le son entre dans la bibliothèque. En cas d'échec, nouvel essai en téléchargement direct.
+  Future<void> finishBackground(Map<String, dynamic> info, String? path, String? error) async {
+    final key = info['key'] as String? ?? '';
+    final vid = info['vid'] as String? ?? '';
+    if (downloading > 0) {
+      downloading--;
+      done++;
+    }
+    try {
+      if (path == null || !File(path).existsSync()) {
+        if (vid.isEmpty) return;
+        add(ImportJob(title: info['title'] as String? ?? '', artist: info['artist'] as String? ?? '',
+            album: info['album'] as String? ?? '', cover: info['cover'] as String? ?? '',
+            duration: (info['duration'] as num? ?? 0).toDouble(), videoId: vid, source: info['source'] as String? ?? 'youtube',
+            sourceId: info['source_id'] as String? ?? 'Youtube:$vid', playlistId: info['playlist'] as String?, key: key,
+            extra: (info['extra'] as Map?)?.cast<String, dynamic>() ?? const {}, direct: true));
+        return;
+      }
+      final sid = info['source_id'] as String? ?? 'Youtube:$vid';
+      final pid = info['playlist'] as String?;
+      var t = lib.findBySource(sid);
+      if (t == null || !t.exists) {
+        final name = path.split(Platform.pathSeparator).last;
+        t = lib.addTrack({
+          'title': info['title'], 'artist': info['artist'], 'album': info['album'] ?? '', 'duration': info['duration'] ?? 0,
+          'path': 'music/$name', 'source': info['source'] ?? 'youtube', 'source_id': sid,
+          'url': 'https://www.youtube.com/watch?v=$vid', 'match': info['match'] ?? 'ok', 'yt_title': info['yt_title'] ?? '',
+          if (info['query'] != null) 'query': info['query'],
+          ...?(info['extra'] as Map?)?.cast<String, dynamic>(),
+        });
+        final cover = info['cover'] as String? ?? '';
+        await _saveCover(t, cover.isNotEmpty ? cover : videoThumb(vid));
+      }
+      if (pid != null && lib.playlists.any((p) => p.id == pid)) lib.addToPlaylist(pid, [t.id]);
+      pending.remove(key);
+      _doneCtrl.add((key, t, null));
+    } finally {
+      if (!busy) {
+        status = '';
+        done = total = 0;
+      }
+      notifyListeners();
     }
   }
 

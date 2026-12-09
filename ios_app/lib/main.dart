@@ -16,6 +16,7 @@ import 'core/store.dart';
 import 'core/theme.dart';
 import 'services/extras.dart';
 import 'services/importer.dart';
+import 'services/bg_download.dart';
 import 'services/pc_sync.dart';
 import 'services/share_link.dart';
 import 'services/spotify.dart';
@@ -42,6 +43,8 @@ Future<void> main() async {
   importer.finished.listen((r) {
     if (r.$3 != null) toast(r.$3!);
   });
+  // téléchargements confiés à iOS : ceux finis pendant que l'app était fermée entrent dans la bibliothèque
+  unawaited(initBackgroundDownloads(importer.finishBackground));
   spotifyKeys = () => ((settings['spotify_id'] as String? ?? '').trim(), (settings['spotify_secret'] as String? ?? '').trim());
   WidgetsBinding.instance.addObserver(_links);
   runApp(const FourtafyApp());
