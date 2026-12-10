@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.15.1",
+          "buildVersion": "13",
+          "date": "2026-12-10T18:01:37Z",
+          "localizedDescription": "## 4tafy 1.15.1\n\n**iPhone : l'ajout de sons remarche**\n- YouTube a changé sa façon de donner les sons : l'ajout d'un titre chargeait sans fin. C'est réparé (nouvel accès, celui que yt-dlp utilise maintenant).\n- Un son qui n'arrive pas affiche un message « YouTube ne répond pas, réessaie plus tard » au lieu de charger pour toujours.\n- Aucun changement d'interface.\n\n**PC** : rien ne change, à part yt-dlp à jour (2026.12.06).\n\n**Installation** : télécharge `4tafy-Setup-1.15.1.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul. Sur iPhone, AltStore propose la mise à jour.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.15.1/4tafy.ipa",
+          "size": 9801995,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.15.0",
           "buildVersion": "11",
           "date": "2026-12-09T20:27:07Z",
@@ -59,11 +68,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.15.0",
-      "versionDate": "2026-12-09T20:27:07Z",
-      "versionDescription": "## 4tafy 1.15\n\n**PC : plus simple**\n- Clic droit sur un son ou une playlist : seulement l'essentiel. Le reste (Studio, effets, modifier, exporter, 8D…) est rangé sous « Plus ».\n- Dans la recherche, un clic sur un son l'ajoute à ta bibliothèque et le lance dès qu'il est prêt.\n\n**iPhone : ajouts même app fermée**\n- Les sons trouvés continuent de se télécharger quand tu fermes l'app ou verrouilles l'iPhone. Ils apparaissent dans ta bibliothèque dès que tu reviens dans l'app.\n- Une playlist entière part plus vite : les sons sont cherchés 4 à la fois, sans attendre la fin des téléchargements.\n- Aucun changement d'interface.\n\n**Installation** : télécharge `4tafy-Setup-1.15.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul. Sur iPhone, AltStore propose la mise à jour.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.15/4tafy.ipa",
-      "size": 9799335
+      "version": "1.15.1",
+      "versionDate": "2026-12-10T18:01:37Z",
+      "versionDescription": "## 4tafy 1.15.1\n\n**iPhone : l'ajout de sons remarche**\n- YouTube a changé sa façon de donner les sons : l'ajout d'un titre chargeait sans fin. C'est réparé (nouvel accès, celui que yt-dlp utilise maintenant).\n- Un son qui n'arrive pas affiche un message « YouTube ne répond pas, réessaie plus tard » au lieu de charger pour toujours.\n- Aucun changement d'interface.\n\n**PC** : rien ne change, à part yt-dlp à jour (2026.12.06).\n\n**Installation** : télécharge `4tafy-Setup-1.15.1.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul. Sur iPhone, AltStore propose la mise à jour.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.15.1/4tafy.ipa",
+      "size": 9801995
     }
   ],
   "news": []
