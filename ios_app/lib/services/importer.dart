@@ -65,7 +65,11 @@ class Importer extends ChangeNotifier {
     while (running < parallelDownloads && _queue.isNotEmpty) {
       final j = _queue.removeAt(0);
       running++;
-      _run(j).then((handedOff) {
+      // délai max par son : jamais d'ajout qui tourne à l'infini (YouTube qui ne répond plus…)
+      _run(j).timeout(const Duration(minutes: 4), onTimeout: () {
+        _finish(j, null, tr('YouTube ne répond pas, réessaie plus tard'));
+        return false;
+      }).then((handedOff) {
         running--;
         if (handedOff) {
           downloading++;           // compté comme fini quand iOS aura livré le fichier

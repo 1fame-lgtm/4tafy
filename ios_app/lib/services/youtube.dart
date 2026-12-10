@@ -132,7 +132,24 @@ Future<(String, List<Video>)> playlistVideos(String url) async {
 
 /// Flux audio d'une vidéo : on essaie plusieurs « clients » YouTube (le premier refusé, on passe au suivant).
 /// Le dernier client qui a marché est essayé en premier la fois suivante (pas d'essais ratés à chaque son).
+/// Client « visionOS » (casque d'Apple), repris de yt-dlp (déc. 2026) : fichiers audio complets, sans déchiffrement.
+/// Depuis fin 2026, les liens des clients Android sont coupés par YouTube après le 1er Mo (l'ajout tournait à l'infini).
+const _visionUA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) '
+    'Version/26.0 Safari/605.1.15';
+const _visionos = YoutubeApiClient({
+  'context': {
+    'client': {
+      'clientName': 'VISIONOS', 'clientVersion': '1.02', 'deviceMake': 'Apple', 'deviceModel': 'RealityDevice17,1',
+      'userAgent': _visionUA, 'osName': 'visionOS', 'osVersion': '26.5.23O471', 'hl': 'en', 'timeZone': 'UTC',
+      'utcOffsetMinutes': 0,
+    },
+  },
+}, 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false', headers: {
+  'X-YouTube-Client-Name': '101', 'X-YouTube-Client-Version': '1.02', 'User-Agent': _visionUA,
+});
+
 const _clientOrder = <List<YoutubeApiClient>?>[
+  [_visionos],
   null,
   [YoutubeApiClient.androidVr],
   [YoutubeApiClient.tv],
@@ -145,11 +162,15 @@ Future<StreamManifest> _manifest(YoutubeExplode y, String videoId) async {
   final order = [_goodClient, for (var i = 0; i < _clientOrder.length; i++) if (i != _goodClient) i];
   for (final i in order) {
     try {
-      final m = await y.videos.streamsClient.getManifest(videoId, ytClients: _clientOrder[i]);
-      if (m.audioOnly.any((a) => a.url.host.isNotEmpty)) {
+      final m = await y.videos.streamsClient.getManifest(videoId, ytClients: _clientOrder[i])
+          .timeout(const Duration(seconds: 30));
+      final best = _bestAudio(m);
+      // YouTube peut donner des liens qui ne servent que le début du fichier : on vérifie la fin avant de choisir
+      if (best != null && await _servesWholeFile(best)) {
         _goodClient = i;
         return m;
       }
+      last = 'lien coupé par YouTube';
     } catch (e) {
       last = e;
     }
@@ -167,7 +188,7 @@ Future<List<int>> _range(Uri url, int a, int b) async {
   Object? last;
   for (var attempt = 0; attempt < 3; attempt++) {
     try {
-      final r = await client.get(Uri.parse('$url&range=$a-$b'), headers: {'User-Agent': browserUA})
+      final r = await client.get(Uri.parse('$url&range=$a-$b'), headers: {'User-Agent': _visionUA})
           .timeout(const Duration(seconds: 30));
       if ((r.statusCode == 200 || r.statusCode == 206) && r.bodyBytes.length == b - a + 1) return r.bodyBytes;
       last = 'HTTP ${r.statusCode}';
@@ -207,13 +228,30 @@ Future<void> _chunked(Uri url, int total, File tmp, void Function(double)? progr
 
 /// Télécharge l'audio d'une vidéo dans [folder], en AAC (m4a) : le format que le lecteur d'Apple lit
 /// nativement (le même sur PC pendant les tests). Renvoie le fichier écrit.
-Future<AudioOnlyStreamInfo> _pickAudio(YoutubeExplode y, String videoId) async {
-  final manifest = await _manifest(y, videoId);
+AudioOnlyStreamInfo? _bestAudio(StreamManifest manifest) {
   final audios = manifest.audioOnly.where((a) => a.url.host.isNotEmpty).toList()
     ..sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
+  if (audios.isEmpty) return null;
   final mp4 = audios.where((a) => a.container == StreamContainer.mp4).toList();
   return mp4.isNotEmpty ? mp4.first : audios.first;
 }
+
+/// Vrai si YouTube sert bien la FIN du fichier (pas seulement le début).
+Future<bool> _servesWholeFile(AudioOnlyStreamInfo a) async {
+  final total = a.size.totalBytes;
+  if (total <= 0) return true;
+  final from = max(0, total - 1024);
+  try {
+    final r = await client.get(Uri.parse('${a.url}&range=$from-${total - 1}'))
+        .timeout(const Duration(seconds: 15));
+    return r.statusCode == 200 || r.statusCode == 206;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<AudioOnlyStreamInfo> _pickAudio(YoutubeExplode y, String videoId) async =>
+    _bestAudio(await _manifest(y, videoId))!;
 
 String _extOf(AudioOnlyStreamInfo a) => a.container == StreamContainer.mp4 ? 'm4a' : a.container.name;
 
@@ -244,7 +282,7 @@ Future<File> downloadAudio(String videoId, Directory folder, {void Function(doub
     var got = 0;
     final sink = tmp.openWrite();
     try {
-      await for (final chunk in y.videos.streamsClient.get(pick)) {
+      await for (final chunk in y.videos.streamsClient.get(pick).timeout(const Duration(seconds: 30))) {
         sink.add(chunk);
         got += chunk.length;
         if (progress != null && total > 0) progress(got / total);
