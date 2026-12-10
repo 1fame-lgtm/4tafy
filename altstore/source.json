@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.17.0",
+          "buildVersion": "15",
+          "date": "2026-12-10T19:37:19Z",
+          "localizedDescription": "## 4tafy 1.17\n\n**PC : le haut de la fenêtre**\n- Barre façon Spotify au centre du haut : bouton Accueil et grande recherche « Que veux-tu écouter ? », qui s'agrandit avec la fenêtre.\n- Rouage tout en haut à droite : Importer, Studio, Effets, Personnaliser et Paramètres y sont regroupés (le menu de gauche ne garde que ta musique et tes playlists).\n\n**PC : activité Discord**\n- Ton profil Discord affiche automatiquement « Écoute 4tafy » avec le son en cours, l'artiste et la progression, ou « Joue à 4tafy » quand rien ne joue.\n- Un bouton « Télécharger 4tafy » permet à tes amis de l'installer.\n- Il faut l'application Discord de bureau. Désactivable dans Paramètres > Général > Activité Discord.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.17.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.17/4tafy.ipa",
+          "size": 9801998,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.15.1",
           "buildVersion": "13",
           "date": "2026-12-10T18:01:37Z",
@@ -68,11 +77,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.15.1",
-      "versionDate": "2026-12-10T18:01:37Z",
-      "versionDescription": "## 4tafy 1.15.1\n\n**iPhone : l'ajout de sons remarche**\n- YouTube a changé sa façon de donner les sons : l'ajout d'un titre chargeait sans fin. C'est réparé (nouvel accès, celui que yt-dlp utilise maintenant).\n- Un son qui n'arrive pas affiche un message « YouTube ne répond pas, réessaie plus tard » au lieu de charger pour toujours.\n- Aucun changement d'interface.\n\n**PC** : rien ne change, à part yt-dlp à jour (2026.12.06).\n\n**Installation** : télécharge `4tafy-Setup-1.15.1.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul. Sur iPhone, AltStore propose la mise à jour.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.15.1/4tafy.ipa",
-      "size": 9801995
+      "version": "1.17.0",
+      "versionDate": "2026-12-10T19:37:19Z",
+      "versionDescription": "## 4tafy 1.17\n\n**PC : le haut de la fenêtre**\n- Barre façon Spotify au centre du haut : bouton Accueil et grande recherche « Que veux-tu écouter ? », qui s'agrandit avec la fenêtre.\n- Rouage tout en haut à droite : Importer, Studio, Effets, Personnaliser et Paramètres y sont regroupés (le menu de gauche ne garde que ta musique et tes playlists).\n\n**PC : activité Discord**\n- Ton profil Discord affiche automatiquement « Écoute 4tafy » avec le son en cours, l'artiste et la progression, ou « Joue à 4tafy » quand rien ne joue.\n- Un bouton « Télécharger 4tafy » permet à tes amis de l'installer.\n- Il faut l'application Discord de bureau. Désactivable dans Paramètres > Général > Activité Discord.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.17.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.17/4tafy.ipa",
+      "size": 9801998
     }
   ],
   "news": []
