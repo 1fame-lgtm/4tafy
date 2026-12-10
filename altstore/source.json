@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.18.0",
+          "buildVersion": "16",
+          "date": "2026-12-10T20:09:06Z",
+          "localizedDescription": "## 4tafy 1.18\n\n**PC : lecture**\n- Vitesse de lecture : bouton « 1× » dans la barre du bas. Un clic : 1,25×, puis 0,8×, puis 1×. Clic droit : de 0,75× à 1,5× et « Garder la tonalité ».\n\n**PC : interface**\n- Accueil selon l'heure : Bonjour, Bon après-midi, Bonsoir ou Bonne nuit, et une section « Pour ta soirée » (ou ton matin…) avec ce que tu écoutes le plus à cette heure-ci.\n- Le haut des playlists prend la couleur vive de leur pochette, en fondu.\n- Fond qui bouge avec la musique : des lueurs douces à la couleur de la pochette respirent au rythme du son (désactivable dans Paramètres > Général).\n- Petites animations : cœur, aléatoire, répéter et lecture qui rebondissent, rouage qui tourne, menus et messages en fondu, nouveau son qui apparaît en douceur.\n\n**PC : mini-lecteur**\n- Un seul mini-lecteur : l'ancien plugin « Mini-lecteur flottant » est fusionné. Nouvelle option « Mini-lecteur quand je réduis 4tafy » dans Paramètres > Général.\n\n**Correctif**\n- Les coins arrondis du bas de la fenêtre étaient devenus carrés depuis la 1.16 (barre colorée) : corrigé.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.18.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.18/4tafy.ipa",
+          "size": 9801995,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.17.0",
           "buildVersion": "15",
           "date": "2026-12-10T19:37:19Z",
@@ -77,11 +86,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.17.0",
-      "versionDate": "2026-12-10T19:37:19Z",
-      "versionDescription": "## 4tafy 1.17\n\n**PC : le haut de la fenêtre**\n- Barre façon Spotify au centre du haut : bouton Accueil et grande recherche « Que veux-tu écouter ? », qui s'agrandit avec la fenêtre.\n- Rouage tout en haut à droite : Importer, Studio, Effets, Personnaliser et Paramètres y sont regroupés (le menu de gauche ne garde que ta musique et tes playlists).\n\n**PC : activité Discord**\n- Ton profil Discord affiche automatiquement « Écoute 4tafy » avec le son en cours, l'artiste et la progression, ou « Joue à 4tafy » quand rien ne joue.\n- Un bouton « Télécharger 4tafy » permet à tes amis de l'installer.\n- Il faut l'application Discord de bureau. Désactivable dans Paramètres > Général > Activité Discord.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.17.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.17/4tafy.ipa",
-      "size": 9801998
+      "version": "1.18.0",
+      "versionDate": "2026-12-10T20:09:06Z",
+      "versionDescription": "## 4tafy 1.18\n\n**PC : lecture**\n- Vitesse de lecture : bouton « 1× » dans la barre du bas. Un clic : 1,25×, puis 0,8×, puis 1×. Clic droit : de 0,75× à 1,5× et « Garder la tonalité ».\n\n**PC : interface**\n- Accueil selon l'heure : Bonjour, Bon après-midi, Bonsoir ou Bonne nuit, et une section « Pour ta soirée » (ou ton matin…) avec ce que tu écoutes le plus à cette heure-ci.\n- Le haut des playlists prend la couleur vive de leur pochette, en fondu.\n- Fond qui bouge avec la musique : des lueurs douces à la couleur de la pochette respirent au rythme du son (désactivable dans Paramètres > Général).\n- Petites animations : cœur, aléatoire, répéter et lecture qui rebondissent, rouage qui tourne, menus et messages en fondu, nouveau son qui apparaît en douceur.\n\n**PC : mini-lecteur**\n- Un seul mini-lecteur : l'ancien plugin « Mini-lecteur flottant » est fusionné. Nouvelle option « Mini-lecteur quand je réduis 4tafy » dans Paramètres > Général.\n\n**Correctif**\n- Les coins arrondis du bas de la fenêtre étaient devenus carrés depuis la 1.16 (barre colorée) : corrigé.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.18.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.18/4tafy.ipa",
+      "size": 9801995
     }
   ],
   "news": []
