@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.19.1",
+          "buildVersion": "18",
+          "date": "2026-12-11T20:47:16Z",
+          "localizedDescription": "## 4tafy 1.19.1\n\n**Correctif**\n- Curseur de volume : sa poignée était coupée par le bord de la fenêtre (la zone de droite de la barre du bas était trop étroite depuis le bouton de vitesse). La barre fait maintenant de la place à tous ses boutons et la poignée reste ronde et entière.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.19.1.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.19.1/4tafy.ipa",
+          "size": 9801996,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.19.0",
           "buildVersion": "17",
           "date": "2026-12-10T21:16:27Z",
@@ -95,10 +104,10 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.19.0",
-      "versionDate": "2026-12-10T21:16:27Z",
-      "versionDescription": "## 4tafy 1.19\n\n**PC : interface**\n- Menu de gauche repliable : bouton en haut à gauche ou Ctrl+B. Il ne reste que les icônes et les pochettes des playlists, plus de place pour la musique.\n- File d'attente à droite : le bouton file d'attente de la barre du bas (ou Ctrl+Q) ouvre un panneau qui glisse sur la page. Échap ou la croix pour fermer, « Tout voir » pour la page complète.\n- Bibliothèque en grille : bascule liste / grille à côté de « Filtrer… ». Filtre et tri respectés.\n- Glisser un son sur une playlist : attrape un son dans une liste et lâche-le sur une playlist du menu de gauche.\n- Bulle sur la barre de lecture : au survol, le moment visé et la phrase chantée (si les paroles synchronisées sont déjà téléchargées).\n\n**Correctifs**\n- La vitesse de lecture marche maintenant aussi avec la sortie haute qualité (activée par défaut), en gardant la tonalité.\n- La molette de la souris ne change plus le volume par erreur.\n- La poignée du curseur de volume est de nouveau ronde.\n- Un son dont le fichier a été supprimé ou déplacé ne fait plus planter 4tafy.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.19.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.19/4tafy.ipa",
+      "version": "1.19.1",
+      "versionDate": "2026-12-11T20:47:16Z",
+      "versionDescription": "## 4tafy 1.19.1\n\n**Correctif**\n- Curseur de volume : sa poignée était coupée par le bord de la fenêtre (la zone de droite de la barre du bas était trop étroite depuis le bouton de vitesse). La barre fait maintenant de la place à tous ses boutons et la poignée reste ronde et entière.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.19.1.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.19.1/4tafy.ipa",
       "size": 9801996
     }
   ],
