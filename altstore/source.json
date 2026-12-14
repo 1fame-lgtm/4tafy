@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.20.0",
+          "buildVersion": "19",
+          "date": "2026-12-14T19:13:19Z",
+          "localizedDescription": "## 4tafy 1.20\n\n**PC : recherche**\n- La barre du haut « Que veux-tu écouter ? » cherche maintenant en ligne, comme la recherche de l'accueil : sons et playlists à ajouter en un clic. Entrée sur un lien l'importe.\n\n**PC : fond d'écran**\n- Personnaliser > Fond d'écran accepte les GIF animés et les vidéos (MP4, WebM, MOV, MKV), muettes et en boucle.\n- L'animation se met en pause quand 4tafy est réduit ou caché près de l'horloge.\n\n**PC : lancement**\n- Un seul 4tafy à la fois : même en cliquant plusieurs fois très vite sur l'icône, un seul se lance, les autres ramènent sa fenêtre.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.20.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.20/4tafy.ipa",
+          "size": 9801995,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.19.1",
           "buildVersion": "18",
           "date": "2026-12-11T20:47:16Z",
@@ -104,11 +113,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.19.1",
-      "versionDate": "2026-12-11T20:47:16Z",
-      "versionDescription": "## 4tafy 1.19.1\n\n**Correctif**\n- Curseur de volume : sa poignée était coupée par le bord de la fenêtre (la zone de droite de la barre du bas était trop étroite depuis le bouton de vitesse). La barre fait maintenant de la place à tous ses boutons et la poignée reste ronde et entière.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.19.1.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.19.1/4tafy.ipa",
-      "size": 9801996
+      "version": "1.20.0",
+      "versionDate": "2026-12-14T19:13:19Z",
+      "versionDescription": "## 4tafy 1.20\n\n**PC : recherche**\n- La barre du haut « Que veux-tu écouter ? » cherche maintenant en ligne, comme la recherche de l'accueil : sons et playlists à ajouter en un clic. Entrée sur un lien l'importe.\n\n**PC : fond d'écran**\n- Personnaliser > Fond d'écran accepte les GIF animés et les vidéos (MP4, WebM, MOV, MKV), muettes et en boucle.\n- L'animation se met en pause quand 4tafy est réduit ou caché près de l'horloge.\n\n**PC : lancement**\n- Un seul 4tafy à la fois : même en cliquant plusieurs fois très vite sur l'icône, un seul se lance, les autres ramènent sa fenêtre.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.20.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.20/4tafy.ipa",
+      "size": 9801995
     }
   ],
   "news": []
