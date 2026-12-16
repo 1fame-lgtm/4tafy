@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.23.0",
+          "buildVersion": "22",
+          "date": "2026-12-16T15:21:49Z",
+          "localizedDescription": "## 4tafy 1.23\n\n**PC : une interface qui s'allume sous la souris**\n- Quadrillage discret en fond : autour du curseur, les lignes s'illuminent à la couleur d'accent, avec un halo doux.\n- Cartes et tuiles : lueur qui suit la souris, contour lumineux, pochette qui zoome un peu, onde au clic.\n- Listes de sons : la ligne survolée brille là où se trouve la souris.\n- Accueil : les cartes apparaissent l'une après l'autre.\n- Menu de gauche : un repère d'accent glisse jusqu'à l'onglet choisi.\n- Boutons lecture : lueur douce de la couleur d'accent.\n- Tout se coupe séparément dans Personnaliser > Apparence (quadrillage, lueurs, animations).\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.23.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.23/4tafy.ipa",
+          "size": 9801995,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.21.0",
           "buildVersion": "20",
           "date": "2026-12-16T14:16:52Z",
@@ -98,26 +107,17 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.14/4tafy.ipa",
           "size": 8924914,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.13.0",
-          "buildVersion": "5",
-          "date": "2026-12-09T18:30:04Z",
-          "localizedDescription": "## Nouveautés de la 1.13\n\n**Tes playlists du PC sur l'iPhone** : clic droit sur une playlist → « Envoyer vers l'iPhone ». Scanne le QR code avec l'appareil photo de l'iPhone : les sons sont copiés par le Wi-Fi, sans compte ni serveur en ligne. Les sons WebM / Opus de YouTube sont convertis en MP3 par le PC au passage (pas besoin de les retélécharger sur l'iPhone).\n\n**Tuto « 4tafy sur iPhone »** : une petite bannière sur l'Accueil ouvre un guide pas à pas pour installer l'app (AltStore), avec les solutions quand ça bloque.\n\n**Playlists Spotify en entier** : plus de limite à 100 titres avec ta clé Spotify gratuite (PC : Paramètres → Imports ; iPhone : Réglages → Import).\n\n**Plus rapide** : 4 sons téléchargés à la fois (réglable sur PC). Sur iPhone, les sons YouTube sont téléchargés par petits morceaux en parallèle.\n\n**PC plus simple** : bouton « Ajouter » en haut à droite (lien copié, fichiers, dossier, playlist), Ctrl+V n'importe où importe le lien copié, menu de gauche regroupé (Ma musique / Outils), fondu entre les pages.\n\n## Fichiers\n\n- `4tafy-Setup-1.13.exe` : installateur Windows (les 4tafy déjà installés proposent la mise à jour tout seuls).\n- `4tafy.zip` : code source (mise à jour de la version Python).\n- `4tafy.ipa` : app iPhone (ajoutée quelques minutes après la publication ; AltStore la propose tout seul).",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.13/4tafy.ipa",
-          "size": 8923709,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.21.0",
-      "versionDate": "2026-12-16T14:16:52Z",
-      "versionDescription": "## 4tafy 1.21\n\n**PC : Daily Mix**\n- Sur l'accueil, « Tes Daily Mix » : jusqu'à 6 mixes faits à partir de tes artistes les plus écoutés et de ceux qui vont avec (mêmes « feat. », mêmes playlists, écoutés les mêmes jours).\n- Ils changent chaque jour. Menu ⋯ d'un mix : « Enregistrer comme playlist » pour garder celui qui te plaît.\n\n**PC : Faits pour toi**\n- En boucle : ce que tu écoutes le plus en ce moment.\n- Souvenirs : tes anciens favoris, pas écoutés depuis un moment.\n- Jamais écoutés : les sons de ta bibliothèque que tu n'as encore jamais lancés.\n\n**PC : listes de sons**\n- Dans une fenêtre étroite, les colonnes « Ajouté le » et « Source » se masquent : le titre des sons reste lisible.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.21.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.21/4tafy.ipa",
-      "size": 9801996
+      "version": "1.23.0",
+      "versionDate": "2026-12-16T15:21:49Z",
+      "versionDescription": "## 4tafy 1.23\n\n**PC : une interface qui s'allume sous la souris**\n- Quadrillage discret en fond : autour du curseur, les lignes s'illuminent à la couleur d'accent, avec un halo doux.\n- Cartes et tuiles : lueur qui suit la souris, contour lumineux, pochette qui zoome un peu, onde au clic.\n- Listes de sons : la ligne survolée brille là où se trouve la souris.\n- Accueil : les cartes apparaissent l'une après l'autre.\n- Menu de gauche : un repère d'accent glisse jusqu'à l'onglet choisi.\n- Boutons lecture : lueur douce de la couleur d'accent.\n- Tout se coupe séparément dans Personnaliser > Apparence (quadrillage, lueurs, animations).\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.23.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.23/4tafy.ipa",
+      "size": 9801995
     }
   ],
   "news": []
