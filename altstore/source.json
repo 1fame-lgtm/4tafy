@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.26.0",
+          "buildVersion": "25",
+          "date": "2026-12-17T20:23:31Z",
+          "localizedDescription": "## 4tafy 1.26\n\n**PC : thème Liquid Glass**\n- Nouveau thème de base « Liquid Glass » (Personnaliser > Thèmes) : le menu, le contenu et la barre de lecture deviennent des plaques de verre qui flottent sur un fond liquide.\n- Verre dépoli, effet de lentille sur les bords, reflets, liserés lumineux, ombre douce ; boutons, champs, tuiles et menus en bulles de verre.\n- Choisir un autre thème remet le look d'avant.\n\n**PC : paroles vivantes**\n- Fond aux couleurs de la pochette, qui dérive doucement.\n- Lueur des paroles toujours blanche ; la ligne chantée s'avance, les mots se soulèvent, les lignes lointaines sont floutées, défilement en vague.\n- La pochette bat sur les basses et l'anneau tourne doucement.\n- Tout se coupe avec « Animations » dans Personnaliser.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.26.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.26/4tafy.ipa",
+          "size": 9801994,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.25.0",
           "buildVersion": "24",
           "date": "2026-12-17T19:29:16Z",
@@ -98,26 +107,17 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.17/4tafy.ipa",
           "size": 9801998,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.15.1",
-          "buildVersion": "13",
-          "date": "2026-12-10T18:01:37Z",
-          "localizedDescription": "## 4tafy 1.15.1\n\n**iPhone : l'ajout de sons remarche**\n- YouTube a changé sa façon de donner les sons : l'ajout d'un titre chargeait sans fin. C'est réparé (nouvel accès, celui que yt-dlp utilise maintenant).\n- Un son qui n'arrive pas affiche un message « YouTube ne répond pas, réessaie plus tard » au lieu de charger pour toujours.\n- Aucun changement d'interface.\n\n**PC** : rien ne change, à part yt-dlp à jour (2026.12.06).\n\n**Installation** : télécharge `4tafy-Setup-1.15.1.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul. Sur iPhone, AltStore propose la mise à jour.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.15.1/4tafy.ipa",
-          "size": 9801995,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.25.0",
-      "versionDate": "2026-12-17T19:29:16Z",
-      "versionDescription": "## 4tafy 1.25\n\n**PC : défilement tout doux**\n- La molette fait glisser les pages et les listes en douceur au lieu de sauter d'un coup (même distance par cran qu'avant).\n- Dans une playlist, les sons qui entrent à l'écran apparaissent en fondu en glissant un peu.\n- Les curseurs (volume, réglages) ne bougent toujours pas à la molette ; le pavé tactile garde son défilement normal.\n- Se coupe avec la case « Animations » dans Personnaliser.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.25.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.25/4tafy.ipa",
-      "size": 9801993
+      "version": "1.26.0",
+      "versionDate": "2026-12-17T20:23:31Z",
+      "versionDescription": "## 4tafy 1.26\n\n**PC : thème Liquid Glass**\n- Nouveau thème de base « Liquid Glass » (Personnaliser > Thèmes) : le menu, le contenu et la barre de lecture deviennent des plaques de verre qui flottent sur un fond liquide.\n- Verre dépoli, effet de lentille sur les bords, reflets, liserés lumineux, ombre douce ; boutons, champs, tuiles et menus en bulles de verre.\n- Choisir un autre thème remet le look d'avant.\n\n**PC : paroles vivantes**\n- Fond aux couleurs de la pochette, qui dérive doucement.\n- Lueur des paroles toujours blanche ; la ligne chantée s'avance, les mots se soulèvent, les lignes lointaines sont floutées, défilement en vague.\n- La pochette bat sur les basses et l'anneau tourne doucement.\n- Tout se coupe avec « Animations » dans Personnaliser.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.26.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.26/4tafy.ipa",
+      "size": 9801994
     }
   ],
   "news": []
