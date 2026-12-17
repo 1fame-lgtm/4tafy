@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.27.0",
+          "buildVersion": "26",
+          "date": "2026-12-17T22:18:09Z",
+          "localizedDescription": "## 4tafy 1.27\n\n**PC : Liquid Glass refait**\n- Le thème « Liquid Glass » (Personnaliser > Thèmes) suit maintenant le modèle : fond sombre uni, petits boutons ronds en verre, recherche en pilule.\n- Le lecteur devient une capsule de verre qui flotte en bas de la fenêtre, avec une ombre douce. Le contenu garde une marge : rien n'est caché.\n- Si tu avais déjà le Liquid Glass de la 1.26, reclique dessus pour avoir le nouveau. Choisir un autre thème remet la barre normale.\n\n**PC : paroles corrigées**\n- Plus de rectangles plus clairs ou plus foncés dans le fond quand la pochette change.\n- Plus de boîte grise autour des mots chantés quand une ligne tient sur deux rangées.\n- Plus de contour de couleur autour de la pochette : seulement des barres blanches quand le son joue.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.27.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.27/4tafy.ipa",
+          "size": 9801994,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.26.0",
           "buildVersion": "25",
           "date": "2026-12-17T20:23:31Z",
@@ -98,25 +107,16 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.18/4tafy.ipa",
           "size": 9801995,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.17.0",
-          "buildVersion": "15",
-          "date": "2026-12-10T19:37:19Z",
-          "localizedDescription": "## 4tafy 1.17\n\n**PC : le haut de la fenêtre**\n- Barre façon Spotify au centre du haut : bouton Accueil et grande recherche « Que veux-tu écouter ? », qui s'agrandit avec la fenêtre.\n- Rouage tout en haut à droite : Importer, Studio, Effets, Personnaliser et Paramètres y sont regroupés (le menu de gauche ne garde que ta musique et tes playlists).\n\n**PC : activité Discord**\n- Ton profil Discord affiche automatiquement « Écoute 4tafy » avec le son en cours, l'artiste et la progression, ou « Joue à 4tafy » quand rien ne joue.\n- Un bouton « Télécharger 4tafy » permet à tes amis de l'installer.\n- Il faut l'application Discord de bureau. Désactivable dans Paramètres > Général > Activité Discord.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.17.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.17/4tafy.ipa",
-          "size": 9801998,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.26.0",
-      "versionDate": "2026-12-17T20:23:31Z",
-      "versionDescription": "## 4tafy 1.26\n\n**PC : thème Liquid Glass**\n- Nouveau thème de base « Liquid Glass » (Personnaliser > Thèmes) : le menu, le contenu et la barre de lecture deviennent des plaques de verre qui flottent sur un fond liquide.\n- Verre dépoli, effet de lentille sur les bords, reflets, liserés lumineux, ombre douce ; boutons, champs, tuiles et menus en bulles de verre.\n- Choisir un autre thème remet le look d'avant.\n\n**PC : paroles vivantes**\n- Fond aux couleurs de la pochette, qui dérive doucement.\n- Lueur des paroles toujours blanche ; la ligne chantée s'avance, les mots se soulèvent, les lignes lointaines sont floutées, défilement en vague.\n- La pochette bat sur les basses et l'anneau tourne doucement.\n- Tout se coupe avec « Animations » dans Personnaliser.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.26.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.26/4tafy.ipa",
+      "version": "1.27.0",
+      "versionDate": "2026-12-17T22:18:09Z",
+      "versionDescription": "## 4tafy 1.27\n\n**PC : Liquid Glass refait**\n- Le thème « Liquid Glass » (Personnaliser > Thèmes) suit maintenant le modèle : fond sombre uni, petits boutons ronds en verre, recherche en pilule.\n- Le lecteur devient une capsule de verre qui flotte en bas de la fenêtre, avec une ombre douce. Le contenu garde une marge : rien n'est caché.\n- Si tu avais déjà le Liquid Glass de la 1.26, reclique dessus pour avoir le nouveau. Choisir un autre thème remet la barre normale.\n\n**PC : paroles corrigées**\n- Plus de rectangles plus clairs ou plus foncés dans le fond quand la pochette change.\n- Plus de boîte grise autour des mots chantés quand une ligne tient sur deux rangées.\n- Plus de contour de couleur autour de la pochette : seulement des barres blanches quand le son joue.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.27.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.27/4tafy.ipa",
       "size": 9801994
     }
   ],
