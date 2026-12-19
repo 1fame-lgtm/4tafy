@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support · 4tafy</title>
+<meta name="description" content="Questions courantes sur 4tafy : installation, import de sons, paroles, iPhone, partage en ligne.">
+<meta name="theme-color" content="#121212">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/support.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20a6 6 0 0 1-6-6v-3a6 6 0 0 1 12 0v3a6 6 0 0 1-6 6Z"/><path d="M12 20v-9M3 13h3M18 13h3M4 7l2.5 2M20 7l-2.5 2M9 4.5 10 6M15 4.5 14 6"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></symbol>
+</svg>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/logo.svg" alt="" width="28" height="28">4tafy</a>
+    <nav>
+      <a href="/#fonctions">Fonctions</a>
+      <a href="/#partage">Partage</a>
+      <a href="/#iphone">iPhone</a>
+      <a href="/support" aria-current="page">Aide</a>
+      <a class="gh" href="https://github.com/1fame-lgtm/4tafy" rel="noopener"><svg><use href="#i-gh"/></svg>GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap support">
+  <div class="s-head">
+    <p class="kicker">Support</p>
+    <h1>Besoin d'aide ?</h1>
+    <p class="intro">Les questions qu'on nous pose le plus souvent. Tape un mot pour filtrer.</p>
+    <label class="s-search">
+      <svg><use href="#i-search"/></svg>
+      <input id="q" type="search" placeholder="Ex. : paroles, iPhone, lien, mise à jour…" autocomplete="off" aria-label="Chercher dans l'aide">
+    </label>
+    <div class="chips" id="chips">
+      <button type="button" data-cat="" class="on">Tout</button>
+      <button type="button" data-cat="install">Installation</button>
+      <button type="button" data-cat="import">Ajouter des sons</button>
+      <button type="button" data-cat="lecture">Lecture et paroles</button>
+      <button type="button" data-cat="iphone">iPhone</button>
+      <button type="button" data-cat="partage">Partage en ligne</button>
+      <button type="button" data-cat="look">Personnaliser</button>
+    </div>
+  </div>
+
+  <div class="faq" id="faq">
+    <section class="cat" data-cat="install">
+      <h2>Installation et mises à jour</h2>
+      <details><summary>Windows affiche « Windows a protégé votre ordinateur ». C'est normal ?</summary>
+        <p>Oui. 4tafy est gratuit et n'achète pas de certificat de signature, donc SmartScreen ne le connaît pas. Clique sur <b>Informations complémentaires</b>, puis <b>Exécuter quand même</b>. Télécharge toujours 4tafy depuis ce site ou la page GitHub officielle, jamais ailleurs.</p></details>
+      <details><summary>Comment mettre 4tafy à jour ?</summary>
+        <p>Rien à faire : au démarrage, 4tafy regarde s'il existe une nouvelle version et te la propose. Elle se télécharge et s'installe toute seule, ta bibliothèque et tes réglages sont gardés. L'étoile en haut à droite montre ce qui a changé.</p></details>
+      <details><summary>Installateur ou version portable (.zip) : lequel choisir ?</summary>
+        <p>L'<b>installateur</b> est le plus simple : raccourci dans le menu Démarrer et mises à jour automatiques. La <b>version portable</b> se décompresse n'importe où (clé USB, dossier perso) sans rien installer.</p></details>
+      <details><summary>Où sont rangés mes sons ?</summary>
+        <p>Dans le dossier <code>4tafy</code> de ton dossier utilisateur (par exemple <code>C:\Users\toi\4tafy</code>) : les sons dans <code>music</code>, ta bibliothèque et tes playlists dans <code>library.json</code>. Pour changer de PC, copie ce dossier entier au même endroit.</p></details>
+      <details><summary>4tafy ne s'ouvre plus ou plante au démarrage.</summary>
+        <p>Redémarre le PC puis relance 4tafy. Si ça continue, réinstalle la dernière version par-dessus : ta musique n'est pas effacée. Le problème persiste ? Signale-le sur GitHub (lien en bas de page) en expliquant ce que tu faisais juste avant.</p></details>
+    </section>
+
+    <section class="cat" data-cat="import">
+      <h2>Ajouter des sons</h2>
+      <details><summary>Comment ajouter un son ?</summary>
+        <p>Copie un lien (YouTube, Spotify, TikTok, SoundCloud…) puis fais <b>Ctrl+V</b> n'importe où dans 4tafy, ou clique sur <b>Ajouter</b> en haut. Tu peux aussi glisser des fichiers MP3, FLAC, WAV ou un dossier entier sur la fenêtre, ou chercher un titre dans la barre de recherche puis <b>+ Ajouter</b>.</p></details>
+      <details><summary>Je peux importer une playlist entière ?</summary>
+        <p>Oui : colle le lien de la playlist (YouTube, Spotify, Deezer, profil TikTok…). 4tafy crée une playlist du même nom et récupère les sons un par un. Le suivi est dans <b>Importer</b>, depuis l'icône des réglages.</p></details>
+      <details><summary>Comment marchent les liens Spotify ?</summary>
+        <p>Le son de Spotify est protégé, donc 4tafy lit les infos du titre (nom, artiste, durée, pochette) et retrouve la même version sur YouTube. Les reprises, remixes et versions accélérées sont écartés. Si un doute reste, le son est marqué « à vérifier ».</p></details>
+      <details><summary>Le son importé n'est pas le bon.</summary>
+        <p>Clic droit sur le son, puis <b>Corriger le son</b> : choisis la bonne version dans la liste ou colle un lien. Le titre, l'artiste et la pochette sont gardés.</p></details>
+      <details><summary>Un import échoue ou reste bloqué.</summary>
+        <p>Vérifie ta connexion, puis relance l'import. Certaines vidéos sont privées, bloquées dans ton pays ou réservées aux adultes et ne peuvent pas être récupérées. Si plusieurs imports échouent d'un coup, fais la mise à jour de 4tafy : les sites changent parfois leur fonctionnement.</p></details>
+    </section>
+
+    <section class="cat" data-cat="lecture">
+      <h2>Lecture et paroles</h2>
+      <details><summary>Comment afficher les paroles ?</summary>
+        <p>Clique sur le micro dans la barre de lecture. Quand les paroles synchronisées existent, elles s'allument mot à mot. Sinon, 4tafy affiche les paroles simples, ou rien s'il n'en trouve pas.</p></details>
+      <details><summary>Les paroles sont en avance ou en retard.</summary>
+        <p>Utilise les boutons <b>−</b> et <b>+</b> en haut de la page Paroles pour les décaler. Si ce ne sont pas les bonnes, <b>Autres paroles</b> propose d'autres versions.</p></details>
+      <details><summary>Je n'entends rien, ou le son sort au mauvais endroit.</summary>
+        <p>Ouvre <b>Paramètres</b> (icône des réglages) puis <b>Sortie du son</b>, et choisis ton casque ou tes enceintes. Vérifie aussi que le volume de 4tafy et celui de Windows ne sont pas à zéro.</p></details>
+      <details><summary>Les touches multimédia de mon clavier ou de mon casque marchent ?</summary>
+        <p>Oui : lecture, pause, suivant et précédent marchent avec les touches multimédia, le casque et le panneau de Windows, même quand 4tafy est réduit.</p></details>
+      <details><summary>C'est quoi les Daily Mix ?</summary>
+        <p>Des playlists refaites chaque jour à partir de ce que tu écoutes le plus, sur l'accueil. Quand ta playlist se termine, 4tafy peut aussi enchaîner des sons proches que tu n'as pas encore (réglable dans Paramètres).</p></details>
+    </section>
+
+    <section class="cat" data-cat="iphone">
+      <h2>iPhone</h2>
+      <details><summary>Comment installer 4tafy sur iPhone ?</summary>
+        <p>L'appli n'est pas sur l'App Store : elle s'installe avec AltStore depuis ton PC. Les étapes sont sur <a href="/#iphone">la page d'accueil</a>, et le tuto pas à pas est dans 4tafy sur PC (bannière « 4tafy sur iPhone » de l'accueil).</p></details>
+      <details><summary>L'appli iPhone ne s'ouvre plus après quelques jours.</summary>
+        <p>Avec un compte Apple gratuit, les applis installées par AltStore doivent être renouvelées tous les 7 jours. Laisse AltServer ouvert sur le PC, mets l'iPhone sur le même Wi-Fi, puis ouvre AltStore et touche <b>Refresh All</b>.</p></details>
+      <details><summary>Comment envoyer mes playlists du PC vers l'iPhone ?</summary>
+        <p>Dans 4tafy sur PC, ouvre <b>Envoyer vers l'iPhone</b>, coche les playlists et scanne le QR code avec l'appareil photo de l'iPhone. Sur le même Wi-Fi, tout passe directement du PC à l'iPhone. Pas sur le même réseau ? Utilise <b>Créer un lien en ligne</b>.</p></details>
+      <details><summary>L'iPhone ne trouve pas le PC.</summary>
+        <p>Vérifie que les deux sont sur le même Wi-Fi (pas en 4G), que la fenêtre « Envoyer vers l'iPhone » est ouverte sur le PC, et que le pare-feu de Windows autorise 4tafy sur les réseaux privés. Sinon, crée un lien en ligne : il marche de partout.</p></details>
+    </section>
+
+    <section class="cat" data-cat="partage">
+      <h2>Partage en ligne</h2>
+      <details><summary>Comment partager mes sons avec quelqu'un ?</summary>
+        <p>Dans 4tafy sur PC : <b>Envoyer vers l'iPhone</b>, coche les playlists, puis <b>Créer un lien en ligne</b>. Le lien est copié tout seul : envoie-le par message. La personne n'a besoin de rien installer pour écouter.</p></details>
+      <details><summary>Que peut faire la personne qui reçoit le lien ?</summary>
+        <p>Écouter dans son navigateur, sur téléphone comme sur PC, télécharger chaque son ou tout d'un coup, ou toucher <b>Ouvrir dans 4tafy</b> sur iPhone pour ajouter les playlists à sa bibliothèque.</p></details>
+      <details><summary>Je dois laisser mon PC allumé pour que le lien marche ?</summary>
+        <p>Non. Quand tu crées le lien, 4tafy envoie les sons sur le site 4tafy, hébergé par Cloudflare. Une fois le message « Lien en ligne prêt » affiché, tu peux fermer 4tafy et éteindre le PC : le lien marche quand même, jusqu'à ses 7 jours. Seul « Envoyer vers l'iPhone » sur le Wi-Fi demande que le PC reste allumé, fenêtre ouverte.</p></details>
+      <details><summary>Combien de temps dure un lien ? Y a-t-il une limite ?</summary>
+        <p>Un lien s'efface tout seul au bout de 7 jours. Il peut contenir jusqu'à 300 Mo de sons, soit environ 60 à 80 titres en MP3. Pour plus, crée plusieurs liens.</p></details>
+      <details><summary>Qui peut voir mes sons ?</summary>
+        <p>Seulement les personnes qui ont le lien. Il n'apparaît dans aucune recherche et le nom de ton PC n'est pas affiché. Ne publie pas le lien en public si tu veux qu'il reste entre vous.</p></details>
+      <details><summary>Comment supprimer un lien avant les 7 jours ?</summary>
+        <p>Juste après l'avoir créé, le bouton devient <b>Supprimer le lien</b> : un clic et plus personne ne peut l'ouvrir.</p></details>
+      <details><summary>« Lien expiré » : qu'est-ce que ça veut dire ?</summary>
+        <p>Le lien a dépassé ses 7 jours ou a été supprimé. Demande un nouveau lien à la personne qui te l'a envoyé.</p></details>
+      <details><summary>J'ai le droit de tout partager ?</summary>
+        <p>Partage uniquement des sons que tu as le droit de partager : tes créations, ou des sons dont l'auteur autorise le partage. Un lien est fait pour envoyer à des proches, pas pour diffuser au public.</p></details>
+    </section>
+
+    <section class="cat" data-cat="look">
+      <h2>Personnaliser</h2>
+      <details><summary>Comment changer le thème ou les couleurs ?</summary>
+        <p>Icône des réglages en haut à droite, puis <b>Personnaliser</b>. Choisis un thème (dont Liquid Glass), puis ajuste les couleurs, le fond d'écran (image, GIF ou vidéo), la police et les animations. Tout s'applique en direct.</p></details>
+      <details><summary>Comment passer 4tafy en anglais ?</summary>
+        <p>Dans <b>Paramètres</b>, choisis la langue, puis laisse 4tafy redémarrer.</p></details>
+      <details><summary>Je veux retrouver le look d'origine.</summary>
+        <p>Dans <b>Personnaliser</b>, choisis le thème <b>macOS Sombre</b> : c'est le thème de départ.</p></details>
+    </section>
+
+    <p class="empty" id="empty" hidden>Aucune question ne correspond. Essaie un autre mot, ou pose ta question sur GitHub.</p>
+  </div>
+
+  <div class="contact">
+    <div>
+      <h3>Ta question n'est pas là ?</h3>
+      <p>Signale un problème ou propose une idée sur GitHub. Dis ce que tu faisais, ce qui s'est passé, et ta version de 4tafy (affichée à gauche du logo).</p>
+    </div>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/1fame-lgtm/4tafy/issues" rel="noopener"><svg><use href="#i-bug"/></svg>Signaler un problème</a>
+      <a class="btn ghost" href="/#telecharger"><svg><use href="#i-dl"/></svg>Télécharger 4tafy</a>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>4tafy · open source</span>
+    <a href="/">Accueil</a>
+    <a href="https://github.com/1fame-lgtm/4tafy" rel="noopener">GitHub</a>
+    <span class="sp">Partage les sons que tu as le droit de partager.</span>
+  </div>
+</footer>
+<script src="/support.js" defer></script>
+</body>
+</html>
