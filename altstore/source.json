@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.28.0",
+          "buildVersion": "28",
+          "date": "2026-12-19T15:21:41Z",
+          "localizedDescription": "## 4tafy 1.28\n\n**Partage en ligne** (site : https://4tafy.1fame.workers.dev)\n- Dans « Envoyer vers l'iPhone », le bouton « Créer un lien en ligne » envoie les playlists cochées sur le site 4tafy et donne un lien (et un QR code).\n- Plus besoin d'être sur le même Wi-Fi : la personne qui ouvre le lien écoute ou télécharge les sons dans son navigateur, ou touche « Ouvrir dans 4tafy » sur iPhone.\n- Le lien s'efface tout seul au bout de 7 jours ; « Supprimer le lien » l'efface tout de suite. 300 Mo au plus par lien.\n\n**iPhone** : 4tafy accepte les liens de partage en ligne (même écran que pour recevoir du PC sur le Wi-Fi).\n\n**Installation** : télécharge `4tafy-Setup-1.28.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.28/4tafy.ipa",
+          "size": 9804324,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.27.0",
           "buildVersion": "26",
           "date": "2026-12-17T22:18:09Z",
@@ -98,26 +107,17 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.19/4tafy.ipa",
           "size": 9801996,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.18.0",
-          "buildVersion": "16",
-          "date": "2026-12-10T20:09:06Z",
-          "localizedDescription": "## 4tafy 1.18\n\n**PC : lecture**\n- Vitesse de lecture : bouton « 1× » dans la barre du bas. Un clic : 1,25×, puis 0,8×, puis 1×. Clic droit : de 0,75× à 1,5× et « Garder la tonalité ».\n\n**PC : interface**\n- Accueil selon l'heure : Bonjour, Bon après-midi, Bonsoir ou Bonne nuit, et une section « Pour ta soirée » (ou ton matin…) avec ce que tu écoutes le plus à cette heure-ci.\n- Le haut des playlists prend la couleur vive de leur pochette, en fondu.\n- Fond qui bouge avec la musique : des lueurs douces à la couleur de la pochette respirent au rythme du son (désactivable dans Paramètres > Général).\n- Petites animations : cœur, aléatoire, répéter et lecture qui rebondissent, rouage qui tourne, menus et messages en fondu, nouveau son qui apparaît en douceur.\n\n**PC : mini-lecteur**\n- Un seul mini-lecteur : l'ancien plugin « Mini-lecteur flottant » est fusionné. Nouvelle option « Mini-lecteur quand je réduis 4tafy » dans Paramètres > Général.\n\n**Correctif**\n- Les coins arrondis du bas de la fenêtre étaient devenus carrés depuis la 1.16 (barre colorée) : corrigé.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.18.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.18/4tafy.ipa",
-          "size": 9801995,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.27.0",
-      "versionDate": "2026-12-17T22:18:09Z",
-      "versionDescription": "## 4tafy 1.27\n\n**PC : Liquid Glass refait**\n- Le thème « Liquid Glass » (Personnaliser > Thèmes) suit maintenant le modèle : fond sombre uni, petits boutons ronds en verre, recherche en pilule.\n- Le lecteur devient une capsule de verre qui flotte en bas de la fenêtre, avec une ombre douce. Le contenu garde une marge : rien n'est caché.\n- Si tu avais déjà le Liquid Glass de la 1.26, reclique dessus pour avoir le nouveau. Choisir un autre thème remet la barre normale.\n\n**PC : paroles corrigées**\n- Plus de rectangles plus clairs ou plus foncés dans le fond quand la pochette change.\n- Plus de boîte grise autour des mots chantés quand une ligne tient sur deux rangées.\n- Plus de contour de couleur autour de la pochette : seulement des barres blanches quand le son joue.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.27.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.27/4tafy.ipa",
-      "size": 9801994
+      "version": "1.28.0",
+      "versionDate": "2026-12-19T15:21:41Z",
+      "versionDescription": "## 4tafy 1.28\n\n**Partage en ligne** (site : https://4tafy.1fame.workers.dev)\n- Dans « Envoyer vers l'iPhone », le bouton « Créer un lien en ligne » envoie les playlists cochées sur le site 4tafy et donne un lien (et un QR code).\n- Plus besoin d'être sur le même Wi-Fi : la personne qui ouvre le lien écoute ou télécharge les sons dans son navigateur, ou touche « Ouvrir dans 4tafy » sur iPhone.\n- Le lien s'efface tout seul au bout de 7 jours ; « Supprimer le lien » l'efface tout de suite. 300 Mo au plus par lien.\n\n**iPhone** : 4tafy accepte les liens de partage en ligne (même écran que pour recevoir du PC sur le Wi-Fi).\n\n**Installation** : télécharge `4tafy-Setup-1.28.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.28/4tafy.ipa",
+      "size": 9804324
     }
   ],
   "news": []
