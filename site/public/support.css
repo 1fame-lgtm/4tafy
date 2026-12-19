@@ -46,7 +46,7 @@ details p a { color: var(--acc); font-weight: 600; }
 details code { font: 13px ui-monospace, "SF Mono", Consolas, monospace; background: var(--code); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: var(--txt); overflow-wrap: anywhere; }
 details[open] p { animation: open .22s ease; }
 @keyframes open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-mark { background: rgba(225, 29, 72, .18); color: inherit; border-radius: 3px; padding: 0 1px; }
+mark { background: rgba(250, 45, 72, .28); color: inherit; border-radius: 3px; padding: 0 1px; }
 .empty { color: var(--sub); margin-top: 40px; }
 
 .contact {

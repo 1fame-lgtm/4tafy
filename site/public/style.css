@@ -1,28 +1,27 @@
-/* 4tafy — site. Gris clair à grain, titres serrés, boutons noirs penchés, sections sombres en alternance.
-   .dark (section, page ou pied de page) passe tout en sombre avec les mêmes noms de variables. */
+/* 4tafy — site. Fond prune nuit avec halos rouge → violet (couleurs de 4tafy), boutons clairs penchés.
+   .dark (section, page ou pied de page) = un cran plus profond, mêmes noms de variables. */
 :root {
-  --bg: #f3f1ee; --bg2: rgba(255, 255, 255, .55); --card: #fbfaf8; --card2: #e2ded8;
-  --line: rgba(12, 13, 14, .11); --line2: rgba(12, 13, 14, .2);
-  --txt: #0c0d0e; --sub: #45484d; --mute: #74777d; --acc: #e11d48; --acc2: #e11d48;
-  --hov: rgba(12, 13, 14, .05); --hov2: rgba(12, 13, 14, .09); --ink: #0c0d0e; --on-ink: #f4f5f6; --code: #dcdee1;
+  --bg: #130e17; --bg2: rgba(32, 24, 38, .6); --card: #1d1622; --card2: #2b2231;
+  --line: rgba(255, 240, 250, .08); --line2: rgba(255, 240, 250, .15);
+  --txt: #f6f0f7; --sub: #b9adbd; --mute: #85798a; --acc: #fa2d48; --acc2: #a855f7;
+  --hov: rgba(255, 240, 250, .06); --hov2: rgba(255, 240, 250, .1); --ink: #f6f0f7; --on-ink: #130e17; --code: #0d0910;
   --r: 12px;
   --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif;
   --disp: "Bricolage Grotesque", Inter, "Segoe UI", Arial, sans-serif;
-  --col: min(560px, 50% - 20px);
-  color-scheme: light;
+  color-scheme: dark;
 }
 .dark {
-  --bg: #0e0f10; --bg2: #161719; --card: #1b1c1e; --card2: #27282b;
-  --line: rgba(255, 255, 255, .09); --line2: rgba(255, 255, 255, .17);
-  --txt: #f4f5f6; --sub: #a7aab0; --mute: #75787e; --acc: #f43f5e; --acc2: #fb7185;
-  --hov: rgba(255, 255, 255, .06); --hov2: rgba(255, 255, 255, .1); --ink: #f4f5f6; --on-ink: #0c0d0e; --code: #111214;
-  background-color: var(--bg); color: var(--txt); color-scheme: dark;
+  --bg: #0b080d; --bg2: #151018; --card: #181220; --card2: #261d2c;
+  background-color: var(--bg); color: var(--txt);
+  background-image: radial-gradient(700px 300px at 12% 0%, color-mix(in srgb, var(--acc2) 14%, transparent), transparent 70%);
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; color: var(--txt); font: 17px/1.55 var(--font); -webkit-font-smoothing: antialiased; background-color: var(--bg);
-  background-image: radial-gradient(900px 420px at 85% -120px, color-mix(in srgb, var(--acc) 9%, transparent), transparent 70%);
+  background-image: radial-gradient(900px 480px at 88% -140px, color-mix(in srgb, var(--acc) 22%, transparent), transparent 70%),
+    radial-gradient(800px 460px at 0% 380px, color-mix(in srgb, var(--acc2) 14%, transparent), transparent 70%);
+  background-repeat: no-repeat;
 }
 /* fines lignes de colonnes derrière tout (bords du contenu et milieu) */
 
@@ -32,14 +31,14 @@ img, svg { display: block; }
 h1, h2, h3 { font-family: var(--disp); font-weight: 700; color: var(--txt); }
 h1 { letter-spacing: -.03em; line-height: 1; }
 h2 { font-size: clamp(30px, 4.4vw, 52px); line-height: 1.04; letter-spacing: -.025em; margin: 0 0 18px; }
-h2.sl::after { content: ""; display: block; width: 44px; height: 4px; border-radius: 4px; background: var(--acc); margin-top: 16px; }
+h2.sl::after { content: ""; display: block; width: 44px; height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--acc), var(--acc2)); margin-top: 16px; }
 h3 { letter-spacing: -.02em; }
 .kicker { font: 600 12.5px var(--font); text-transform: uppercase; letter-spacing: .09em; color: var(--mute); margin: 0 0 12px; }
 .intro { color: var(--sub); max-width: 34em; margin: 0 0 40px; font-size: 17px; }
 
 /* barre du haut */
-.nav { position: sticky; top: 0; z-index: 10; background: rgba(232, 233, 235, .8); backdrop-filter: saturate(150%) blur(14px); -webkit-backdrop-filter: saturate(150%) blur(14px); border-bottom: 1px solid var(--line); }
-.dark .nav, .nav.dark { background: rgba(14, 15, 16, .82); }
+.nav { position: sticky; top: 0; z-index: 10; background: rgba(19, 14, 23, .78); backdrop-filter: saturate(150%) blur(14px); -webkit-backdrop-filter: saturate(150%) blur(14px); border-bottom: 1px solid var(--line); }
+.dark .nav, .nav.dark { background: rgba(11, 8, 13, .82); }
 .nav .wrap { display: flex; align-items: center; gap: 26px; height: 64px; }
 .brand { display: flex; align-items: center; gap: 10px; font: 700 21px var(--disp); letter-spacing: -.03em; text-decoration: none; flex: none; }
 .nav nav { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
@@ -73,7 +72,7 @@ h3 { letter-spacing: -.02em; }
 
 /* haut de l'accueil */
 .hero { padding-top: 28px; }
-.app { margin: 0; border-radius: 14px 14px 0 0; overflow: hidden; background: #1f1f1f; height: clamp(230px, 46vw, 540px); box-shadow: 0 30px 80px rgba(12, 13, 14, .26); }
+.app { margin: 0; border-radius: 14px 14px 0 0; overflow: hidden; background: #1f1f1f; height: clamp(230px, 46vw, 540px); box-shadow: 0 30px 90px rgba(250, 45, 72, .16), 0 0 0 1px var(--line2); }
 .app img { width: 100%; height: auto; }
 .hero-txt { border-top: 1px solid var(--line2); padding: 34px 0 30px; }
 .hero h1 { font-size: clamp(44px, 8.2vw, 100px); margin: 0 0 34px; }
@@ -133,7 +132,7 @@ section { padding: 104px 0; scroll-margin-top: 64px; }
 .info4 p b { color: var(--txt); }
 .info4 a { font-weight: 600; text-underline-offset: 3px; }
 
-footer { padding: 34px 0 40px; font-size: 14.5px; background: #0c0d0e; color: #a7aab0; }
+footer { padding: 34px 0 40px; font-size: 14.5px; background: #0b080d; color: #b9adbd; border-top: 1px solid var(--line); }
 footer .wrap { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
 footer .brand { color: #f4f5f6; margin-right: auto; }
 footer a { color: #e3e4e6; text-decoration: none; }
