@@ -80,3 +80,6 @@
 }
 @media (max-width: 720px) { .tr .a { width: 40px; height: 40px; } }
 #lists > .tracks:first-child { margin-top: 34px; }
+
+.pb .round { border-radius: 50%; }
+.share .info h1 { font-family: var(--disp); letter-spacing: -.04em; }

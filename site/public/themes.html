@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Packs de thèmes · 4tafy</title>
 <meta name="description" content="34 thèmes gratuits pour 4tafy : couleurs, forme des boutons, polices et fond d'écran.">
-<meta name="theme-color" content="#121212">
+<meta name="theme-color" content="#e8e9eb">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/themes.css">
 </head>
@@ -23,8 +26,8 @@
   <div class="wrap">
     <a class="brand" href="/"><img src="/logo.svg" alt="" width="28" height="28">4tafy</a>
     <nav>
-      <a href="/#fonctions">Fonctions</a>
-      <a href="/#partage">Partage</a>
+      <a class="hide-s" href="/#fonctions">Fonctions</a>
+      <a class="hide-s" href="/#partage">Partage</a>
       <a href="/themes" aria-current="page">Thèmes</a>
       <a href="/support">Aide</a>
       <a class="gh" href="https://github.com/1fame-lgtm/4tafy" rel="noopener"><svg><use href="#i-gh"/></svg>GitHub</a>
@@ -204,7 +207,7 @@
   </section>
 </main>
 
-<dialog id="zoom" aria-label="Aperçu du thème">
+<dialog id="zoom" class="dark" aria-label="Aperçu du thème">
   <img id="zimg" alt="">
   <div class="zbar">
     <button type="button" id="zprev" aria-label="Thème précédent"><svg><use href="#i-l"/></svg></button>

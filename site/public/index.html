@@ -5,10 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>4tafy — ta musique, sans abonnement</title>
 <meta name="description" content="4tafy est un lecteur de musique gratuit et open source pour Windows, avec une appli iPhone. Importe tes sons, écoute hors ligne, partage-les par lien.">
-<meta name="theme-color" content="#121212">
+<meta name="theme-color" content="#e8e9eb">
 <meta property="og:title" content="4tafy">
 <meta property="og:description" content="Lecteur de musique gratuit et open source pour Windows et iPhone.">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -37,95 +40,59 @@
   <div class="wrap">
     <a class="brand" href="/"><img src="/logo.svg" alt="" width="28" height="28">4tafy</a>
     <nav>
-      <a href="#fonctions">Fonctions</a>
-      <a href="#partage">Partage</a>
-      <a href="#iphone">iPhone</a>
+      <a class="hide-s" href="#fonctions">Fonctions</a>
+      <a class="hide-s" href="#partage">Partage</a>
+      <a class="hide-s" href="#iphone">iPhone</a>
       <a href="/themes">Thèmes</a>
       <a href="/support">Aide</a>
       <a class="gh" href="https://github.com/1fame-lgtm/4tafy" rel="noopener"><svg><use href="#i-gh"/></svg>GitHub</a>
+      <a class="btn small" href="#telecharger"><svg><use href="#i-dl"/></svg>Télécharger</a>
     </nav>
   </div>
 </header>
 
 <main>
-  <div class="hero wrap">
-    <a class="tag" id="tag" href="https://github.com/1fame-lgtm/4tafy/releases/latest" rel="noopener"><i></i><span>Dernière version : <b id="ver">…</b></span></a>
-    <h1>Ta musique. <span>Sans pub, sans abonnement.</span></h1>
-    <p class="lead">4tafy est un lecteur de musique gratuit et open source. Tu importes tes sons depuis un lien ou tes fichiers, tu les écoutes hors ligne, et tu les retrouves sur ton iPhone.</p>
-    <div class="cta">
-      <a class="btn primary" id="dl" href="https://github.com/1fame-lgtm/4tafy/releases/latest" rel="noopener"><svg><use href="#i-win"/></svg>Télécharger pour Windows</a>
-      <a class="btn ghost" href="https://github.com/1fame-lgtm/4tafy" rel="noopener"><svg><use href="#i-gh"/></svg>Code source</a>
+  <div class="hero">
+    <div class="wrap">
+      <figure class="app"><img src="/img/app-1400.jpg" srcset="/img/app-1400.jpg 1400w, /img/app.jpg 2820w" sizes="(max-width: 1160px) 100vw, 1120px" width="2820" height="1540" alt="4tafy sur Windows : l'accueil, les playlists et le lecteur"></figure>
     </div>
-    <small id="dlnote">Windows 10 et 11 · installateur de 86 Mo · mises à jour automatiques</small>
-
-    <div class="shot rv" aria-hidden="true">
-      <div class="win">
-        <div class="side">
-          <div class="dots"><i></i><i></i><i></i></div>
-          <div class="h">Ma musique</div>
-          <div class="it on"><svg><use href="#i-home"/></svg>Accueil</div>
-          <div class="it"><svg><use href="#i-lib"/></svg>Bibliothèque</div>
-          <div class="it"><svg><use href="#i-heart"/></svg>Titres likés</div>
-          <div class="h">Playlists</div>
-          <div class="it"><i class="pl g2"></i>Soirée</div>
-          <div class="it"><i class="pl g4"></i>Route</div>
-          <div class="it"><i class="pl g3"></i>Sport</div>
-          <div class="it"><i class="pl g5"></i>Nuit</div>
-        </div>
-        <div class="main">
-          <div class="top"><i class="round"></i><i class="round"></i><div class="search">Que veux-tu écouter ?</div><i class="round"></i></div>
-          <h3>Bonsoir</h3>
-          <div class="tiles">
-            <div class="tile"><i class="g5"></i><span>Titres likés</span></div>
-            <div class="tile"><i class="g2"></i><span>Soirée</span></div>
-            <div class="tile"><i class="g1"></i><span>Ton bilan 2026</span></div>
-            <div class="tile"><i class="g4"></i><span>Route</span></div>
-            <div class="tile"><i class="g3"></i><span>Sport</span></div>
-            <div class="tile"><i class="g7"></i><span>Nuit</span></div>
-          </div>
-          <div class="cards">
-            <div class="c"><i class="g1"></i><b>Daily Mix 1</b><span>Mis à jour aujourd'hui</span></div>
-            <div class="c"><i class="g6"></i><b>Daily Mix 2</b><span>Mis à jour aujourd'hui</span></div>
-            <div class="c"><i class="g4"></i><b>Daily Mix 3</b><span>Mis à jour aujourd'hui</span></div>
-            <div class="c"><i class="g2"></i><b>Daily Mix 4</b><span>Mis à jour aujourd'hui</span></div>
-            <div class="c"><i class="g5"></i><b>Daily Mix 5</b><span>Mis à jour aujourd'hui</span></div>
-          </div>
-          <div class="capsule">
-            <i class="art g1"></i>
-            <div class="t"><b>Son en cours</b><span>Artiste</span></div>
-            <div class="ctl">
-              <div class="btns"><svg><use href="#i-prev"/></svg><span class="play"><svg><use href="#i-play"/></svg></span><svg><use href="#i-next"/></svg></div>
-              <div class="bar"><i></i></div>
-            </div>
-          </div>
+    <div class="wrap hero-txt">
+      <h1>Ta musique.<br>Sans pub, sans abonnement.</h1>
+      <div class="hero-row">
+        <p class="lead">4tafy importe tes sons depuis un lien ou tes fichiers, les garde sur ton PC, affiche les paroles mot à mot et te suit sur iPhone. Pour Windows, gratuit, sans compte.</p>
+        <div class="cta">
+          <a class="btn" id="dl" href="https://github.com/1fame-lgtm/4tafy/releases/latest" rel="noopener"><svg><use href="#i-dl"/></svg>Télécharger pour Windows</a>
+          <a class="btn ghost" href="https://github.com/1fame-lgtm/4tafy" rel="noopener"><svg><use href="#i-gh"/></svg>Code source</a>
         </div>
       </div>
+      <small id="dlnote">Windows 10 et 11 · mises à jour automatiques · open source</small>
     </div>
   </div>
 
   <section id="fonctions">
     <div class="wrap">
-      <p class="kicker">Fonctions</p>
-      <h2>Tout ce qu'il faut, rien de plus.</h2>
-      <p class="intro">Un lecteur pensé pour garder ta musique chez toi, avec ce que tu attends d'une grosse appli de streaming.</p>
-      <div class="grid">
-        <div class="feat rv"><svg><use href="#i-link"/></svg><h4>Import par lien</h4><p>Colle un lien YouTube, Spotify, TikTok, SoundCloud ou une playlist entière : 4tafy retrouve la bonne version du son.</p></div>
-        <div class="feat rv"><svg><use href="#i-off"/></svg><h4>Hors ligne</h4><p>Tes sons sont sur ton PC, en MP3 ou en FLAC sans perte. Pas de connexion, pas de pub entre deux titres.</p></div>
-        <div class="feat rv"><svg><use href="#i-mic"/></svg><h4>Paroles synchronisées</h4><p>Les paroles s'allument mot à mot pendant le son, sur un fond aux couleurs de la pochette.</p></div>
-        <div class="feat rv"><svg><use href="#i-mix"/></svg><h4>Daily Mix et découvertes</h4><p>Des mix renouvelés chaque jour d'après ce que tu écoutes, et des sons proches quand ta playlist se termine.</p></div>
-        <div class="feat rv"><svg><use href="#i-wave"/></svg><h4>Égaliseur et studio</h4><p>Égaliseur en direct, mode scène pour écouter comme en concert, studio pour retoucher basses et volume.</p></div>
-        <div class="feat rv"><svg><use href="#i-brush"/></svg><h4>À ton goût</h4><p>Thèmes, couleurs, fond d'écran animé, police : tout se change en direct, sans redémarrer.</p></div>
+      <div class="sec-head">
+        <h2 class="sl">Tout ce qu'il faut, rien de plus.</h2>
+        <p>Ce que tu attends d'une grosse appli de streaming, mais ta musique reste chez toi.</p>
+      </div>
+      <div class="rows">
+        <div class="rv"><h3>Import par lien</h3><p>Colle un lien YouTube, Spotify, TikTok, SoundCloud ou une playlist entière : 4tafy retrouve la bonne version du son.</p></div>
+        <div class="rv"><h3>Hors ligne</h3><p>Tes sons sont sur ton PC, en MP3 ou en FLAC sans perte. Pas de connexion, pas de pub entre deux titres.</p></div>
+        <div class="rv"><h3>Paroles</h3><p>Les paroles s'allument mot à mot pendant le son, sur un fond aux couleurs de la pochette.</p></div>
+        <div class="rv"><h3>Daily Mix</h3><p>Des mix refaits chaque jour d'après ce que tu écoutes, et des sons proches quand ta playlist se termine.</p></div>
+        <div class="rv"><h3>Égaliseur et studio</h3><p>Égaliseur en direct, mode scène pour écouter comme en concert, studio pour retoucher basses et volume.</p></div>
+        <div class="rv"><h3>Thèmes</h3><p>34 thèmes gratuits, couleurs, fond d'écran animé, police : tout se change en direct.</p></div>
+        <div class="rv"><h3>Discord</h3><p>Ton profil montre ce que tu écoutes. Un réglage suffit pour l'enlever.</p></div>
+        <div class="rv"><h3>Langues</h3><p>Français, English.</p></div>
       </div>
     </div>
   </section>
 
-  <section id="partage">
-    <div class="wrap split">
-      <div>
-        <p class="kicker">Partage en ligne</p>
-        <h2>Envoie tes sons à n'importe qui, par un lien.</h2>
-        <p class="intro">Plus besoin d'être sur le même Wi-Fi. Dans 4tafy sur PC, choisis tes playlists, crée un lien et envoie-le. La personne écoute dans son navigateur ou récupère tout dans 4tafy sur iPhone.</p>
-        <a class="btn ghost" href="#telecharger"><svg><use href="#i-dl"/></svg>Il faut 4tafy sur PC pour créer un lien</a>
+  <section id="partage" class="dark">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 class="sl">Envoie tes sons par un lien.</h2>
+        <p>Plus besoin d'être sur le même Wi-Fi. Dans 4tafy sur PC, choisis tes playlists, crée un lien et envoie-le. La personne écoute dans son navigateur ou récupère tout dans 4tafy sur iPhone. Ton PC peut rester éteint.</p>
       </div>
       <div class="flow rv">
         <div class="row">
@@ -139,35 +106,55 @@
           <li><svg><use href="#i-check"/></svg>Écoute directe dans le navigateur, sur téléphone comme sur PC.</li>
           <li><svg><use href="#i-check"/></svg>Téléchargement de chaque son, avec sa pochette.</li>
           <li><svg><use href="#i-check"/></svg>« Ouvrir dans 4tafy » sur iPhone : les playlists arrivent dans ta bibliothèque.</li>
-          <li><svg><use href="#i-check"/></svg>Le lien s'efface tout seul au bout de 7 jours. Tu peux aussi le supprimer avant.</li>
+          <li><svg><use href="#i-check"/></svg>Le lien s'efface tout seul au bout de 7 jours, ou avant si tu le supprimes.</li>
         </ul>
       </div>
     </div>
   </section>
 
-  <section id="iphone">
+  <section id="themes">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 class="sl">34 thèmes, un clic.</h2>
+        <p>Couleurs, forme des boutons, polices et fond d'écran : chaque thème change tout le look de 4tafy.</p>
+      </div>
+      <div class="peek">
+        <a class="rv" href="/themes"><img src="/img/themes/neon_tokyo.jpg" alt="4tafy avec le thème Néon Tokyo" loading="lazy" width="1200" height="532"><span>Néon Tokyo</span></a>
+        <a class="rv" href="/themes"><img src="/img/themes/papier.jpg" alt="4tafy avec le thème Papier" loading="lazy" width="1200" height="532"><span>Papier</span></a>
+        <a class="rv" href="/themes"><img src="/img/themes/aurore.jpg" alt="4tafy avec le thème Aurore boréale" loading="lazy" width="1200" height="532"><span>Aurore boréale</span></a>
+      </div>
+      <a class="btn ghost" href="/themes">Voir tous les thèmes</a>
+    </div>
+  </section>
+
+  <section id="iphone" class="dark">
     <div class="wrap split">
       <div>
-        <p class="kicker">iPhone</p>
-        <h2>4tafy dans ta poche.</h2>
+        <h2 class="sl">4tafy dans ta poche.</h2>
         <p class="intro">L'appli iPhone n'est pas sur l'App Store : elle s'installe avec AltStore, gratuitement, depuis ton PC. Une fois la source ajoutée, AltStore te propose chaque nouvelle version.</p>
       </div>
       <ol class="steps">
         <li><div><h4>Installe AltStore</h4><p>Sur le PC, installe iTunes et AltServer depuis <a href="https://altstore.io" rel="noopener">altstore.io</a>, puis AltStore sur ton iPhone.</p></div></li>
         <li><div><h4>Ajoute la source 4tafy</h4><p>Dans AltStore, onglet Sources, ajoute cette adresse :</p>
-          <div class="copy"><code id="src">https://raw.githubusercontent.com/1fame-lgtm/4tafy/main/altstore/source.json</code><button class="btn ghost small" type="button" data-copy="src">Copier</button></div></div></li>
+          <div class="copy"><code id="src">https://raw.githubusercontent.com/1fame-lgtm/4tafy/main/altstore/source.json</code><button class="btn small" type="button" data-copy="src">Copier</button></div></div></li>
         <li><div><h4>Installe 4tafy</h4><p>Touche 4tafy dans la source, puis Installer. Le tuto pas à pas est aussi dans 4tafy sur PC, sur l'accueil.</p></div></li>
       </ol>
     </div>
   </section>
 
-  <section id="telecharger" class="dl">
+  <section id="telecharger">
     <div class="wrap">
-      <h2>Prêt à écouter ?</h2>
-      <p class="intro">Gratuit, open source, sans compte. Si 4tafy est déjà installé, il te propose la mise à jour tout seul.</p>
-      <div class="cta">
-        <a class="btn primary" id="dl2" href="https://github.com/1fame-lgtm/4tafy/releases/latest" rel="noopener"><svg><use href="#i-win"/></svg>Télécharger pour Windows</a>
-        <a class="btn ghost" id="zip" href="https://github.com/1fame-lgtm/4tafy/releases/latest" rel="noopener"><svg><use href="#i-dl"/></svg>Version portable (.zip)</a>
+      <h2 class="sl">Télécharger 4tafy</h2>
+      <p class="intro">Gratuit, open source, sans compte.</p>
+      <a class="dlbig" id="dl2" href="https://github.com/1fame-lgtm/4tafy/releases/latest" rel="noopener">
+        <svg><use href="#i-dl"/></svg><b>Télécharger pour Windows</b>
+        <span class="m" id="dlmeta">Dernière version<br>Windows 10 et 11</span>
+      </a>
+      <div class="info4">
+        <div><h3>Ce qu'il faut</h3><p>Windows 10 ou 11, 64 bits. Pour l'iPhone : AltStore, voir plus haut.</p></div>
+        <div><h3>Si Windows hésite</h3><p>4tafy n'est pas signé, SmartScreen peut prévenir. Choisis <b>Informations complémentaires</b>, puis <b>Exécuter quand même</b>.</p></div>
+        <div><h3>Mises à jour</h3><p>4tafy regarde tout seul s'il y a une nouvelle version. Ta bibliothèque, tes playlists et tes réglages sont gardés.</p></div>
+        <div><h3>Bloqué ?</h3><p>Regarde l'<a href="/support">aide</a>, ou ouvre un <a href="https://github.com/1fame-lgtm/4tafy/issues" rel="noopener">signalement sur GitHub</a>.</p></div>
       </div>
     </div>
   </section>
@@ -175,11 +162,13 @@
 
 <footer>
   <div class="wrap">
-    <span>4tafy · open source</span>
-    <a href="https://github.com/1fame-lgtm/4tafy" rel="noopener">GitHub</a>
-    <a href="https://github.com/1fame-lgtm/4tafy/releases" rel="noopener">Toutes les versions</a>
+    <a class="brand" href="/"><img src="/logo.svg" alt="" width="26" height="26">4tafy</a>
+    <a href="#fonctions">Fonctions</a>
+    <a href="/themes">Thèmes</a>
     <a href="/support">Aide</a>
-    <span class="sp">Partage les sons que tu as le droit de partager.</span>
+    <a href="https://github.com/1fame-lgtm/4tafy/releases" rel="noopener">Versions</a>
+    <a href="https://github.com/1fame-lgtm/4tafy" rel="noopener">GitHub</a>
+    <span class="sp">Open source. Partage uniquement les sons que tu as le droit de partager.</span>
   </div>
 </footer>
 <script src="/site.js" defer></script>

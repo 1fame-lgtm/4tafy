@@ -269,7 +269,7 @@ function parseRange(h, size) {
 // ============================================================================================ dernière version
 async function latest(env, ctx) {
   const cache = caches.default;
-  const key = new Request("https://cache.4tafy.invalid/latest-v1");
+  const key = new Request("https://cache.4tafy.invalid/latest-v2");
   const hit = await cache.match(key);
   if (hit) return hit;
   const repo = env.GITHUB_REPO || "1fame-lgtm/4tafy";
@@ -281,10 +281,12 @@ async function latest(env, ctx) {
     });
     if (r.ok) {
       const d = await r.json();
-      const find = (re) => (d.assets || []).find((a) => re.test(a.name))?.browser_download_url || "";
+      const asset = (re) => (d.assets || []).find((a) => re.test(a.name));
+      const find = (re) => asset(re)?.browser_download_url || "";
       out = {
         version: d.tag_name || "", url: d.html_url || fallback.url, date: d.published_at || "",
-        setup: find(/^4tafy-Setup-.*\.exe$/i), zip: find(/\.zip$/i), ipa: find(/\.ipa$/i),
+        setup: find(/^4tafy-Setup-.*\.exe$/i), size: asset(/^4tafy-Setup-.*\.exe$/i)?.size || 0,
+        zip: find(/\.zip$/i), ipa: find(/\.ipa$/i),
       };
     }
   } catch (e) {

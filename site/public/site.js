@@ -1,27 +1,22 @@
-// Page d'accueil : boutons de téléchargement vers la dernière version, copie, apparition douce.
+// Accueil : boutons vers la dernière version (taille, date), copie, apparition douce.
 (async () => {
   try {
-    const r = await fetch("/api/latest");
-    const d = await r.json();
-    if (d.version) document.getElementById("ver").textContent = d.version;
-    else document.getElementById("tag").style.visibility = "hidden";
+    const d = await (await fetch("/api/latest")).json();
     for (const id of ["dl", "dl2"]) if (d.setup) document.getElementById(id).href = d.setup;
-    if (d.zip) document.getElementById("zip").href = d.zip;
-  } catch {
-    document.getElementById("tag").style.visibility = "hidden";
-  }
+    if (d.version) {
+      const mo = d.size ? ` · ${Math.round(d.size / 1048576)} Mo` : "";
+      const date = d.date ? new Date(d.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
+      document.getElementById("dlmeta").innerHTML = `Version ${d.version}${mo}<br>${date}`;
+      document.getElementById("dlnote").textContent = `Version ${d.version} · Windows 10 et 11 · mises à jour automatiques · open source`;
+    }
+  } catch {}
 })();
 
 document.querySelectorAll("[data-copy]").forEach((b) => {
   b.addEventListener("click", async () => {
-    const text = document.getElementById(b.dataset.copy).textContent.trim();
-    try {
-      await navigator.clipboard.writeText(text);
-      b.textContent = "Copié";
-    } catch {
-      getSelection().selectAllChildren(document.getElementById(b.dataset.copy));
-      b.textContent = "Sélectionné";
-    }
+    const el = document.getElementById(b.dataset.copy);
+    try { await navigator.clipboard.writeText(el.textContent.trim()); b.textContent = "Copié"; }
+    catch { getSelection().selectAllChildren(el); b.textContent = "Sélectionné"; }
     setTimeout(() => (b.textContent = "Copier"), 1800);
   });
 });

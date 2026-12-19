@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Support · 4tafy</title>
 <meta name="description" content="Questions courantes sur 4tafy : installation, import de sons, paroles, iPhone, partage en ligne.">
-<meta name="theme-color" content="#121212">
+<meta name="theme-color" content="#e8e9eb">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/support.css">
 </head>
@@ -23,9 +26,9 @@
   <div class="wrap">
     <a class="brand" href="/"><img src="/logo.svg" alt="" width="28" height="28">4tafy</a>
     <nav>
-      <a href="/#fonctions">Fonctions</a>
-      <a href="/#partage">Partage</a>
-      <a href="/#iphone">iPhone</a>
+      <a class="hide-s" href="/#fonctions">Fonctions</a>
+      <a class="hide-s" href="/#partage">Partage</a>
+      <a class="hide-s" href="/#iphone">iPhone</a>
       <a href="/themes">Thèmes</a>
       <a href="/support" aria-current="page">Aide</a>
       <a class="gh" href="https://github.com/1fame-lgtm/4tafy" rel="noopener"><svg><use href="#i-gh"/></svg>GitHub</a>
@@ -60,8 +63,8 @@
         <p>Oui. 4tafy est gratuit et n'achète pas de certificat de signature, donc SmartScreen ne le connaît pas. Clique sur <b>Informations complémentaires</b>, puis <b>Exécuter quand même</b>. Télécharge toujours 4tafy depuis ce site ou la page GitHub officielle, jamais ailleurs.</p></details>
       <details><summary>Comment mettre 4tafy à jour ?</summary>
         <p>Rien à faire : au démarrage, 4tafy regarde s'il existe une nouvelle version et te la propose. Elle se télécharge et s'installe toute seule, ta bibliothèque et tes réglages sont gardés. L'étoile en haut à droite montre ce qui a changé.</p></details>
-      <details><summary>Installateur ou version portable (.zip) : lequel choisir ?</summary>
-        <p>L'<b>installateur</b> est le plus simple : raccourci dans le menu Démarrer et mises à jour automatiques. La <b>version portable</b> se décompresse n'importe où (clé USB, dossier perso) sans rien installer.</p></details>
+      <details><summary>Le fichier 4tafy.zip de la page GitHub, c'est quoi ?</summary>
+        <p>C'est le code source de 4tafy, pour les curieux et les développeurs. Pour installer 4tafy, prends <b>4tafy-Setup</b> (le fichier .exe) : c'est lui qui installe l'appli et ses mises à jour automatiques.</p></details>
       <details><summary>Où sont rangés mes sons ?</summary>
         <p>Dans le dossier <code>4tafy</code> de ton dossier utilisateur (par exemple <code>C:\Users\toi\4tafy</code>) : les sons dans <code>music</code>, ta bibliothèque et tes playlists dans <code>library.json</code>. Pour changer de PC, copie ce dossier entier au même endroit.</p></details>
       <details><summary>4tafy ne s'ouvre plus ou plante au démarrage.</summary>
@@ -99,7 +102,7 @@
     <section class="cat" data-cat="iphone">
       <h2>iPhone</h2>
       <details><summary>Comment installer 4tafy sur iPhone ?</summary>
-        <p>L'appli n'est pas sur l'App Store : elle s'installe avec AltStore depuis ton PC. Les étapes sont sur <a href="/#iphone">la page d'accueil</a>, et le tuto pas à pas est dans 4tafy sur PC (bannière « 4tafy sur iPhone » de l'accueil).</p></details>
+        <p>L'appli n'est pas sur l'App Store : elle s'installe avec AltStore depuis ton PC. Les étapes sont sur <a class="hide-s" href="/#iphone">la page d'accueil</a>, et le tuto pas à pas est dans 4tafy sur PC (bannière « 4tafy sur iPhone » de l'accueil).</p></details>
       <details><summary>L'appli iPhone ne s'ouvre plus après quelques jours.</summary>
         <p>Avec un compte Apple gratuit, les applis installées par AltStore doivent être renouvelées tous les 7 jours. Laisse AltServer ouvert sur le PC, mets l'iPhone sur le même Wi-Fi, puis ouvre AltStore et touche <b>Refresh All</b>.</p></details>
       <details><summary>Comment envoyer mes playlists du PC vers l'iPhone ?</summary>
