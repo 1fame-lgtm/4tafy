@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.29.0",
+          "buildVersion": "29",
+          "date": "2026-12-19T15:53:39Z",
+          "localizedDescription": "## 4tafy 1.29\n\n**Plus de thèmes**\n- Dans Personnaliser → Mes thèmes, « Découvrir plus de thèmes » ouvre la page des packs sur le site : https://4tafy.1fame.workers.dev/themes (34 thèmes, un aperçu de chacun).\n- « Importer un thème… » prend maintenant le .zip d'un pack tel quel, sans le décompresser.\n\n**Besoin d'aide ?**\n- Nouveau dans le menu de l'engrenage : il ouvre la page d'aide du site (https://4tafy.1fame.workers.dev/support), avec les questions les plus courantes.\n\n**Installation** : télécharge `4tafy-Setup-1.29.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.29/4tafy.ipa",
+          "size": 9804325,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.28.0",
           "buildVersion": "28",
           "date": "2026-12-19T15:21:41Z",
@@ -98,26 +107,17 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.19.1/4tafy.ipa",
           "size": 9801996,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.19.0",
-          "buildVersion": "17",
-          "date": "2026-12-10T21:16:27Z",
-          "localizedDescription": "## 4tafy 1.19\n\n**PC : interface**\n- Menu de gauche repliable : bouton en haut à gauche ou Ctrl+B. Il ne reste que les icônes et les pochettes des playlists, plus de place pour la musique.\n- File d'attente à droite : le bouton file d'attente de la barre du bas (ou Ctrl+Q) ouvre un panneau qui glisse sur la page. Échap ou la croix pour fermer, « Tout voir » pour la page complète.\n- Bibliothèque en grille : bascule liste / grille à côté de « Filtrer… ». Filtre et tri respectés.\n- Glisser un son sur une playlist : attrape un son dans une liste et lâche-le sur une playlist du menu de gauche.\n- Bulle sur la barre de lecture : au survol, le moment visé et la phrase chantée (si les paroles synchronisées sont déjà téléchargées).\n\n**Correctifs**\n- La vitesse de lecture marche maintenant aussi avec la sortie haute qualité (activée par défaut), en gardant la tonalité.\n- La molette de la souris ne change plus le volume par erreur.\n- La poignée du curseur de volume est de nouveau ronde.\n- Un son dont le fichier a été supprimé ou déplacé ne fait plus planter 4tafy.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.19.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.19/4tafy.ipa",
-          "size": 9801996,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.28.0",
-      "versionDate": "2026-12-19T15:21:41Z",
-      "versionDescription": "## 4tafy 1.28\n\n**Partage en ligne** (site : https://4tafy.1fame.workers.dev)\n- Dans « Envoyer vers l'iPhone », le bouton « Créer un lien en ligne » envoie les playlists cochées sur le site 4tafy et donne un lien (et un QR code).\n- Plus besoin d'être sur le même Wi-Fi : la personne qui ouvre le lien écoute ou télécharge les sons dans son navigateur, ou touche « Ouvrir dans 4tafy » sur iPhone.\n- Le lien s'efface tout seul au bout de 7 jours ; « Supprimer le lien » l'efface tout de suite. 300 Mo au plus par lien.\n\n**iPhone** : 4tafy accepte les liens de partage en ligne (même écran que pour recevoir du PC sur le Wi-Fi).\n\n**Installation** : télécharge `4tafy-Setup-1.28.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.28/4tafy.ipa",
-      "size": 9804324
+      "version": "1.29.0",
+      "versionDate": "2026-12-19T15:53:39Z",
+      "versionDescription": "## 4tafy 1.29\n\n**Plus de thèmes**\n- Dans Personnaliser → Mes thèmes, « Découvrir plus de thèmes » ouvre la page des packs sur le site : https://4tafy.1fame.workers.dev/themes (34 thèmes, un aperçu de chacun).\n- « Importer un thème… » prend maintenant le .zip d'un pack tel quel, sans le décompresser.\n\n**Besoin d'aide ?**\n- Nouveau dans le menu de l'engrenage : il ouvre la page d'aide du site (https://4tafy.1fame.workers.dev/support), avec les questions les plus courantes.\n\n**Installation** : télécharge `4tafy-Setup-1.29.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.29/4tafy.ipa",
+      "size": 9804325
     }
   ],
   "news": []
