@@ -9,7 +9,7 @@
   "compatibility_date": "2025-09-01",
   "workers_dev": true,
   "assets": { "directory": "./public", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*", "/s/*"] },
-  "kv_namespaces": [{ "binding": "SHARES", "id": "REMPLACE_PAR_ID_KV" }],
+  "kv_namespaces": [{ "binding": "SHARES", "id": "c0289987e9964e51a08f004d135cb5ad" }],
   "vars": {
     "SHARE_DAYS": "7",
     "MAX_SHARE_MB": "300",
