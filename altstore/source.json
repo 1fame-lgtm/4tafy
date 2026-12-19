@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.31.0",
+          "buildVersion": "31",
+          "date": "2026-12-19T16:56:46Z",
+          "localizedDescription": "## 4tafy 1.31\n\n**Sélection au clic droit** : maintiens le clic droit sur un son et glisse vers le bas, tous les sons survolés se sélectionnent. Au relâché, le menu s'ouvre pour toute la sélection. Ctrl et Maj + clic marchent toujours.\n\n**Installation** : télécharge `4tafy-Setup-1.31.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.31/4tafy.ipa",
+          "size": 9804323,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.30.0",
           "buildVersion": "30",
           "date": "2026-12-19T16:43:36Z",
@@ -98,26 +107,17 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.21/4tafy.ipa",
           "size": 9801996,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.20.0",
-          "buildVersion": "19",
-          "date": "2026-12-14T19:13:19Z",
-          "localizedDescription": "## 4tafy 1.20\n\n**PC : recherche**\n- La barre du haut « Que veux-tu écouter ? » cherche maintenant en ligne, comme la recherche de l'accueil : sons et playlists à ajouter en un clic. Entrée sur un lien l'importe.\n\n**PC : fond d'écran**\n- Personnaliser > Fond d'écran accepte les GIF animés et les vidéos (MP4, WebM, MOV, MKV), muettes et en boucle.\n- L'animation se met en pause quand 4tafy est réduit ou caché près de l'horloge.\n\n**PC : lancement**\n- Un seul 4tafy à la fois : même en cliquant plusieurs fois très vite sur l'icône, un seul se lance, les autres ramènent sa fenêtre.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.20.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.20/4tafy.ipa",
-          "size": 9801995,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.30.0",
-      "versionDate": "2026-12-19T16:43:36Z",
-      "versionDescription": "## 4tafy 1.30\n\n**Mixer 2 sons**\n- Sélectionne 2 sons, clic droit, « Mixer ces 2 sons (superposés)… » : ils deviennent un seul son où on entend les deux en même temps.\n- Volume de chaque son, décalage possible du 2e son, niveau harmonisé. Le mix s'appelle « Mix · A × B » et sa pochette mélange les deux pochettes, marquée MIX.\n\n**Clic droit** : chaque action du menu d'un son a maintenant son icône.\n\n**Installation** : télécharge `4tafy-Setup-1.30.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.30/4tafy.ipa",
-      "size": 9804327
+      "version": "1.31.0",
+      "versionDate": "2026-12-19T16:56:46Z",
+      "versionDescription": "## 4tafy 1.31\n\n**Sélection au clic droit** : maintiens le clic droit sur un son et glisse vers le bas, tous les sons survolés se sélectionnent. Au relâché, le menu s'ouvre pour toute la sélection. Ctrl et Maj + clic marchent toujours.\n\n**Installation** : télécharge `4tafy-Setup-1.31.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.31/4tafy.ipa",
+      "size": 9804323
     }
   ],
   "news": []
