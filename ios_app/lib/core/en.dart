@@ -289,6 +289,12 @@ const Map<String, String> en = {
   "novembre": "November",
   "décembre": "December",
 
+  // 1.28 : partage en ligne (site 4tafy)
+  "Le PC envoie encore les sons : réessaie dans un instant.": "The PC is still uploading the songs: try again in a moment.",
+  "Lien expiré : ce partage a été supprimé ou a dépassé 7 jours.": "Link expired: this share was deleted or is older than 7 days.",
+  "Le site 4tafy a répondu une erreur (HTTP {})": "The 4tafy website returned an error (HTTP {})",
+  "Site 4tafy injoignable : vérifie ta connexion internet.": "Can't reach the 4tafy website: check your internet connection.",
+
   // 1.13 : ajouter de la musique, recevoir du PC, clé Spotify
   "Le PC a refusé le fichier (HTTP {})": "The PC refused the file (HTTP {})",
   "{} sons Spotify en cours d'ajout. Spotify ne montre que les 100 premiers : ajoute ta clé Spotify dans les Réglages pour avoir toute la playlist.":

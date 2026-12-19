@@ -1,0 +1,19 @@
+// Site 4tafy sur Cloudflare (gratuit, sans serveur à louer) :
+// - page d'accueil pour installer 4tafy (fichiers de public/)
+// - partage de sons en ligne : 4tafy sur PC envoie les sons, n'importe qui ouvre le lien (navigateur ou 4tafy iPhone)
+// Stockage : Workers KV (offert : 1 Go, 1 000 écritures / jour). Chaque partage s'efface tout seul (TTL).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "4tafy",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+  "assets": { "directory": "./public", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*", "/s/*"] },
+  "kv_namespaces": [{ "binding": "SHARES", "id": "REMPLACE_PAR_ID_KV" }],
+  "vars": {
+    "SHARE_DAYS": "7",
+    "MAX_SHARE_MB": "300",
+    "GITHUB_REPO": "1fame-lgtm/4tafy"
+  },
+  "observability": { "enabled": true }
+}

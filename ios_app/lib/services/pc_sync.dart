@@ -8,22 +8,42 @@ import 'importer.dart';
 import 'net.dart';
 
 /// Lien envoyé par le PC : « fourtafy://recevoir?h=192.168.1.20:8766&k=clé » (ou l'adresse http de la page du PC).
+/// Partage en ligne (site 4tafy, depuis la 1.28) : « fourtafy://recevoir?u=https://…/s/<code>&k=<code> » ou
+/// directement l'adresse https du partage : mêmes adresses (manifest, audio…), sans être sur le même Wi-Fi.
 class PcLink {
   final String host, key;
-  const PcLink(this.host, this.key);
+  final String? online;      // adresse https du partage en ligne
+  const PcLink(this.host, this.key, [this.online]);
 
-  String get base => 'http://$host';
+  String get base => online ?? 'http://$host';
+  bool get isOnline => online != null;
 
   static PcLink? parse(String text) {
     final s = text.trim();
     final u = Uri.tryParse(s);
     if (u == null) return null;
+    final online = _online(u);
+    if (online != null) return online;
     final k = u.queryParameters['k'] ?? '';
     if (k.isEmpty) return null;
     var h = u.queryParameters['h'] ?? '';
     if (h.isEmpty && u.scheme == 'http' && u.host.isNotEmpty) h = '${u.host}:${u.hasPort ? u.port : 80}';
     if (!RegExp(r'^[0-9A-Za-z.\-]+:\d+$').hasMatch(h)) return null;
     return PcLink(h, k);
+  }
+
+  static final _share = RegExp(r'^(https://[0-9A-Za-z.\-]+)/s/([A-Za-z0-9]{10})/?$');
+
+  static PcLink? _online(Uri u) {
+    var addr = '';
+    if (u.scheme == 'fourtafy' && (u.queryParameters['u'] ?? '').isNotEmpty) {
+      addr = u.queryParameters['u']!;
+    } else if (u.scheme == 'https') {
+      addr = 'https://${u.host}${u.path}';
+    }
+    final m = _share.firstMatch(addr);
+    if (m == null) return null;
+    return PcLink(Uri.parse(m.group(1)!).host, m.group(2)!, '${m.group(1)}/s/${m.group(2)}');
   }
 }
 
@@ -48,10 +68,18 @@ Future<PcOffer> fetchOffer(PcLink link) async {
   try {
     d = await getJson('${link.base}/manifest?k=${Uri.encodeQueryComponent(link.key)}') as Map;
   } on HttpError catch (e) {
+    if (link.isOnline) {
+      throw Exception(e.code == 409
+          ? tr('Le PC envoie encore les sons : réessaie dans un instant.')
+          : e.code == 404
+              ? tr('Lien expiré : ce partage a été supprimé ou a dépassé 7 jours.')
+              : trf('Le site 4tafy a répondu une erreur (HTTP {})', [e.code]));
+    }
     throw Exception(e.code == 403
         ? tr('Le PC a refusé : le QR code a changé. Rescanne celui affiché sur le PC.')
         : trf('Le PC a répondu une erreur (HTTP {})', [e.code]));
   } catch (_) {
+    if (link.isOnline) throw Exception(tr('Site 4tafy injoignable : vérifie ta connexion internet.'));
     throw Exception(tr('PC introuvable. Vérifie que l\'iPhone et le PC sont sur le même Wi-Fi et que la fenêtre '
         '« Envoyer vers l\'iPhone » est ouverte sur le PC.'));
   }
