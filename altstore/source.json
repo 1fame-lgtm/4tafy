@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.32.0",
+          "buildVersion": "32",
+          "date": "2026-12-19T17:34:11Z",
+          "localizedDescription": "## 4tafy 1.32\n\n**Panneau de mix** : « Mixer ces 2 sons » ouvre une timeline avec les ondes des deux sons. Glisse-les à la souris pour les caler, écoute le résultat avec le bouton lecture, puis crée le mix.\n\n**Installation** : télécharge `4tafy-Setup-1.32.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.32/4tafy.ipa",
+          "size": 9804322,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.31.0",
           "buildVersion": "31",
           "date": "2026-12-19T16:56:46Z",
@@ -98,26 +107,17 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.23/4tafy.ipa",
           "size": 9801995,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.21.0",
-          "buildVersion": "20",
-          "date": "2026-12-16T14:16:52Z",
-          "localizedDescription": "## 4tafy 1.21\n\n**PC : Daily Mix**\n- Sur l'accueil, « Tes Daily Mix » : jusqu'à 6 mixes faits à partir de tes artistes les plus écoutés et de ceux qui vont avec (mêmes « feat. », mêmes playlists, écoutés les mêmes jours).\n- Ils changent chaque jour. Menu ⋯ d'un mix : « Enregistrer comme playlist » pour garder celui qui te plaît.\n\n**PC : Faits pour toi**\n- En boucle : ce que tu écoutes le plus en ce moment.\n- Souvenirs : tes anciens favoris, pas écoutés depuis un moment.\n- Jamais écoutés : les sons de ta bibliothèque que tu n'as encore jamais lancés.\n\n**PC : listes de sons**\n- Dans une fenêtre étroite, les colonnes « Ajouté le » et « Source » se masquent : le titre des sons reste lisible.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.21.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.21/4tafy.ipa",
-          "size": 9801996,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.31.0",
-      "versionDate": "2026-12-19T16:56:46Z",
-      "versionDescription": "## 4tafy 1.31\n\n**Sélection au clic droit** : maintiens le clic droit sur un son et glisse vers le bas, tous les sons survolés se sélectionnent. Au relâché, le menu s'ouvre pour toute la sélection. Ctrl et Maj + clic marchent toujours.\n\n**Installation** : télécharge `4tafy-Setup-1.31.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.31/4tafy.ipa",
-      "size": 9804323
+      "version": "1.32.0",
+      "versionDate": "2026-12-19T17:34:11Z",
+      "versionDescription": "## 4tafy 1.32\n\n**Panneau de mix** : « Mixer ces 2 sons » ouvre une timeline avec les ondes des deux sons. Glisse-les à la souris pour les caler, écoute le résultat avec le bouton lecture, puis crée le mix.\n\n**Installation** : télécharge `4tafy-Setup-1.32.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.32/4tafy.ipa",
+      "size": 9804322
     }
   ],
   "news": []
