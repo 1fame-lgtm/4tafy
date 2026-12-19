@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.30.0",
+          "buildVersion": "30",
+          "date": "2026-12-19T16:43:36Z",
+          "localizedDescription": "## 4tafy 1.30\n\n**Mixer 2 sons**\n- Sélectionne 2 sons, clic droit, « Mixer ces 2 sons (superposés)… » : ils deviennent un seul son où on entend les deux en même temps.\n- Volume de chaque son, décalage possible du 2e son, niveau harmonisé. Le mix s'appelle « Mix · A × B » et sa pochette mélange les deux pochettes, marquée MIX.\n\n**Clic droit** : chaque action du menu d'un son a maintenant son icône.\n\n**Installation** : télécharge `4tafy-Setup-1.30.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.30/4tafy.ipa",
+          "size": 9804327,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.29.0",
           "buildVersion": "29",
           "date": "2026-12-19T15:53:39Z",
@@ -98,26 +107,17 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.20/4tafy.ipa",
           "size": 9801995,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.19.1",
-          "buildVersion": "18",
-          "date": "2026-12-11T20:47:16Z",
-          "localizedDescription": "## 4tafy 1.19.1\n\n**Correctif**\n- Curseur de volume : sa poignée était coupée par le bord de la fenêtre (la zone de droite de la barre du bas était trop étroite depuis le bouton de vitesse). La barre fait maintenant de la place à tous ses boutons et la poignée reste ronde et entière.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.19.1.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.19.1/4tafy.ipa",
-          "size": 9801996,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.29.0",
-      "versionDate": "2026-12-19T15:53:39Z",
-      "versionDescription": "## 4tafy 1.29\n\n**Plus de thèmes**\n- Dans Personnaliser → Mes thèmes, « Découvrir plus de thèmes » ouvre la page des packs sur le site : https://4tafy.1fame.workers.dev/themes (34 thèmes, un aperçu de chacun).\n- « Importer un thème… » prend maintenant le .zip d'un pack tel quel, sans le décompresser.\n\n**Besoin d'aide ?**\n- Nouveau dans le menu de l'engrenage : il ouvre la page d'aide du site (https://4tafy.1fame.workers.dev/support), avec les questions les plus courantes.\n\n**Installation** : télécharge `4tafy-Setup-1.29.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.29/4tafy.ipa",
-      "size": 9804325
+      "version": "1.30.0",
+      "versionDate": "2026-12-19T16:43:36Z",
+      "versionDescription": "## 4tafy 1.30\n\n**Mixer 2 sons**\n- Sélectionne 2 sons, clic droit, « Mixer ces 2 sons (superposés)… » : ils deviennent un seul son où on entend les deux en même temps.\n- Volume de chaque son, décalage possible du 2e son, niveau harmonisé. Le mix s'appelle « Mix · A × B » et sa pochette mélange les deux pochettes, marquée MIX.\n\n**Clic droit** : chaque action du menu d'un son a maintenant son icône.\n\n**Installation** : télécharge `4tafy-Setup-1.30.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.30/4tafy.ipa",
+      "size": 9804327
     }
   ],
   "news": []
