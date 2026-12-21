@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.33.0",
+          "buildVersion": "33",
+          "date": "2026-12-21T14:19:10Z",
+          "localizedDescription": "## 4tafy 1.33\n\n**Beaucoup moins de mémoire**\n- 4tafy démarre avec environ 3 fois moins de mémoire (environ 350 Mo au lieu de 1 Go).\n- Les sons déjà écoutés ne restent plus en mémoire : avant, elle montait d'environ 40 Mo à chaque son et pouvait atteindre plusieurs Go après une longue écoute.\n\n**Installation** : télécharge `4tafy-Setup-1.33.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.33/4tafy.ipa",
+          "size": 9804324,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.32.0",
           "buildVersion": "32",
           "date": "2026-12-19T17:34:11Z",
@@ -98,26 +107,17 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.24/4tafy.ipa",
           "size": 9801996,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.23.0",
-          "buildVersion": "22",
-          "date": "2026-12-16T15:21:49Z",
-          "localizedDescription": "## 4tafy 1.23\n\n**PC : une interface qui s'allume sous la souris**\n- Quadrillage discret en fond : autour du curseur, les lignes s'illuminent à la couleur d'accent, avec un halo doux.\n- Cartes et tuiles : lueur qui suit la souris, contour lumineux, pochette qui zoome un peu, onde au clic.\n- Listes de sons : la ligne survolée brille là où se trouve la souris.\n- Accueil : les cartes apparaissent l'une après l'autre.\n- Menu de gauche : un repère d'accent glisse jusqu'à l'onglet choisi.\n- Boutons lecture : lueur douce de la couleur d'accent.\n- Tout se coupe séparément dans Personnaliser > Apparence (quadrillage, lueurs, animations).\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.23.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.23/4tafy.ipa",
-          "size": 9801995,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.32.0",
-      "versionDate": "2026-12-19T17:34:11Z",
-      "versionDescription": "## 4tafy 1.32\n\n**Panneau de mix** : « Mixer ces 2 sons » ouvre une timeline avec les ondes des deux sons. Glisse-les à la souris pour les caler, écoute le résultat avec le bouton lecture, puis crée le mix.\n\n**Installation** : télécharge `4tafy-Setup-1.32.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.32/4tafy.ipa",
-      "size": 9804322
+      "version": "1.33.0",
+      "versionDate": "2026-12-21T14:19:10Z",
+      "versionDescription": "## 4tafy 1.33\n\n**Beaucoup moins de mémoire**\n- 4tafy démarre avec environ 3 fois moins de mémoire (environ 350 Mo au lieu de 1 Go).\n- Les sons déjà écoutés ne restent plus en mémoire : avant, elle montait d'environ 40 Mo à chaque son et pouvait atteindre plusieurs Go après une longue écoute.\n\n**Installation** : télécharge `4tafy-Setup-1.33.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.33/4tafy.ipa",
+      "size": 9804324
     }
   ],
   "news": []
