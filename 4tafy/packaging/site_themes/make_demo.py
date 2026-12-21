@@ -43,6 +43,7 @@ for i, (t, a) in enumerate(names):
     tids.append(lib.add_track(title=t, artist=a, duration=150 + i * 13, cover=str(c), liked=i % 3 == 0)["id"])
 for i, n in enumerate(("Chill du soir", "Sport", "Road trip", "Focus", "Soirée")):
     pl = lib.create_playlist(n); lib.add_to_playlist(pl["id"], tids[i * 2 % 12:] + tids[:i])
-s = json.load(open(HOME / "settings.json", encoding="utf-8")); s["online_shares"] = []
+sf = HOME / "settings.json"
+s = json.load(open(sf, encoding="utf-8")) if sf.exists() else {}; s["online_shares"] = []
 json.dump(s, open(HOME / "settings.json", "w", encoding="utf-8"), indent=2, ensure_ascii=False)
 print("démo ok", len(lib.tracks), len(lib.playlists))

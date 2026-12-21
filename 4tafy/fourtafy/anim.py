@@ -11,6 +11,15 @@ from PySide6.QtGui import QIcon, QPixmap, QTransform
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QMenu
 
 
+def _motion():
+    """Réglage « Animations » (Personnaliser) : coupé, on ne garde que les fondus très courts."""
+    try:
+        from .fx import STATE
+        return bool(STATE.get("motion", True))
+    except Exception:
+        return True
+
+
 def _keep(owner, name, anim):
     """Garde l'animation en vie (et remplace la précédente du même nom)."""
     old = getattr(owner, name, None)
@@ -96,9 +105,67 @@ class MenuFader(QObject):
         if e.type() == QEvent.Show and isinstance(obj, QMenu):
             obj.setWindowOpacity(0.0)
             a = _keep(obj, "_menu_fade", QPropertyAnimation(obj, b"windowOpacity", obj))
-            a.setDuration(120)
+            a.setDuration(140)
             a.setStartValue(0.0)
             a.setEndValue(1.0)
             a.setEasingCurve(QEasingCurve.OutCubic)
             a.start()
+            if _motion():                                # et descend de 6 px (une fois placé par Qt)
+                end = obj.pos()
+                m = _keep(obj, "_menu_slide", QPropertyAnimation(obj, b"pos", obj))
+                m.setDuration(160)
+                m.setStartValue(end - QPoint(0, 6))
+                m.setEndValue(end)
+                m.setEasingCurve(QEasingCurve.OutCubic)
+                m.start()
         return False
+
+
+def crossfade_pixmap(lbl, pixmap, ms=260):
+    """Change l'image d'un QLabel en fondu : l'ancienne image s'efface par-dessus la nouvelle."""
+    old = lbl.pixmap()
+    lbl.setPixmap(pixmap)
+    if not _motion() or not lbl.isVisible() or old is None or old.isNull():
+        return
+    from PySide6.QtWidgets import QLabel
+    prev = getattr(lbl, "_xfade_lbl", None)
+    if prev is not None:
+        prev.deleteLater()
+    top = QLabel(lbl)
+    top.setAttribute(Qt.WA_TransparentForMouseEvents)
+    top.setPixmap(old)
+    top.setGeometry(lbl.rect())
+    top.setAlignment(lbl.alignment())
+    fx = QGraphicsOpacityEffect(top)
+    top.setGraphicsEffect(fx)
+    top.show()
+    lbl._xfade_lbl = top
+    a = QPropertyAnimation(fx, b"opacity", top)
+    a.setDuration(ms)
+    a.setStartValue(1.0)
+    a.setEndValue(0.0)
+    a.setEasingCurve(QEasingCurve.InOutQuad)
+    a.finished.connect(top.deleteLater)
+    a.start()
+
+
+def fade_out(w, ms=200, then=None):
+    """Fondu de disparition puis hide() (l'effet est retiré ensuite)."""
+    if not w.isVisible():
+        return
+    fx = QGraphicsOpacityEffect(w)
+    w.setGraphicsEffect(fx)
+    a = _keep(w, "_fade_anim_out", QPropertyAnimation(fx, b"opacity", w))
+    a.setDuration(ms)
+    a.setStartValue(1.0)
+    a.setEndValue(0.0)
+    a.setEasingCurve(QEasingCurve.InCubic)
+
+    def done():
+        w.hide()
+        w.setGraphicsEffect(None)
+        if then:
+            then()
+
+    a.finished.connect(done)
+    a.start()

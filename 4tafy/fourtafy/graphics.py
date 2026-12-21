@@ -287,80 +287,131 @@ def _shift(color, hue_delta, light=100):
 _icon_cache = {}
 
 
-def app_icon(accent="#fa2d48"):
-    """Icône 4tafy : squircle dégradé, reflet, « 4 » épais et ondes sonores."""
-    if accent in _icon_cache:
-        return _icon_cache[accent]
-    S = 512
-    pm = QPixmap(S, S)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing)
-    p.setRenderHint(QPainter.TextAntialiasing)
-    body = QRectF(S * 0.06, S * 0.06, S * 0.88, S * 0.88)
-    shape = _squircle(body)
-    acc = QColor(accent)
+# --------------------------------------------------------------------------- logo officiel de 4tafy
+# © 4tafy, tous droits réservés (voir LICENCE-LOGO.md). Une seule description des formes, reprise partout :
+# icône de l'appli, .ico, icônes iPhone, logo du site (packaging/brand/make_brand.py).
+BRAND_RED = "#fa2d48"
+BRAND_INK = "#1c1c1e"
+# icône (carré de 1024) : 5 barres arrondies blanches (x, y, largeur, hauteur) sur fond rouge à coins arrondis
+ICON_BARS = ((180, 550, 110, 174), (313, 409, 110, 315), (446, 268, 110, 456), (579, 131, 110, 760),
+             (712, 550, 110, 174))
+ICON_RADIUS = 230
+# logo en long (2000 × 859) : les barres rouges forment le « 4 », puis « tafy » en traits ronds de 74
+WORD_SIZE = (2000, 859)
+WORD_BARS = ((69, 382, 82, 131), (169, 277, 82, 236), (269, 171, 82, 342), (369, 68, 82, 570), (469, 382, 82, 131))
+WORD_STROKE = 74
+# chaque lettre : liste de commandes ("M", x, y) / ("L", x, y) / ("A", rayon, x, y, sens) [sens 1 = horaire]
+WORD_LETTERS = (
+    (("M", 719, 165), ("L", 719, 521), ("A", 81, 800, 602, 0), ("L", 822, 602)),          # t
+    (("M", 656, 307), ("L", 822, 307)),
+    (("C", 1073, 453, 148),),                                                            # a
+    (("M", 1221, 307), ("L", 1221, 601)),
+    (("M", 1409, 601), ("L", 1409, 185), ("A", 80, 1489, 105, 1), ("L", 1495, 105)),       # f
+    (("M", 1340, 307), ("L", 1495, 307)),
+    (("M", 1597, 307), ("L", 1597, 453), ("A", 148.5, 1894, 453, 0)),                    # y
+    (("M", 1894, 307), ("L", 1894, 628), ("A", 125, 1769, 753, 1), ("L", 1672, 753)),
+)
 
-    # ombre portée de l'icône
-    p.setPen(Qt.NoPen)
-    for i in range(10, 0, -1):
-        p.setBrush(QColor(0, 0, 0, 5))
-        p.drawPath(_squircle(body.adjusted(-i * 0.6, -i * 0.2 + 6, i * 0.6, i + 6)))
 
-    # fond dégradé
-    g = QLinearGradient(body.topLeft(), body.bottomRight())
-    g.setColorAt(0, _shift(acc, 16, 135))
-    g.setColorAt(0.55, acc)
-    g.setColorAt(1, _shift(acc, -24, 60))
-    p.setBrush(g)
-    p.drawPath(shape)
+def _arc_to(path, r, x, y, sweep):
+    """Ajoute un arc de cercle (le plus court) jusqu'à (x, y), comme la commande « A » du SVG."""
+    import math
+    x0, y0 = path.currentPosition().x(), path.currentPosition().y()
+    dx, dy = x - x0, y - y0
+    d = math.hypot(dx, dy)
+    h = math.sqrt(max(0.0, r * r - (d / 2) ** 2))
+    mx, my = (x0 + x) / 2, (y0 + y) / 2
+    sgn = 1 if sweep else -1          # centre à droite (horaire) ou à gauche du trajet
+    cx, cy = mx - sgn * h * dy / d, my + sgn * h * dx / d
+    a0 = math.degrees(math.atan2(-(y0 - cy), x0 - cx))
+    a1 = math.degrees(math.atan2(-(y - cy), x - cx))
+    ccw = (a1 - a0) % 360                     # Qt : angle positif = sens inverse des aiguilles à l'écran
+    span = ccw - 360 if sweep and ccw > 0 else ccw
+    path.arcTo(QRectF(cx - r, cy - r, 2 * r, 2 * r), a0, span)
+
+
+def wordmark_paths():
+    """Les traits de « tafy » (QPainterPath, à dessiner avec un stylo de WORD_STROKE, bouts ronds)."""
+    out = []
+    for letter in WORD_LETTERS:
+        path = QPainterPath()
+        for cmd in letter:
+            if cmd[0] == "M":
+                path.moveTo(cmd[1], cmd[2])
+            elif cmd[0] == "L":
+                path.lineTo(cmd[1], cmd[2])
+            elif cmd[0] == "A":
+                _arc_to(path, *cmd[1:])
+            else:
+                path.addEllipse(QPointF(cmd[1], cmd[2]), cmd[3], cmd[3])
+        out.append(path)
+    return out
+
+
+def draw_brand_icon(p, size, bg=BRAND_RED, rounded=True):
+    """Dessine l'icône officielle dans un carré size × size (rounded=False : carré plein, pour l'iPhone)."""
     p.save()
-    p.setClipPath(shape)
-    # halo lumineux en haut à gauche + reflet
-    from PySide6.QtGui import QRadialGradient
-    rg = QRadialGradient(body.left() + body.width() * 0.25, body.top() + body.height() * 0.15, body.width() * 0.75)
-    rg.setColorAt(0, QColor(255, 255, 255, 90))
-    rg.setColorAt(1, QColor(255, 255, 255, 0))
-    p.setBrush(rg)
-    p.drawRect(body)
-    gloss = QLinearGradient(0, body.top(), 0, body.top() + body.height() * 0.5)
-    gloss.setColorAt(0, QColor(255, 255, 255, 55))
-    gloss.setColorAt(1, QColor(255, 255, 255, 0))
-    p.setBrush(gloss)
-    p.drawRect(body)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.scale(size / 1024, size / 1024)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(bg))
+    if rounded:
+        p.drawRoundedRect(QRectF(0, 0, 1024, 1024), ICON_RADIUS, ICON_RADIUS)
+    else:
+        p.drawRect(QRectF(0, 0, 1024, 1024))
+    p.setBrush(QColor("#ffffff"))
+    for x, y, w, h in ICON_BARS:
+        p.drawRoundedRect(QRectF(x, y, w, h), w / 2, w / 2)
     p.restore()
 
-    # « 4 » avec ombre douce
-    f = QFont("Inter", 1)
-    if not QFont(f).exactMatch():
-        f = QFont("Segoe UI", 1)
-    f.setPixelSize(int(S * 0.56))
-    f.setWeight(QFont.Black)
-    p.setFont(f)
-    txt_rect = QRectF(body.left() + body.width() * 0.02, body.top() - body.height() * 0.02,
-                      body.width() * 0.62, body.height())
-    for dy, alpha in ((14, 35), (9, 45), (5, 55)):
-        p.setPen(QColor(0, 0, 0, alpha))
-        p.drawText(txt_rect.translated(0, dy), Qt.AlignCenter, "4")
-    p.setPen(QColor(255, 255, 255))
-    p.drawText(txt_rect, Qt.AlignCenter, "4")
 
-    # ondes sonores
-    cx = body.left() + body.width() * 0.60
-    cy = body.center().y() + body.height() * 0.02
-    for i, (r, alpha) in enumerate(((0.16, 245), (0.27, 175))):
-        rad = body.width() * r
-        pen = QPen(QColor(255, 255, 255, alpha), S * 0.045, Qt.SolidLine, Qt.RoundCap)
-        p.setPen(pen)
-        p.setBrush(Qt.NoBrush)
-        p.drawArc(QRectF(cx - rad, cy - rad, 2 * rad, 2 * rad), -45 * 16, 90 * 16)
-
-    # liseré intérieur
-    p.setPen(QPen(QColor(255, 255, 255, 45), S * 0.006))
+def draw_wordmark(p, height, ink=BRAND_INK, red=BRAND_RED):
+    """Dessine le logo en long (« 4tafy ») à la hauteur voulue, coin haut gauche en (0, 0)."""
+    p.save()
+    p.setRenderHint(QPainter.Antialiasing)
+    k = height / WORD_SIZE[1]
+    p.scale(k, k)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(red))
+    for x, y, w, h in WORD_BARS:
+        p.drawRoundedRect(QRectF(x, y, w, h), w / 2, w / 2)
+    pen = QPen(QColor(ink), WORD_STROKE)
+    pen.setCapStyle(Qt.RoundCap)
+    pen.setJoinStyle(Qt.RoundJoin)
+    p.setPen(pen)
     p.setBrush(Qt.NoBrush)
-    p.drawPath(_squircle(body.adjusted(2, 2, -2, -2)))
+    for path in wordmark_paths():
+        p.drawPath(path)
+    p.restore()
+
+
+def wordmark_pixmap(height, ink=BRAND_INK, red=BRAND_RED, dpr=1.0):
+    """Logo en long, recadré au plus près des formes (barres x 69..1931, y 68..790 sur 2000 × 859)."""
+    k = height / 722
+    w = round(1862 * k)
+    pm = QPixmap(round(w * dpr), round(height * dpr))
+    pm.setDevicePixelRatio(dpr)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.translate(-69 * k, -68 * k)
+    g_h = WORD_SIZE[1] * k
+    draw_wordmark(p, g_h, ink=ink, red=red)
     p.end()
-    ic = QIcon(pm)
+    return pm
+
+
+def app_icon(accent=BRAND_RED):
+    """Icône de 4tafy (logo officiel). Le fond prend la couleur d'accent du thème ; par défaut le rouge 4tafy."""
+    if accent in _icon_cache:
+        return _icon_cache[accent]
+    ic = QIcon()
+    for S in (16, 24, 32, 48, 64, 128, 256, 512):
+        pm = QPixmap(S, S)
+        pm.fill(Qt.transparent)
+        p = QPainter(pm)
+        draw_brand_icon(p, S, accent)
+        p.end()
+        ic.addPixmap(pm)
     _icon_cache[accent] = ic
     return ic
 

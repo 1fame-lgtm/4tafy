@@ -2,12 +2,31 @@
 (async () => {
   try {
     const d = await (await fetch("/api/latest")).json();
-    for (const id of ["dl", "dl2"]) if (d.setup) document.getElementById(id).href = d.setup;
+    const $ = (id) => document.getElementById(id);
+    const ua = navigator.userAgent;
+    // le bon fichier selon le système du visiteur : Linux (hors Android / ChromeOS) → .deb s'il existe
+    const linux = !!d.deb && /Linux|X11/i.test(ua) && !/Android|CrOS/i.test(ua);
+    const url = linux ? d.deb : d.setup;
+    for (const id of ["dl", "dl2"]) if (url) $(id).href = url;
+    const sys = linux ? "Linux" : "Windows";
+    $("dlt").textContent = $("dl2t").textContent = `Télécharger pour ${sys}`;
     if (d.version) {
-      const mo = d.size ? ` · ${Math.round(d.size / 1048576)} Mo` : "";
+      const size = linux ? d.debsize : d.size;
+      const mo = size ? ` · ${Math.round(size / 1048576)} Mo` : "";
       const date = d.date ? new Date(d.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
-      document.getElementById("dlmeta").innerHTML = `Version ${d.version}${mo}<br>${date}`;
-      document.getElementById("dlnote").textContent = `Version ${d.version} · Windows 10 et 11 · mises à jour automatiques · open source`;
+      $("dlmeta").innerHTML = `Version ${d.version}${mo}<br>${linux ? "Debian 12+, Ubuntu 22.04+" : date}`;
+      $("dlnote").textContent = linux
+        ? `Version ${d.version} · Debian et Ubuntu (64 bits) · open source`
+        : `Version ${d.version} · Windows 10 et 11 · mises à jour automatiques · open source`;
+    }
+    // l'autre système, en petit sous le grand bouton
+    const alt = $("dlalt");
+    if (linux && d.setup) {
+      alt.innerHTML = `Sur Windows ? <a href="${d.setup}">Télécharger l'installateur Windows</a>`;
+      alt.hidden = false;
+    } else if (!linux && d.deb) {
+      alt.innerHTML = `Sur Linux ? <a href="${d.deb}">Télécharger le paquet .deb</a> (Debian, Ubuntu) · installation : <code>sudo apt install ./${d.debname}</code>`;
+      alt.hidden = false;
     }
   } catch {}
 })();

@@ -9,10 +9,11 @@
 <meta property="og:title" content="4tafy">
 <meta property="og:description" content="Lecteur de musique gratuit et open source pour Windows et iPhone.">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/style.css?v=4">
+<link rel="stylesheet" href="/style.css?v=5">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -38,7 +39,7 @@
 
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="/"><img src="/logo.svg" alt="" width="28" height="28">4tafy</a>
+    <a class="brand" href="/"><img src="/logo-4tafy-clair.svg" alt="4tafy" width="72" height="28"></a>
     <nav>
       <a class="hide-s" href="#fonctions">Fonctions</a>
       <a class="hide-s" href="#partage">Partage</a>
@@ -59,9 +60,9 @@
     <div class="wrap hero-txt">
       <h1>Ta musique.<br>Sans pub, sans abonnement.</h1>
       <div class="hero-row">
-        <p class="lead">4tafy importe tes sons depuis un lien ou tes fichiers, les garde sur ton PC, affiche les paroles mot à mot et te suit sur iPhone. Pour Windows, gratuit, sans compte.</p>
+        <p class="lead">4tafy importe tes sons depuis un lien ou tes fichiers, les garde sur ton PC, affiche les paroles mot à mot et te suit sur iPhone. Pour Windows et Linux, gratuit, sans compte.</p>
         <div class="cta">
-          <a class="btn" id="dl" href="https://github.com/1fame-lgtm/4tafy/releases/latest" rel="noopener"><svg><use href="#i-dl"/></svg>Télécharger pour Windows</a>
+          <a class="btn" id="dl" href="https://github.com/1fame-lgtm/4tafy/releases/latest" rel="noopener"><svg><use href="#i-dl"/></svg><span id="dlt">Télécharger pour Windows</span></a>
           <a class="btn ghost" href="https://github.com/1fame-lgtm/4tafy" rel="noopener"><svg><use href="#i-gh"/></svg>Code source</a>
         </div>
       </div>
@@ -147,11 +148,12 @@
       <h2 class="sl">Télécharger 4tafy</h2>
       <p class="intro">Gratuit, open source, sans compte.</p>
       <a class="dlbig" id="dl2" href="https://github.com/1fame-lgtm/4tafy/releases/latest" rel="noopener">
-        <svg><use href="#i-dl"/></svg><b>Télécharger pour Windows</b>
+        <svg><use href="#i-dl"/></svg><b id="dl2t">Télécharger pour Windows</b>
         <span class="m" id="dlmeta">Dernière version<br>Windows 10 et 11</span>
       </a>
+      <p class="dlalt" id="dlalt" hidden></p>
       <div class="info4">
-        <div><h3>Ce qu'il faut</h3><p>Windows 10 ou 11, 64 bits. Pour l'iPhone : AltStore, voir plus haut.</p></div>
+        <div><h3>Ce qu'il faut</h3><p>Windows 10 ou 11, ou Debian 12 et Ubuntu 22.04 et plus récents, en 64 bits. Pour l'iPhone : AltStore, voir plus haut.</p></div>
         <div><h3>Si Windows hésite</h3><p>4tafy n'est pas signé, SmartScreen peut prévenir. Choisis <b>Informations complémentaires</b>, puis <b>Exécuter quand même</b>.</p></div>
         <div><h3>Mises à jour</h3><p>4tafy regarde tout seul s'il y a une nouvelle version. Ta bibliothèque, tes playlists et tes réglages sont gardés.</p></div>
         <div><h3>Bloqué ?</h3><p>Regarde l'<a href="/support">aide</a>, ou ouvre un <a href="https://github.com/1fame-lgtm/4tafy/issues" rel="noopener">signalement sur GitHub</a>.</p></div>
@@ -162,7 +164,7 @@
 
 <footer>
   <div class="wrap">
-    <a class="brand" href="/"><img src="/logo.svg" alt="" width="26" height="26">4tafy</a>
+    <a class="brand" href="/"><img src="/logo-4tafy-clair.svg" alt="4tafy" width="67" height="26"></a>
     <a href="#fonctions">Fonctions</a>
     <a href="/themes">Thèmes</a>
     <a href="/support">Aide</a>
@@ -173,6 +175,6 @@
   <p class="legal">Code sous licence MIT. Logo et nom 4tafy : © 2026 4tafy, tous droits réservés (<a href="https://github.com/1fame-lgtm/4tafy/blob/main/LICENCE-LOGO.md" rel="noopener">licence du logo</a>).</p>
 
 </footer>
-<script src="/site.js?v=2" defer></script>
+<script src="/site.js?v=3" defer></script>
 </body>
 </html>

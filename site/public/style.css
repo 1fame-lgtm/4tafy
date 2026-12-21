@@ -180,3 +180,6 @@ footer .sp { flex-basis: 100%; color: #75787e; font-size: 13px; }
 }
 footer .legal { width: min(1120px, 100% - 40px); margin: 18px auto 0; font-size: 13px; color: var(--mute); }
 footer .legal a { color: inherit; }
+.dlalt { margin: 14px 0 0; color: var(--sub); font-size: 14.5px; overflow-wrap: anywhere; }
+.dlalt a { color: var(--txt); }
+.dlalt code, .faq p code { font-size: 13px; background: var(--card); border: 1px solid var(--line2); border-radius: 6px; padding: 1px 6px; }

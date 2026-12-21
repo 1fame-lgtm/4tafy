@@ -269,7 +269,7 @@ function parseRange(h, size) {
 // ============================================================================================ dernière version
 async function latest(env, ctx) {
   const cache = caches.default;
-  const key = new Request("https://cache.4tafy.invalid/latest-v2");
+  const key = new Request("https://cache.4tafy.invalid/latest-v3");
   const hit = await cache.match(key);
   if (hit) return hit;
   const repo = env.GITHUB_REPO || "1fame-lgtm/4tafy";
@@ -283,10 +283,14 @@ async function latest(env, ctx) {
       const d = await r.json();
       const asset = (re) => (d.assets || []).find((a) => re.test(a.name));
       const find = (re) => asset(re)?.browser_download_url || "";
+      let deb;
       out = {
         version: d.tag_name || "", url: d.html_url || fallback.url, date: d.published_at || "",
         setup: find(/^4tafy-Setup-.*\.exe$/i), size: asset(/^4tafy-Setup-.*\.exe$/i)?.size || 0,
         zip: find(/\.zip$/i), ipa: find(/\.ipa$/i),
+        // paquet Linux x86-64 (.deb ou .AppImage), jamais une version ARM
+        deb: (deb = (d.assets || []).find((a) => /^4tafy.*\.(deb|appimage)$/i.test(a.name) && !/arm|aarch/i.test(a.name)))?.browser_download_url || "",
+        debsize: deb?.size || 0, debname: deb?.name || "",
       };
     }
   } catch (e) {

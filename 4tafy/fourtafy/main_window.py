@@ -187,7 +187,10 @@ class MainWindow(QMainWindow):
         self._fade_anim.setEndValue(0.0)
         self._fade_anim.setEasingCurve(QEasingCurve.OutCubic)
         self._fade_anim.finished.connect(self._fade_lbl.hide)
-        self._toast_timer = QTimer(self, singleShot=True, interval=2800, timeout=self.toast_lbl.hide)
+        self._fade_slide = QPropertyAnimation(self._fade_lbl, b"pos", self)
+        self._fade_slide.setDuration(200)
+        self._fade_slide.setEasingCurve(QEasingCurve.OutCubic)
+        self._toast_timer = QTimer(self, singleShot=True, interval=2800, timeout=self._toast_hide)
 
         self._theme_timer = QTimer(self, singleShot=True, interval=60, timeout=self.apply_theme)
         self._refresh_timer = QTimer(self, singleShot=True, interval=500, timeout=self.refresh_all)
@@ -942,9 +945,17 @@ class MainWindow(QMainWindow):
         icon = self.current_icon()
         self.setWindowIcon(icon)
         app.setWindowIcon(icon)
-        self.logo_icon.setPixmap(icon.pixmap(QSize(28, 28), self.devicePixelRatioF()))
-        self.logo_text.setText(f'<span style="color:{s.colors["accent"]}">4</span>tafy')
-        QTimer.singleShot(0, self._fit_logo)
+        if s["custom_icon"]:                           # icône perso : son image + « 4tafy » écrit
+            self.logo_icon.setFixedSize(28, 28)
+            self.logo_icon.setPixmap(icon.pixmap(QSize(28, 28), self.devicePixelRatioF()))
+            self.logo_text.setText(f'<span style="color:{s.colors["accent"]}">4</span>tafy')
+            QTimer.singleShot(0, self._fit_logo)
+        else:                                          # logo officiel en long, aux couleurs du thème
+            self.logo_icon.clear()
+            self.logo_icon.setFixedSize(0, 0)
+            self.logo_text.setStyleSheet("")
+            self.logo_text.setPixmap(gfx.wordmark_pixmap(24, s.colors["text"], s.colors["accent"],
+                                                         self.devicePixelRatioF()))
         self._set_side_compact(False)                  # nouveau thème (densité, police) : on remesure le menu
         QTimer.singleShot(0, self._fit_sidebar)
         self.studio_page.apply_theme()
@@ -1089,6 +1100,13 @@ class MainWindow(QMainWindow):
         self._fade_lbl.raise_()
         self.toast_lbl.raise_()
         self.outline.raise_()
+        self._fade_slide.stop()
+        from .fx import STATE
+        if STATE.get("motion", True):
+            dx = 18 if getattr(self, "_going_back", False) else -18
+            self._fade_slide.setStartValue(r.topLeft())
+            self._fade_slide.setEndValue(r.topLeft() + QPoint(dx, 0))
+            QTimer.singleShot(0, self._fade_slide.start)
         QTimer.singleShot(0, self._fade_anim.start)   # après le changement de page
 
     def _remember(self, view):
@@ -1220,7 +1238,11 @@ class MainWindow(QMainWindow):
     def go_back(self):
         if self._back:
             self._fwd.append(self.view)
-            self._open_view(self._back.pop())
+            self._going_back = True
+            try:
+                self._open_view(self._back.pop())
+            finally:
+                self._going_back = False
             self.back_btn.setEnabled(bool(self._back))
             self.fwd_btn.setEnabled(bool(self._fwd))
 
@@ -1525,7 +1547,8 @@ class MainWindow(QMainWindow):
             self.now_title.setText("Rien en lecture")
             self.now_artist.set_artist("Choisis un son pour commencer", False)
             self.setWindowTitle("4tafy")
-        self.now_cover.setPixmap(gfx.track_cover(t, 54, 6))
+        from .anim import crossfade_pixmap
+        crossfade_pixmap(self.now_cover, gfx.track_cover(t, 54, 6))
         if hasattr(self, "waves") and t:
             from .anim import fade_in
             for w in (self.now_cover, self.now_title):     # le nouveau son apparaît en fondu
@@ -2029,10 +2052,19 @@ class MainWindow(QMainWindow):
         was = self.toast_lbl.isVisible()
         self.toast_lbl.show()
         self.toast_lbl.raise_()
-        if not was:
-            from .anim import slide_in
-            slide_in(self.toast_lbl, 0, 10, 200)
+        if not was or getattr(self.toast_lbl, "_fade_anim_out", None) is not None:
+            from .anim import fade_in, slide_in
+            old = getattr(self.toast_lbl, "_fade_anim_out", None)
+            if old is not None:
+                old.stop()
+                self.toast_lbl._fade_anim_out = None
+            fade_in(self.toast_lbl, 200)
+            slide_in(self.toast_lbl, 0, 12, 240)
         self._toast_timer.start()
+
+    def _toast_hide(self):
+        from .anim import fade_out
+        fade_out(self.toast_lbl, 220, then=lambda: setattr(self.toast_lbl, "_fade_anim_out", None))
 
     def _new_menu(self, title=""):
         """Menu contextuel aux coins arrondis (fond transparent autour)."""
