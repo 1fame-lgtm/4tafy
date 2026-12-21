@@ -11,6 +11,16 @@ from .themes import qcolor
 
 # version → [(icône, titre, détail)] ; la plus récente d'abord
 NEWS = [
+    ("1.35", [
+        ("home", "Une nouvelle fenêtre",
+         "Une fine barre d'icônes à gauche, ta musique juste à côté (playlists, titres, artistes) et, sur l'Accueil, "
+         "le son en cours en grand avec ses paroles. Ctrl+B replie la colonne."),
+        ("person", "Un profil par personne",
+         "Chacun choisit son nom et sa photo, et garde ses likes, ses playlists, son historique et son bilan. "
+         "Clique sur ta photo en bas à gauche pour ajouter un profil ou en changer."),
+        ("sparkle", "Des animations plus douces",
+         "Les pages glissent, les pochettes se fondent, les menus et les messages apparaissent en douceur."),
+    ]),
     ("1.34", [
         ("download", "YouTube plus fiable",
          "4tafy embarque le moteur JavaScript que YouTube demande maintenant : tous les formats sont de nouveau "

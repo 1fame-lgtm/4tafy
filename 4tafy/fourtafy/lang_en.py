@@ -1817,3 +1817,18 @@ EN.update({
     "changer de profil": "switch profile", "en cours": "current",
     "Modifier mon profil…": "Edit my profile…", "Ajouter un profil…": "Add a profile…",
 })
+EN.update({
+    "Une nouvelle fenêtre": "A brand-new window",
+    "Une fine barre d'icônes à gauche, ta musique juste à côté (playlists, titres, artistes) et, sur l'Accueil, "
+    "le son en cours en grand avec ses paroles. Ctrl+B replie la colonne.":
+        "A slim icon bar on the left, your music right next to it (playlists, songs, artists) and, on Home, the "
+        "song playing shown large with its lyrics. Ctrl+B folds the column.",
+    "Un profil par personne": "One profile per person",
+    "Chacun choisit son nom et sa photo, et garde ses likes, ses playlists, son historique et son bilan. "
+    "Clique sur ta photo en bas à gauche pour ajouter un profil ou en changer.":
+        "Everyone picks a name and a photo and keeps their own likes, playlists, history and recap. Click your "
+        "photo at the bottom left to add or switch profiles.",
+    "Des animations plus douces": "Smoother animations",
+    "Les pages glissent, les pochettes se fondent, les menus et les messages apparaissent en douceur.":
+        "Pages slide, covers cross-fade, and menus and messages fade in gently.",
+})
