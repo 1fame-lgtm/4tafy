@@ -51,7 +51,7 @@ Version: $VERSION
 Architecture: amd64
 Maintainer: 4tafy <1fame-lgtm@users.noreply.github.com>
 Installed-Size: $SIZE
-Depends: libc6 (>= 2.35), libegl1, libgl1, libxkbcommon-x11-0, libxcb-cursor0, libpulse0, libfontconfig1, libdbus-1-3
+Depends: libc6 (>= 2.35), libegl1, libgl1, libxkbcommon-x11-0, libxcb-cursor0, libpulse0, libfontconfig1, libdbus-1-3, libva2, libva-drm2, libva-x11-2, libvdpau1, libasound2 | libasound2t64, libxrandr2
 Section: sound
 Priority: optional
 Homepage: https://4tafy.1fame.workers.dev
