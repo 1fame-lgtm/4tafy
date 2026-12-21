@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.34.0",
+          "buildVersion": "34",
+          "date": "2026-12-21T23:26:55Z",
+          "localizedDescription": "## 4tafy 1.34\n\n**YouTube plus fiable**\n- 4tafy embarque le moteur JavaScript (Deno) et les scripts (yt-dlp-ejs) que YouTube demande maintenant : tous les formats sont de nouveau disponibles.\n- Quand YouTube demande de ralentir (429, anti-robot), 4tafy fait une pause de 1 min, puis 3, 10 ou 30 si ça recommence, et le son reprend tout seul. Les demandes sont espacées.\n\n**Écoutes et sauvegardes**\n- Une écoute compte après 30 secondes écoutées (la moitié pour un son de moins d'une minute).\n- La bibliothèque est copiée chaque jour dans `backups` (7 jours gardés).\n\n**4tafy sur Linux**\n- Nouveau : `4tafy_1.34_amd64.deb` pour Debian 12+ et Ubuntu 22.04+ (x86-64), ajouté à cette page quelques minutes après la publication. Installation : double-clic, ou `sudo apt install ./4tafy_1.34_amd64.deb`.\n\n**Installation Windows** : télécharge `4tafy-Setup-1.34.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.34/4tafy.ipa",
+          "size": 9804326,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.33.0",
           "buildVersion": "33",
           "date": "2026-12-21T14:19:10Z",
@@ -98,26 +107,17 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.25/4tafy.ipa",
           "size": 9801993,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.24.0",
-          "buildVersion": "23",
-          "date": "2026-12-17T17:36:41Z",
-          "localizedDescription": "## 4tafy 1.24\n\n**PC : sélection et lecture plus belles**\n- Un titre sélectionné n'est plus rempli de la couleur d'accent : teinte douce, fin contour et petite barre d'accent, le texte reste lisible (surtout avec un accent vif).\n- Menus du clic droit, listes déroulantes et champs adoucis de la même façon.\n- Barre de progression en dégradé avec un point lumineux au bout ; le bouton lecture respire doucement pendant la musique.\n- Barre de défilement à la couleur d'accent au survol.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.24.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.24/4tafy.ipa",
-          "size": 9801996,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.33.0",
-      "versionDate": "2026-12-21T14:19:10Z",
-      "versionDescription": "## 4tafy 1.33\n\n**Beaucoup moins de mémoire**\n- 4tafy démarre avec environ 3 fois moins de mémoire (environ 350 Mo au lieu de 1 Go).\n- Les sons déjà écoutés ne restent plus en mémoire : avant, elle montait d'environ 40 Mo à chaque son et pouvait atteindre plusieurs Go après une longue écoute.\n\n**Installation** : télécharge `4tafy-Setup-1.33.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.33/4tafy.ipa",
-      "size": 9804324
+      "version": "1.34.0",
+      "versionDate": "2026-12-21T23:26:55Z",
+      "versionDescription": "## 4tafy 1.34\n\n**YouTube plus fiable**\n- 4tafy embarque le moteur JavaScript (Deno) et les scripts (yt-dlp-ejs) que YouTube demande maintenant : tous les formats sont de nouveau disponibles.\n- Quand YouTube demande de ralentir (429, anti-robot), 4tafy fait une pause de 1 min, puis 3, 10 ou 30 si ça recommence, et le son reprend tout seul. Les demandes sont espacées.\n\n**Écoutes et sauvegardes**\n- Une écoute compte après 30 secondes écoutées (la moitié pour un son de moins d'une minute).\n- La bibliothèque est copiée chaque jour dans `backups` (7 jours gardés).\n\n**4tafy sur Linux**\n- Nouveau : `4tafy_1.34_amd64.deb` pour Debian 12+ et Ubuntu 22.04+ (x86-64), ajouté à cette page quelques minutes après la publication. Installation : double-clic, ou `sudo apt install ./4tafy_1.34_amd64.deb`.\n\n**Installation Windows** : télécharge `4tafy-Setup-1.34.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.34/4tafy.ipa",
+      "size": 9804326
     }
   ],
   "news": []
