@@ -1,29 +1,34 @@
 """Fenêtre principale de 4tafy : barre latérale, pages, barre de lecture."""
+import datetime
 import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QFont, QKeySequence, QShortcut
+from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPropertyAnimation, QRect, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QFont, QFontMetrics, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QFileDialog,
-                               QFormLayout, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPushButton, QStackedWidget,
-                               QVBoxLayout, QWidget)
+                               QFormLayout, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+                               QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPushButton, QSizePolicy,
+                               QSpacerItem, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import graphics as gfx
-from .config import AUDIO_EXTENSIONS, COVERS_DIR, IMAGE_FILTER, Settings, ensure_dirs
+from .config import AUDIO_EXTENSIONS, COVERS_DIR, IMAGE_FILTER, VERSION, Settings, ensure_dirs
+from .i18n import tr
 from .importer import ImportWorker
+from .artist_page import ArtistPage
+from .karaoke import KaraokePage
 from .library import Library
 from .pages import HomePage, ImportPage, QueuePage, TrackListPage
 from .player import REPEAT_OFF, REPEAT_ONE, Player
 from .settings_page import SettingsPage
 from .studio_page import StudioPage
+from .taskbar import LIKE, NEXT, PLAY, PREV, TaskbarButtons
 from .plugins_page import PluginsPage
 from .themes import build_qss, on_color
 from .chrome import ContentFrame, DragArea, TrafficLights, WindowBackground, WindowOutline
-from .widgets import ClickSlider, fmt_time
+from .widgets import ArtistLabel, artist_names, fmt_time
 
 AUDIO_FILTER = "Audio (" + " ".join(f"*{e}" for e in sorted(AUDIO_EXTENSIONS)) + " *.m3u *.m3u8)"
 
@@ -79,21 +84,35 @@ class EditTrackDialog(QDialog):
 
 class MainWindow(QMainWindow):
     NAV = [
-        ("4tafy", [("home", "Accueil", "home"), ("library", "Bibliothèque", "library"),
-                   ("liked", "Titres likés", "heart_full")]),
-        ("Outils", [("studio", "Studio", "sliders"), ("plugins", "Plugins", "puzzle"),
-                    ("import", "Importer", "download"),
-                    ("queue", "File d'attente", "queue"),
-                    ("settings", "Personnaliser", "brush")]),
+        ("Ma musique", [("home", "Accueil", "home"), ("library", "Bibliothèque", "library"),
+                        ("liked", "Titres likés", "heart_full"), ("queue", "File d'attente", "queue")]),
     ]
+    # outils : dans le menu du bouton rouage, en haut à droite
+    TOOLS = [("import", "Importer", "download"), ("studio", "Studio", "sliders"), ("plugins", "Effets", "wand"),
+             ("settings", "Personnaliser", "brush"), ("params", "Paramètres", "gear")]
 
     def __init__(self):
         super().__init__()
         ensure_dirs()
         self.settings = Settings()
+        from . import studio_dsp
+        studio_dsp.CREATED_FORMAT = self.settings["created_format"]   # FLAC sans perte par défaut
         self.lib = Library()
+        from . import audio_out, ytguard
+        ytguard.configure(self.settings)
+        ytguard.update_ytdlp_background()  # yt-dlp à jour (tous les 3 jours, en arrière-plan)
+        audio_out.watch()
+        audio_out.set_wanted(self.settings["audio_device"])  # avant le lecteur : il démarre sur la bonne sortie
+        audio_out.notifier.unplugged.connect(self._on_output_unplugged)
         self.player = Player(self.lib)
+        from .live_eq import LiveEQ
+        self.eq = LiveEQ(self)   # égaliseur en direct (bouton à côté du micro des paroles)
+        from .live_stage import LiveStage
+        self.stage = LiveStage(self)   # mode scène : le son comme en concert (bouton à gauche de l'égaliseur)
         self.worker = ImportWorker(self.lib, self.settings)
+        from .lyrics_index import LyricsIndex
+        self.lyrics_index = LyricsIndex(self.lib)   # recherche dans les paroles
+        self.lyrics_index.start_prefetch()
         self._icon_bindings = []
         self._seeking = False
         self.view = ("home", None)
@@ -121,12 +140,17 @@ class MainWindow(QMainWindow):
         ml.setContentsMargins(0, 0, 0, 0)
         ml.setSpacing(0)
         ml.addWidget(self._build_toolbar())
+        self.main_panel.grid.top = 52              # le quadrillage commence sous la barre du haut
         self.stack = QStackedWidget()
         ml.addWidget(self.stack, 1)
         top.addWidget(self.main_panel, 1)
         root.addLayout(top, 1)
-        root.addWidget(self._build_player_bar())
+        from .chrome import CapsuleWrap
+        self.bar_wrap = CapsuleWrap(self._build_player_bar())   # thème Liquid Glass : capsule flottante
+        root.addWidget(self.bar_wrap)
         self.outline = WindowOutline(self.bg)
+        self.bg.capsule = self.bar
+        self.main_panel.installEventFilter(self)      # la capsule suit la taille de la zone de contenu
 
         self.home = HomePage(self)
         self.tracks_page = TrackListPage(self)
@@ -135,12 +159,34 @@ class MainWindow(QMainWindow):
         self.settings_page = SettingsPage(self)
         self.studio_page = StudioPage(self)
         self.plugins_page = PluginsPage(self)
+        self.lyrics_page = KaraokePage(self)
+        self.artist_page = ArtistPage(self)
+        # sortie haute qualité (Paramètres → Qualité audio) : tous les sons passent par la chaîne 4tafy, sauf si le
+        # fondu enchaîné (Mode DJ) tourne, qui a besoin du lecteur principal
+        from . import live_tap
+        live_tap.hq_wanted = lambda: bool(self.settings["hq_output"]) and \
+            "crossfade" not in self.plugins_page.panel_widgets
+        QTimer.singleShot(0, lambda: live_tap.route(self.player))
+        from .wrapped import WrappedPage
+        self.wrapped_page = WrappedPage(self)    # 4tafy Wrapped : bilan de l'année en image
         for p in (self.home, self.tracks_page, self.import_page, self.queue_page, self.settings_page,
-                  self.studio_page, self.plugins_page):
+                  self.settings_page.params_page, self.studio_page, self.plugins_page, self.lyrics_page,
+                  self.artist_page, self.wrapped_page):
             self.stack.addWidget(p)
 
         self.toast_lbl = QLabel(self.bg)
         self.toast_lbl.hide()
+        self._fade_lbl = QLabel(self.bg)     # fondu entre les pages (voir _fade_out_page)
+        self._fade_lbl.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self._fade_lbl.hide()
+        self._fade_fx = QGraphicsOpacityEffect(self._fade_lbl)
+        self._fade_lbl.setGraphicsEffect(self._fade_fx)
+        self._fade_anim = QPropertyAnimation(self._fade_fx, b"opacity", self)
+        self._fade_anim.setDuration(180)
+        self._fade_anim.setStartValue(1.0)
+        self._fade_anim.setEndValue(0.0)
+        self._fade_anim.setEasingCurve(QEasingCurve.OutCubic)
+        self._fade_anim.finished.connect(self._fade_lbl.hide)
         self._toast_timer = QTimer(self, singleShot=True, interval=2800, timeout=self.toast_lbl.hide)
 
         self._theme_timer = QTimer(self, singleShot=True, interval=60, timeout=self.apply_theme)
@@ -167,10 +213,48 @@ class MainWindow(QMainWindow):
         self.player.shuffle = self.settings["shuffle"]
         self.player.repeat = self.settings["repeat"]
 
+        # Découvertes : à la fin d'une playlist, des sons similaires qu'on n'a pas encore
+        from .discover import Discover
+        self.discover = Discover(self)
+        if self.settings["check_updates"]:
+            QTimer.singleShot(4000, self._check_updates_quietly)
+
+        # boutons dans l'aperçu de la barre des tâches Windows (survol de l'icône)
+        self.taskbar = TaskbarButtons(self, self._taskbar_click)
+
         self._shortcuts()
         self.worker.start()
         self.apply_theme()
         self.show_home()
+        self.winmedia = None
+        # forme d'onde, mini-lecteur, icône près de l'horloge (musique en arrière-plan)
+        from .nowplaying import MiniPlayer, WaveLoader
+        self.waves = WaveLoader(self)
+        self.waves.ready.connect(self._on_wave)
+        self.mini = MiniPlayer(self)
+        self.mini.expand_requested.connect(self.exit_mini)
+        self.tray = None
+        self._really_quit = False
+        self.update_tray()
+        self.seek.info = self._seek_info           # bulle au survol de la forme d'onde
+        self.mini.seek.info = self._seek_info
+        from .queue_panel import QueuePanel
+        self.queue_panel = QueuePanel(self)       # file d'attente qui glisse à droite
+        if self.settings["side_collapsed"]:
+            self.set_sidebar_collapsed(True)
+        from .anim import MenuFader
+        self._menu_fader = MenuFader(self)        # les menus s'ouvrent en fondu
+        QApplication.instance().installEventFilter(self._menu_fader)
+        from .nowplaying import MusicPulse
+        self.pulse = MusicPulse(self)             # fond qui respire avec la musique
+        from .discord_presence import DiscordPresence
+        self.discord = DiscordPresence(self)      # activité Discord automatique (« Écoute 4tafy » + lien GitHub)
+        QApplication.instance().commitDataRequest.connect(lambda _m: self.quit_app())   # arrêt de Windows
+        QTimer.singleShot(0, self._start_windows_media)   # une fois la fenêtre affichée (il faut son handle)
+        QTimer.singleShot(0, self._resume_session)        # le son, le moment et la file d'avant (en pause)
+        self._session_timer = QTimer(self, interval=30000, timeout=lambda: self._save_session(write=True))
+        self._session_timer.start()
+        self.player.track_changed.connect(lambda _t: self._save_session(write=True))
 
     # ================================================================ construction
     def bind_icon(self, button, name, color_key="subtext", size=None):
@@ -209,6 +293,11 @@ class MainWindow(QMainWindow):
         self.lights = TrafficLights()
         hl.addWidget(self.lights)
         hl.addStretch()
+        self.version_lbl = QLabel(f"v{VERSION}")   # numéro de version, en petit et en gris, à gauche du logo
+        self.version_lbl.setObjectName("version")
+        self.version_lbl.setToolTip(f"4tafy {VERSION}")
+        hl.addWidget(self.version_lbl, 0, Qt.AlignVCenter)
+        hl.addSpacing(6)
         self.logo_icon = QLabel()
         self.logo_icon.setFixedSize(28, 28)
         hl.addWidget(self.logo_icon)
@@ -222,23 +311,29 @@ class MainWindow(QMainWindow):
         self.search_box = QLineEdit()
         self.search_box.setObjectName("search")
         self.search_box.setPlaceholderText("Rechercher")
+        self.search_box.setToolTip("Cherche dans les titres, les artistes, les albums… et les paroles")
         self.search_box.setClearButtonEnabled(True)
         self.search_box.setFocusPolicy(Qt.ClickFocus)
         self._search_action = self.search_box.addAction(gfx.icon("search", "#888888"), QLineEdit.LeadingPosition)
-        self.search_box.textChanged.connect(self._on_search)
+        self.search_box.textChanged.connect(lambda t: self._on_search(t))   # menu : recherche dans la bibliothèque
         self.search_box.returnPressed.connect(lambda: self._on_search(self.search_box.text(), force=True))
         v.addWidget(self.search_box)
-        v.addSpacing(14)
+        # espaces et titres de section du menu : resserrés quand la fenêtre est basse (voir _fit_sidebar)
+        self._side, self._side_compact, self._side_gain = side, False, 0
+        self._side_gaps, self._side_titles = [], []
+        self._side_gap(v, 14)
 
         self.nav_group = QButtonGroup(self)
         self.nav_btns = {}
         actions = {"home": self.show_home, "library": self.show_library, "liked": self.show_liked,
                    "import": self.show_import, "queue": self.show_queue, "settings": self.show_settings,
-                   "studio": self.show_studio, "plugins": self.show_plugins}
+                   "params": self.show_params, "studio": self.show_studio, "plugins": self.show_plugins}
+        self._ph_label = None
         for section, keys in self.NAV:
             t = QLabel(section)
             t.setObjectName("section")
             t.setContentsMargins(10, 6, 0, 4)
+            self._side_titles.append(t)
             v.addWidget(t)
             for key, text, ic in keys:
                 b = QPushButton(f"  {text}")
@@ -250,17 +345,27 @@ class MainWindow(QMainWindow):
                 self.nav_group.addButton(b)
                 self.nav_btns[key] = b
                 v.addWidget(b)
-            v.addSpacing(12)
+                if not hasattr(self, "nav_ind"):
+                    from .fx import NavIndicator
+                    self.nav_ind = NavIndicator(b.parentWidget() or side)
+            self._side_gap(v, 12)
 
         ph = QHBoxLayout()
         ph.setContentsMargins(10, 0, 0, 0)
         t = QLabel("Playlists")
         t.setObjectName("section")
+        self._ph_label = t
         ph.addWidget(t)
         ph.addStretch()
-        ph.addWidget(self._icon_btn("plus", "Nouvelle playlist", 14, slot=lambda: self.new_playlist()))
+        self._ph_plus = self._icon_btn("plus", "Nouvelle playlist", 14, slot=lambda: self.new_playlist())
+        ph.addWidget(self._ph_plus)
+        self._ph_row = ph
         v.addLayout(ph)
-        self.pl_list = QListWidget()
+        from .widgets import ReorderList
+        self.pl_list = ReorderList(self.settings.colors)     # glisser-déposer pour changer l'ordre
+        self.pl_list.set_reorderable(True)
+        self.pl_list.rows_moved.connect(self._playlists_moved)
+        self.pl_list.tracks_dropped.connect(self._tracks_dropped_on_pl)
         self.pl_list.setIconSize(QSize(34, 34))
         self.pl_list.setSpacing(0)
         self.pl_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -271,6 +376,177 @@ class MainWindow(QMainWindow):
         v.addWidget(self.pl_list, 1)
         return side
 
+    # ------------------------------------------------------------------ menu de gauche repliable
+    SIDE_W, SIDE_MINI = 250, 90
+
+    def _seek_info(self, frac):
+        """Pour la bulle de la barre de progression : « 1:42 » et la ligne de paroles chantée à ce moment
+        (seulement si les paroles synchronisées sont déjà en cache : rien n'est téléchargé au survol)."""
+        t = self.player.current
+        dur = self.player.mp.duration() / 1000 or (t or {}).get("duration") or 0
+        if not t or not dur:
+            return "", ""
+        sec = frac * dur
+        key = t["id"]
+        if getattr(self, "_seek_lines_key", None) != key:
+            self._seek_lines_key, self._seek_lines = key, []
+            try:
+                import json
+                from . import lyrics as L
+                f = L.CACHE_DIR / f"{key}.json"
+                if f.exists():
+                    d = json.loads(f.read_text(encoding="utf-8"))
+                    title = (t.get("query") or {}).get("title") or t.get("title", "")
+                    off = float(d.get("_offset", 0.0))
+                    lines = L.parse(d.get("syncedLyrics"), t.get("duration") or 0, d.get("duration") or 0, title,
+                                    rescale=bool(d.get("_rescale")))
+                    self._seek_lines = [(ln.start + off, ln.end + off, ln.text) for ln in lines
+                                        if ln.text.strip() and not ln.dots]
+            except Exception:
+                self._seek_lines = []
+        line = ""
+        for a, b, txt in self._seek_lines:
+            if a <= sec < max(b, a + 0.1):
+                line = txt
+                break
+        return fmt_time(sec), line
+
+    def queue_btn_sync(self, on):
+        """Le bouton « file d'attente » de la barre du bas reste allumé tant que le panneau est ouvert."""
+        self.queue_btn.setIcon(gfx.icon("queue", self.bar_accent() if on else self.settings.colors["subtext"]))
+        if on:
+            from .anim import pop
+            pop(self.queue_btn, 1.2, 200)
+
+    def toggle_sidebar(self):
+        self.set_sidebar_collapsed(not self.settings["side_collapsed"], animate=True)
+
+    def set_sidebar_collapsed(self, on, animate=False):
+        """Replié : une colonne d'icônes et de petites pochettes de playlists (plus de place pour le contenu)."""
+        from PySide6.QtCore import QVariantAnimation
+        self.settings["side_collapsed"] = bool(on)
+        self.settings.save()
+        side = self._side
+        start, end = side.width(), (self.SIDE_MINI if on else self.SIDE_W)
+        if on:
+            self._apply_side_mode(True)        # les textes partent tout de suite
+        if not animate or not self.isVisible() or start == end:
+            side.setFixedWidth(end)
+            self._apply_side_mode(on)
+            QTimer.singleShot(0, self._place_topsearch)
+            return
+        a = QVariantAnimation(self, startValue=start, endValue=end, duration=220)
+        a.setEasingCurve(QEasingCurve.OutCubic)
+        a.valueChanged.connect(lambda w: (side.setFixedWidth(int(w)), self._place_topsearch()))
+        a.finished.connect(lambda: (self._apply_side_mode(on), self._place_topsearch()))
+        self._side_anim = a
+        a.start()
+
+    def _sync_capsule(self):
+        """Liquid Glass : place la capsule du lecteur. Centrée sur la zone de contenu si elle y tient, sinon sur
+        toute la fenêtre. Le contenu (et le menu, si la capsule passe dessous) garde une marge en bas : la capsule
+        ne cache jamais rien."""
+        from . import glass
+        bar = self.bar
+        ml = self.main_panel.layout()
+        sl = self._side.layout()
+        if not getattr(bar, "floating", False):
+            ml.setContentsMargins(0, 0, 0, 0)
+            m = sl.contentsMargins()
+            sl.setContentsMargins(m.left(), m.top(), m.right(), 10)
+            return
+        zone = glass.CAPSULE_H + glass.CAPSULE_BOTTOM + 8
+        need = 940                                       # largeur dont la barre a besoin (rien ne se chevauche)
+        body = self.bg.body_rect()
+        mp = self.main_panel.geometry()
+        if mp.width() - 2 * glass.CAPSULE_SIDE >= need:
+            left, width, over_side = mp.left(), mp.width(), False
+        else:
+            left, width, over_side = int(body.left()), int(body.width()), True
+        cw = max(need if width - 2 * glass.CAPSULE_SIDE >= need else width - 2 * glass.CAPSULE_SIDE,
+                 min(width - 2 * glass.CAPSULE_SIDE, glass.CAPSULE_MAX))
+        x = left + (width - cw) // 2
+        y = int(body.bottom()) - glass.CAPSULE_BOTTOM - glass.CAPSULE_H
+        bar.setGeometry(x, y, cw, glass.CAPSULE_H)
+        bar.raise_()
+        if hasattr(self, "outline"):
+            self.outline.raise_()
+        ml.setContentsMargins(0, 0, 0, zone)
+        m = sl.contentsMargins()
+        sl.setContentsMargins(m.left(), m.top(), m.right(), zone if over_side else 10)
+        self.bg.update()
+        QTimer.singleShot(0, self._fit_bar)
+
+    def _sync_nav_ind(self, key=None):
+        if not hasattr(self, "nav_ind"):
+            return
+        from .themes import style_of
+        st = style_of(self.settings)
+        soft = st["nav"] == "soft" and not st.get("glass") and not self.settings["side_collapsed"]
+        self.nav_ind.follow(self.nav_btns.get(key or self.view[0]), soft)
+
+    def _apply_side_mode(self, on):
+        self._side_mini = on
+        self.side_btn.setToolTip("Déplier le menu (Ctrl+B)" if on else "Replier le menu (Ctrl+B)")
+        for w in (self.version_lbl, self.logo_icon, self.logo_text, self._ph_label):
+            if w is not None:
+                w.setVisible(not on)
+        for t in self._side_titles:
+            t.setVisible(not on)
+        self._ph_row.setContentsMargins(0 if on else 10, 0, 0, 0)
+        self._ph_row.setAlignment(self._ph_plus, Qt.AlignHCenter if on else Qt.AlignRight)
+        for key, b in self.nav_btns.items():
+            if not hasattr(b, "_full_text"):
+                b._full_text = b.text()
+            b.setText("" if on else b._full_text)
+            b.setToolTip(b._full_text.strip() if on else "")
+            b.setStyleSheet("text-align: center; padding-left: 0; padding-right: 0;" if on else "")
+        self.lights.setVisible(True)
+        self.pl_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        if on:
+            self.search_box.hide()
+        self._refresh_playlists()
+        QTimer.singleShot(0, self._place_topsearch)
+        QTimer.singleShot(0, self._sync_nav_ind)
+
+    def _side_gap(self, lay, size):
+        gap = QSpacerItem(0, size, QSizePolicy.Minimum, QSizePolicy.Fixed)
+        lay.addSpacerItem(gap)
+        self._side_gaps.append((gap, size))
+
+    def _fit_sidebar(self):
+        """Fenêtre basse (ex. 1567 × 695) : le menu de gauche se resserre pour que la liste des playlists en montre
+        au moins 3 ; il reprend sa taille normale dès qu'il y a la place."""
+        want = 3 * 44 + 4
+        h = self.pl_list.height()
+        if not self._side_compact and h < want:
+            self._set_side_compact(True)
+        elif self._side_compact and h - self._side_gain >= want + 8:
+            self._set_side_compact(False)
+
+    def _set_side_compact(self, on):
+        if on == self._side_compact:
+            return
+        self._side_compact = on
+        btns = list(self.nav_btns.values())
+        tight = max(26, btns[0].fontMetrics().height() + 10)   # jamais plus petit que le texte et l'icône
+        if on:
+            self._side_gain = sum(max(0, b.height() - tight) for b in btns) + \
+                sum(size - size // 2 for _g, size in self._side_gaps) + 6 * len(self._side_titles)
+        for b in btns:
+            if on:
+                b.setStyleSheet("QPushButton#nav { padding-top: 2px; padding-bottom: 2px; }")
+                b.setFixedHeight(tight)
+            else:
+                b.setStyleSheet("")
+                b.setMinimumHeight(0)
+                b.setMaximumHeight(16777215)
+        for gap, size in self._side_gaps:
+            gap.changeSize(0, size // 2 if on else size, QSizePolicy.Minimum, QSizePolicy.Fixed)
+        for t in self._side_titles:
+            t.setContentsMargins(10, 2 if on else 6, 0, 2 if on else 4)
+        self._side.layout().invalidate()
+
     def _build_toolbar(self):
         """Barre du haut du contenu : précédent / suivant + titre ; sert aussi à déplacer la fenêtre."""
         bar = DragArea()
@@ -278,27 +554,217 @@ class MainWindow(QMainWindow):
         h = QHBoxLayout(bar)
         h.setContentsMargins(18, 0, 14, 0)
         h.setSpacing(4)
+        self.side_btn = self._icon_btn("sidebar", "Replier le menu (Ctrl+B)", 18, "text", self.toggle_sidebar)
+        h.addWidget(self.side_btn)
+        h.addSpacing(4)
         self.back_btn = self._icon_btn("chevron_left", "Précédent (Alt+←)", 18, "text", self.go_back)
         self.fwd_btn = self._icon_btn("chevron_right", "Suivant (Alt+→)", 18, "text", self.go_forward)
         h.addWidget(self.back_btn)
         h.addWidget(self.fwd_btn)
+        for b in (self.side_btn, self.back_btn, self.fwd_btn):
+            b.setProperty("tb", True)          # Liquid Glass : petits ronds de verre
         h.addSpacing(10)
         self.toolbar_title = QLabel("")
         self.toolbar_title.setObjectName("toolbartitle")
         h.addWidget(self.toolbar_title)
         h.addStretch()
-        imp = self._icon_btn("plus", "Importer de la musique (Ctrl+I)", 18, "text", self.show_import)
-        h.addWidget(imp)
+        from .news import NewsButton
+        self.news_btn = NewsButton(self)   # Nouveautés de la dernière mise à jour
+        h.addWidget(self.news_btn)
+        h.addSpacing(2)
+        # « Ajouter » : toutes les façons d'ajouter de la musique, au même endroit
+        add = QPushButton("  Ajouter")
+        add.setObjectName("ghost")
+        add.setCursor(Qt.PointingHandCursor)
+        add.setToolTip("Ajouter de la musique (lien copié, fichiers, dossier, playlist)")
+        self.bind_icon(add, "plus", "text", 14)
+        add.clicked.connect(lambda: self._add_menu(add))
+        h.addWidget(add)
+        h.addSpacing(6)
+        # rouage : Importer, Studio, Effets, Personnaliser, Paramètres
+        self.tools_btn = QPushButton()
+        self.tools_btn.setObjectName("topgear")
+        self.tools_btn.setFixedSize(36, 36)
+        self.tools_btn.setIconSize(QSize(18, 18))
+        self.tools_btn.setCursor(Qt.PointingHandCursor)
+        self.tools_btn.setToolTip("Outils et paramètres")
+        self.tools_btn.setCheckable(True)
+        self.bind_icon(self.tools_btn, "gear", "text")
+        self.tools_btn.clicked.connect(self._tools_menu)
+        h.addWidget(self.tools_btn)
+        self._build_topsearch(bar)
         return bar
 
+    def _build_topsearch(self, bar):
+        """Barre façon Spotify au centre du haut : bouton Accueil rond + grande recherche.
+        Placée au centre exact ; se décale ou se cache plutôt que de passer sur le titre ou « Ajouter »."""
+        box = self.topsearch = QWidget(bar)
+        h = QHBoxLayout(box)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(8)
+        self.top_home = QPushButton()
+        self.top_home.setObjectName("tophome")
+        self.top_home.setFixedSize(40, 40)
+        self.top_home.setIconSize(QSize(20, 20))
+        self.top_home.setCursor(Qt.PointingHandCursor)
+        self.top_home.setToolTip("Accueil")
+        self.bind_icon(self.top_home, "home", "text")
+        self.top_home.clicked.connect(self.show_home)
+        h.addWidget(self.top_home)
+        self.top_search = QLineEdit()
+        self.top_search.setObjectName("topsearch")
+        self.top_search.setFixedHeight(40)
+        self.top_search.setPlaceholderText("Que veux-tu écouter ?")
+        self.top_search.setToolTip("Trouve de nouveaux sons et playlists à ajouter, comme la recherche de l'accueil "
+                                   "(Ctrl+K)")
+        self.top_search.setClearButtonEnabled(True)
+        self._top_search_icon = self.top_search.addAction(gfx.icon("search", "#888888"), QLineEdit.LeadingPosition)
+        self._top_lib = self.top_search.addAction(gfx.icon("library", "#888888"), QLineEdit.TrailingPosition)
+        self._top_lib.setToolTip("Parcourir ta bibliothèque")
+        self._top_lib.triggered.connect(self.show_library)
+        self.top_search.textChanged.connect(self._top_query)          # recherche EN LIGNE (comme l'accueil)
+        self.top_search.returnPressed.connect(self._top_enter)
+        h.addWidget(self.top_search, 1)
+        bar.installEventFilter(self)
+        QTimer.singleShot(0, self._place_topsearch)
+
+    def eventFilter(self, obj, e):
+        if e.type() in (QEvent.Resize, QEvent.Show) and getattr(self, "topsearch", None) is not None \
+                and obj is self.topsearch.parentWidget():
+            QTimer.singleShot(0, self._place_topsearch)
+        if e.type() == QEvent.LayoutRequest and obj is getattr(self, "_bar_right", None):
+            QTimer.singleShot(0, self._fit_bar)        # un bouton apparaît / disparaît à droite
+        if e.type() in (QEvent.Resize, QEvent.Move) and obj is getattr(self, "main_panel", None) \
+                and getattr(getattr(self, "bar", None), "floating", False):
+            QTimer.singleShot(0, self._sync_capsule)   # la capsule suit la zone de contenu
+        return super().eventFilter(obj, e)
+
+    def _focus_search(self):
+        box = self.top_search if self.topsearch.isVisible() else self.search_box
+        box.setFocus()
+        box.selectAll()
+
+    def _top_query(self, text):
+        """La barre du haut cherche de nouveaux sons en ligne : elle pilote la recherche de l'accueil."""
+        h = self.home
+        if text.strip() and self.stack.currentWidget() is not h:
+            self.show_home()
+        if h.online.text() != text:
+            h.online.setText(text)
+
+    def _top_enter(self):
+        q = self.top_search.text()
+        if self.stack.currentWidget() is not self.home:
+            self.show_home()
+        if self.home.online.text() != q:
+            self.home.online.setText(q)
+        self.home._on_enter()
+        if not self.home.online.text():          # lien importé : le champ de l'accueil s'est vidé
+            self.top_search.blockSignals(True)
+            self.top_search.clear()
+            self.top_search.blockSignals(False)
+
+    def _mirror_search(self, text, other):
+        """Les deux champs de recherche (menu et haut) restent identiques."""
+        if other.text() != text:
+            other.blockSignals(True)
+            other.setText(text)
+            other.blockSignals(False)
+        self._on_search(text)
+
+    def _place_topsearch(self):
+        box = getattr(self, "topsearch", None)
+        if box is None:
+            return
+        bar = box.parentWidget()
+        fm = self.toolbar_title.fontMetrics()
+        left = self.toolbar_title.x() + min(self.toolbar_title.width(),
+                                            fm.horizontalAdvance(self.toolbar_title.text()) + 4) + 16
+        right = self.news_btn.x() - 16
+        room = right - left
+        if room < 240:                     # fenêtre trop étroite : la recherche revient dans le menu de gauche
+            if box.isVisible() and self.top_search.hasFocus():
+                self.search_box.setFocus()
+            box.hide()
+            self.search_box.setVisible(not getattr(self, "_side_mini", False))
+            self.home.online.show()          # la recherche en ligne reste possible sur l'accueil
+            return
+        if self.search_box.hasFocus():
+            self.top_search.setFocus()
+        self.search_box.hide()
+        w = min(room, max(360, int(bar.width() * 0.5)))   # s'étire avec la fenêtre
+        x = max(left, min((bar.width() - w) // 2, right - w))
+        box.setGeometry(x, (bar.height() - 40) // 2, w, 40)
+        box.show()
+        box.raise_()
+        self.home.online.hide()              # même recherche que la barre du haut : pas de doublon
+
+    def _tools_menu(self):
+        btn = self.tools_btn
+        menu = self._new_menu()
+        menu.setObjectName("toolsmenu")
+        acc = self.settings.colors["accent"]
+        for key, text, ic in self.TOOLS:
+            a = menu.addAction(gfx.icon(ic, acc), text, getattr(self, self._TOOL_SLOTS[key]))
+            if self.view[0] == key:
+                menu.setActiveAction(a)
+        menu.addSeparator()
+        menu.addAction(gfx.icon("help", acc), "Besoin d'aide ?", self.open_support)
+        btn.setChecked(True)
+        from .anim import spin
+        spin(btn, gfx.icon("gear", self.settings.colors["text"]).pixmap(btn.iconSize(), self.devicePixelRatioF()))
+        menu.aboutToHide.connect(lambda: btn.setChecked(self.view[0] in self._TOOL_SLOTS))
+        menu.adjustSize()
+        pos = btn.mapToGlobal(QPoint(btn.width() - menu.sizeHint().width(), btn.height() + 6))
+        menu.exec(pos)
+
+    def open_support(self):
+        """Page Support du site 4tafy (questions courantes) dans le navigateur."""
+        from PySide6.QtGui import QDesktopServices
+        from .online_share import support_url
+        QDesktopServices.openUrl(QUrl(support_url()))
+
+    _TOOL_SLOTS = {"import": "show_import", "studio": "show_studio", "plugins": "show_plugins",
+                   "settings": "show_settings", "params": "show_params"}
+
+    def _add_menu(self, btn):
+        menu = self._new_menu()
+        menu.addAction("Coller le lien copié (Ctrl+V)", self.paste_link)
+        menu.addAction("Importer des liens…", self.show_import)
+        menu.addAction("Fichiers audio…", lambda: self.import_files_dialog())
+        menu.addAction("Dossier entier…", lambda: self.import_folder_dialog())
+        menu.addSeparator()
+        menu.addAction("Nouvelle playlist…", lambda: self.new_playlist())
+        menu.exec(btn.mapToGlobal(btn.rect().bottomLeft()))
+
+    def paste_link(self):
+        """Ctrl+V n'importe où (hors champ de texte) : le lien copié est importé tout de suite."""
+        text = QApplication.clipboard().text() or ""
+        links = [w for w in text.split() if w.startswith(("http://", "https://", "spotify:", "fourtafy://playlist"))]
+        if not links:
+            return self.toast("Aucun lien copié. Copie le lien d'une vidéo, d'un son ou d'une playlist, puis réessaie.")
+        self.worker.add_urls(links, "auto")
+        self.toast(f"Import lancé : {len(links)} lien(s). Suivi dans « Importer ».")
+
+    def share_playlist(self, pid):
+        from .share_link import share_dialog
+        share_dialog(self, pid)
+
+    def send_to_phone(self, pids=None):
+        from .phone_sync import PhoneSyncDialog
+        if not self.lib.playlists:
+            return self.toast("Crée d'abord une playlist : ce sont les playlists qui sont envoyées à l'iPhone.")
+        PhoneSyncDialog(self, pids).exec()
+
     def _build_player_bar(self):
-        bar = QFrame()
+        from .nowplaying import TintBar
+        bar = self.bar = TintBar()            # teintée de la couleur de la pochette en cours
         bar.setObjectName("bar")
         bar.setFixedHeight(84)
         h = QHBoxLayout(bar)
         h.setContentsMargins(16, 8, 20, 8)
 
-        left = QWidget()
+        left = self._bar_left = QWidget()
         left.setFixedWidth(330)
         ll = QHBoxLayout(left)
         ll.setContentsMargins(0, 0, 0, 0)
@@ -313,8 +779,9 @@ class MainWindow(QMainWindow):
         txt.addStretch()
         self.now_title = QLabel("Rien en lecture")
         self.now_title.setObjectName("nowtitle")
-        self.now_artist = QLabel("Choisis un son pour commencer")
-        self.now_artist.setObjectName("nowartist")
+        self.now_artist = ArtistLabel("", "nowartist")   # clic sur un artiste → sa page
+        self.now_artist.set_artist("Choisis un son pour commencer", False)
+        self.now_artist.artist_clicked.connect(self.show_artist)
         txt.addWidget(self.now_title)
         txt.addWidget(self.now_artist)
         txt.addStretch()
@@ -348,7 +815,8 @@ class MainWindow(QMainWindow):
         self.t_cur.setObjectName("small")
         self.t_tot = QLabel("0:00")
         self.t_tot.setObjectName("small")
-        self.seek = ClickSlider()
+        from .nowplaying import WaveSeek
+        self.seek = WaveSeek(lambda: self.settings.colors)   # forme d'onde du son en cours
         self.seek.sliderPressed.connect(lambda: setattr(self, "_seeking", True))
         self.seek.sliderReleased.connect(self._seek_release)
         self.seek.sliderMoved.connect(lambda v: self.t_cur.setText(fmt_time(v / 1000)))
@@ -358,17 +826,41 @@ class MainWindow(QMainWindow):
         center.addLayout(seek_row)
         h.addLayout(center, 1)
 
-        right = QWidget()
-        right.setFixedWidth(330)
+        right = self._bar_right = QWidget()
+        # largeur = celle de son contenu (avant : 330 px fixes, trop étroit depuis le bouton vitesse → le volume
+        # débordait et sa poignée était coupée par le bord de la fenêtre)
+        right.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
+        right.installEventFilter(self)
         rl = QHBoxLayout(right)
         rl.setContentsMargins(0, 0, 0, 0)
         rl.addStretch()
-        rl.addWidget(self._icon_btn("queue", "File d'attente", 20, slot=self.show_queue))
+        # karaoké : icône gérée à part (elle passe à la couleur d'accent quand les paroles sont ouvertes)
+        from .live_eq import EqButton
+        from .live_stage import StageButton
+        from .nowplaying import SpeedButton
+        self.speed_btn = SpeedButton(self)        # vitesse de lecture (1× / 1,25× / 0,8×…)
+        rl.addWidget(self.speed_btn)
+        self.stage_btn = StageButton(self)
+        rl.addWidget(self.stage_btn)
+        self.eq_btn = EqButton(self)
+        rl.addWidget(self.eq_btn)
+        self.lyrics_btn = QPushButton()
+        self.lyrics_btn.setObjectName("icon")
+        self.lyrics_btn.setToolTip("Paroles en karaoké")
+        self.lyrics_btn.setCursor(Qt.PointingHandCursor)
+        self.lyrics_btn.setIconSize(QSize(20, 20))
+        self.lyrics_btn.clicked.connect(lambda: self.show_lyrics())
+        rl.addWidget(self.lyrics_btn)
+        self.queue_btn = self._icon_btn("queue", "File d'attente (Ctrl+Q)", 20, slot=lambda: self.queue_panel.toggle())
+        rl.addWidget(self.queue_btn)
+        rl.addWidget(self._icon_btn("mini", "Mini-lecteur (Ctrl+M)", 20, slot=self.enter_mini))
         self.vol_btn = self._icon_btn("volume", "Couper le son", 20, slot=self._toggle_mute)
         rl.addWidget(self.vol_btn)
-        self.vol = ClickSlider()
+        from .widgets import VolumeSlider
+        self.vol = VolumeSlider(lambda: self.settings.colors)
         self.vol.setRange(0, 100)
-        self.vol.setFixedWidth(120)
+        self.vol.setFixedWidth(110)
+        # pas de molette sur le volume (comme sur tous les curseurs) : elle le changeait par erreur en défilant
         self.vol.valueChanged.connect(self._on_volume)
         rl.addWidget(self.vol)
         h.addWidget(right)
@@ -384,67 +876,183 @@ class MainWindow(QMainWindow):
         sc(["Ctrl+Left", Qt.Key_MediaPrevious], self.player.prev)
         sc("Ctrl+Up", lambda: self.vol.setValue(self.vol.value() + 5))
         sc("Ctrl+Down", lambda: self.vol.setValue(self.vol.value() - 5))
-        sc(["Ctrl+F", "Ctrl+K"], lambda: (self.search_box.setFocus(), self.search_box.selectAll()))
+        sc(["Ctrl+F", "Ctrl+K"], self._focus_search)
+        sc("Ctrl+B", self.toggle_sidebar)
+        sc("Ctrl+Q", lambda: self.queue_panel.toggle())
+        sc("Escape", lambda: self.queue_panel.close_panel())
         sc("Alt+Left", self.go_back)
         sc("Alt+Right", self.go_forward)
         sc("Ctrl+I", self.show_import)
+        sc("Ctrl+V", self.paste_link)   # les champs de texte gardent leur propre Ctrl+V
         sc("Ctrl+L", self._like_current)
         sc("Ctrl+S", self._toggle_shuffle)
-        sc("Ctrl+R", self._cycle_repeat)
+        sc("Ctrl+R", self.restart_app)          # relancer 4tafy (la répétition passe sur Ctrl+Maj+R)
+        sc("Ctrl+Shift+R", self._cycle_repeat)
+        sc("Ctrl+M", self.enter_mini)
+
+    def restart_app(self):
+        """Ctrl+R : ferme 4tafy et le rouvre tout de suite (la musique reprend en pause au même endroit)."""
+        if getattr(self, "_restarting", False):
+            return
+        self._restarting = True
+        self.toast("Relance de 4tafy…")
+        from .updater import restart
+        QTimer.singleShot(250, lambda: restart(self))
 
     # ================================================================ thème
     def schedule_theme(self):
         self._theme_timer.start()
 
+    def _fit_logo(self):
+        """Police de titre très large : le logo « 4tafy » rapetisse un peu au lieu d'être coupé par le numéro de
+        version (la barre latérale a une largeur fixe)."""
+        lbl = self.logo_text
+        lbl.setStyleSheet("")
+        lbl.parentWidget().layout().activate()
+        room = lbl.width()
+        if lbl.sizeHint().width() <= room:
+            return
+        f = QFont(lbl.font())
+        px = f.pixelSize() > 0
+        size = f.pixelSize() if px else f.pointSizeF()
+        while size > 8 and QFontMetrics(f).horizontalAdvance("4tafy") + 4 > room:
+            size -= 1 if px else 0.5
+            f.setPixelSize(int(size)) if px else f.setPointSizeF(size)
+        lbl.setStyleSheet(f"font-size: {size}{'px' if px else 'pt'};")
+
     def apply_theme(self):
         s = self.settings
+        from . import fx
+        fx.configure(s)                       # couleurs et réglages des effets (quadrillage, lueurs, animations)
         app = QApplication.instance()
         app.setFont(QFont(s["font_family"], s["font_size"]))
         app.setStyleSheet(build_qss(s, self.isMaximized()))
+        from . import glass                   # Liquid Glass : lecteur en capsule flottante
+        self.bar_wrap.set_floating(glass.is_on(s), self.bg)
+        self._sync_capsule()
+        from .themes import style_of
+        filled = style_of(s)["nav"] == "accent"    # onglet choisi rempli d'accent : son icône passe en contraste
         for btn, name, key in self._icon_bindings:
-            btn.setIcon(gfx.icon(name, self._color(key)))
+            ic = gfx.icon(name, self._color(key))
+            if filled and btn.objectName() == "nav" and btn.isCheckable():
+                on = gfx.icon(name, self._color("on_accent"))
+                ic.addPixmap(on.pixmap(48, 48), QIcon.Normal, QIcon.On)
+                ic.addPixmap(on.pixmap(48, 48), QIcon.Active, QIcon.On)
+            btn.setIcon(ic)
         icon = self.current_icon()
         self.setWindowIcon(icon)
         app.setWindowIcon(icon)
         self.logo_icon.setPixmap(icon.pixmap(QSize(28, 28), self.devicePixelRatioF()))
         self.logo_text.setText(f'<span style="color:{s.colors["accent"]}">4</span>tafy')
+        QTimer.singleShot(0, self._fit_logo)
+        self._set_side_compact(False)                  # nouveau thème (densité, police) : on remesure le menu
+        QTimer.singleShot(0, self._fit_sidebar)
         self.studio_page.apply_theme()
         self.plugins_page.apply_theme()
+        self.lyrics_page.apply_theme()
+        self._sync_lyrics_btn()
+        self.eq_btn.sync()
+        self.stage_btn.sync()
+        self.wrapped_page.apply_theme()
         self._search_action.setIcon(gfx.icon("search", s.colors["subtext"]))
+        self._top_search_icon.setIcon(gfx.icon("search", s.colors["subtext"]))
+        self._top_lib.setIcon(gfx.icon("library", s.colors["subtext"]))
+        if hasattr(self, "mini"):           # nouveau thème : couleurs du mini-lecteur et de la barre recalculées
+            self.apply_cover_tint(animate=False)
+            self.mini.refresh()
+            if self.tray is not None:
+                self.tray.setIcon(icon)
         self._card_icon = gfx.icon("play", on_color(s.colors["accent"]))
         c = s.colors
         self.toast_lbl.setStyleSheet(
             f"background:{c['text']}; color:{c['bg']}; border-radius:10px; padding:10px 18px; font-weight:700;")
         self.bg.reload()
         self.bg.set_maximized(self.isMaximized())
+        fx.glow_button(self.play_btn, 0.9)               # lueur d'accent autour des boutons lecture
+        fx.glow_button(self.tracks_page.play_btn, 1.0)
+        self.main_panel.update()
+        QTimer.singleShot(0, self._sync_nav_ind)
         self._place_outline()
         self.sync_player_buttons()
         self._on_track(self.player.current)
         s.save()
         self.refresh_all()
 
+    def _taskbar_click(self, button):
+        if button == PLAY:
+            self.toggle_play()
+        elif button == NEXT:
+            self.player.next()
+        elif button == PREV:
+            self.player.prev()
+        elif button == LIKE:
+            self._like_current()
+
+    def nativeEvent(self, event_type, message):
+        if bytes(event_type) == b"windows_generic_MSG":
+            from ctypes import wintypes
+            msg = wintypes.MSG.from_address(int(message))
+            if self.taskbar.native_event(msg):
+                return True, 0
+            for hook in list(getattr(self, "native_hooks", [])):  # plugins (raccourcis clavier globaux…)
+                try:
+                    if hook(msg):
+                        return True, 0
+                except Exception:
+                    pass
+        return super().nativeEvent(event_type, message)
+
     def sync_player_buttons(self):
         c = self.settings.colors
         p = self.player
+        # petites animations : l'icône « saute » quand son état change (j'aime, aléatoire, répéter, lecture)
+        t0 = p.current
+        state = (p.current_id, bool(t0 and t0["liked"]), p.shuffle, p.repeat, p.is_playing())
+        old = getattr(self, "_btn_state", None)
+        self._btn_state = state
+        from .fx import breathe
+        breathe(self.play_btn, state[4])           # lueur du bouton lecture qui respire pendant la lecture
+        if old is not None:
+            from .anim import pop
+            if old[0] == state[0] and not old[1] and state[1]:
+                pop(self.like_btn, 1.45, 320)
+            if old[2] != state[2]:
+                pop(self.shuffle_btn)
+            if old[3] != state[3]:
+                pop(self.repeat_btn)
+            if old[4] != state[4]:
+                pop(self.play_btn, 1.18, 220)
         self.play_btn.setIcon(gfx.icon("pause" if p.is_playing() else "play", c["bg"]))
-        self.shuffle_btn.setIcon(gfx.icon("shuffle", c["accent"] if p.shuffle else c["subtext"]))
+        acc = self.bar_accent()
+        self.shuffle_btn.setIcon(gfx.icon("shuffle", acc if p.shuffle else c["subtext"]))
         self.repeat_btn.setIcon(gfx.icon("repeat_one" if p.repeat == REPEAT_ONE else "repeat",
-                                         c["subtext"] if p.repeat == REPEAT_OFF else c["accent"]))
+                                         c["subtext"] if p.repeat == REPEAT_OFF else acc))
         self.repeat_btn.setToolTip(["Répéter : désactivé", "Répéter : tout", "Répéter : ce titre"][p.repeat])
         t = p.current
         liked = bool(t and t["liked"])
-        self.like_btn.setIcon(gfx.icon("heart_full" if liked else "heart", c["accent"] if liked else c["subtext"]))
+        self.like_btn.setIcon(gfx.icon("heart_full" if liked else "heart", acc if liked else c["subtext"]))
+        if hasattr(self, "speed_btn"):
+            self.speed_btn.restyle()
+        if hasattr(self, "taskbar"):
+            self.taskbar.update(playing=p.is_playing(), liked=liked, enabled=p.current_id is not None)
         v = self.vol.value()
-        muted = p.out.isMuted() or v == 0
+        muted = p.is_muted() or v == 0
         self.vol_btn.setIcon(gfx.icon("volume_mute" if muted else ("volume_low" if v < 50 else "volume"),
                                       c["subtext"]))
 
     # ================================================================ navigation
     TITLES = {"home": "Accueil", "library": "Bibliothèque", "liked": "Titres likés", "search": "Recherche",
               "import": "Importer", "queue": "File d'attente", "settings": "Personnaliser", "studio": "Studio",
-              "plugins": "Plugins"}
+              "plugins": "Effets & outils", "lyrics": "Paroles", "params": "Paramètres", "artist": "Artiste",
+              "wrapped": "Ton bilan"}
 
     def _set_nav(self, key):
+        if key in getattr(self, "nav_btns", {}) and not self.nav_btns[key].isChecked():
+            from .anim import pop
+            pop(self.nav_btns[key], 1.25, 240)
+        if hasattr(self, "tools_btn"):
+            self.tools_btn.setChecked(key in self._TOOL_SLOTS)
+        QTimer.singleShot(0, lambda k=key: self._sync_nav_ind(k))   # barre d'accent qui glisse jusqu'à l'onglet
         if key in self.nav_btns:
             self.nav_btns[key].setChecked(True)
         else:
@@ -454,13 +1062,39 @@ class MainWindow(QMainWindow):
             self.nav_group.setExclusive(True)
         if key != "playlist":
             self.pl_list.clearSelection()
-        if key != "search" and self.search_box.text():
-            self.search_box.blockSignals(True)
-            self.search_box.clear()
-            self.search_box.blockSignals(False)
+        if key != "search":
+            boxes = [self.search_box]
+            if key != "home":                       # la barre du haut cherche sur l'accueil : on la garde
+                boxes.append(getattr(self, "top_search", None))
+            for box in boxes:
+                if box is not None and box.text():
+                    box.blockSignals(True)
+                    box.clear()
+                    box.blockSignals(False)
+
+    def _fade_out_page(self):
+        """Fondu enchaîné entre deux pages : une image de la page actuelle s'efface doucement par-dessus la
+        nouvelle (rapide : une seule image animée, rien n'est redessiné pendant le fondu)."""
+        if not self.isVisible() or not hasattr(self, "_fade_lbl"):
+            return
+        r = QRect(self.stack.mapTo(self.bg, QPoint(0, 0)), self.stack.size())
+        if r.isEmpty():
+            return
+        self._fade_anim.stop()
+        self._fade_lbl.hide()
+        self._fade_lbl.setPixmap(self.bg.grab(r))
+        self._fade_lbl.setGeometry(r)
+        self._fade_fx.setOpacity(1.0)
+        self._fade_lbl.show()
+        self._fade_lbl.raise_()
+        self.toast_lbl.raise_()
+        self.outline.raise_()
+        QTimer.singleShot(0, self._fade_anim.start)   # après le changement de page
 
     def _remember(self, view):
         """Mémorise la page actuelle pour les boutons précédent / suivant."""
+        if view != self.view:
+            self._fade_out_page()
         if view[0] != "studio":
             self.studio_page.pause()
         if view[0] != "plugins":
@@ -470,15 +1104,98 @@ class MainWindow(QMainWindow):
             self._back = self._back[-50:]
             self._fwd.clear()
         self.view = view
-        if view[0] not in ("library", "liked", "playlist"):
+        if view[0] not in ("library", "liked", "playlist", "artist", "mix"):
             self.set_tint(None)
         if view[0] == "playlist":
             pl = self.lib.get_playlist(view[1])
             self.toolbar_title.setText(pl["name"] if pl else "")
+        elif view[0] == "artist":
+            self.toolbar_title.setText(view[1])
+        elif view[0] == "mix":
+            from . import mixes
+            mix = mixes.find(self.lib, view[1])
+            self.toolbar_title.setText(tr(mix["name"]) if mix else "")
         else:
             self.toolbar_title.setText(self.TITLES.get(view[0], ""))
+        QTimer.singleShot(0, self._place_topsearch)
         self.back_btn.setEnabled(bool(self._back))
         self.fwd_btn.setEnabled(bool(self._fwd))
+        self._sync_lyrics_btn()
+
+    def _sync_lyrics_btn(self):
+        if hasattr(self, "lyrics_btn"):
+            on = self.view[0] == "lyrics"
+            self.lyrics_btn.setIcon(gfx.icon("mic", self.settings.colors["accent" if on else "subtext"]))
+            self.lyrics_btn.setToolTip("Fermer les paroles" if on else "Paroles en karaoké")
+
+    def show_artist(self, name):
+        """Page d'un artiste : ses sons de la bibliothèque + ses titres populaires à ajouter."""
+        name = (name or "").strip()
+        if not name:
+            return
+        self._remember(("artist", name))
+        self._set_nav("artist")
+        self.artist_page.open(name)
+        self.stack.setCurrentWidget(self.artist_page)
+
+    # ================================================================ mixes (Daily Mix, En boucle…)
+    def mix_cover(self, mix, size, radius):
+        if mix["kind"] == "daily":
+            return gfx.mix_cover(size, radius, mix["hue"], self.lib.get(mix["face"]), num=mix["num"])
+        return gfx.mix_cover(size, radius, mix["hue"], icon_name=mix["icon"], label=tr(mix["name"]))
+
+    def show_mix(self, key):
+        self._show_tracks("mix", key)
+
+    def play_mix(self, key, shuffle=False):
+        from . import mixes
+        mix = mixes.find(self.lib, key)
+        if not mix or not mix["ids"]:
+            return self.toast("Ce mix est vide.")
+        if shuffle:
+            self.player.play_shuffled(list(mix["ids"]))
+            self.sync_player_buttons()
+        else:
+            self.player.play_list(list(mix["ids"]), 0)
+
+    def save_mix(self, key):
+        """Le mix du jour → une vraie playlist (qui ne changera plus)."""
+        from . import mixes
+        mix = mixes.find(self.lib, key)
+        if not mix or not mix["ids"]:
+            return
+        name = f"{tr(mix['name'])} — {datetime.date.today().strftime('%d/%m')}"
+        pl = self.lib.create_playlist(name, tr(mixes.description(mix)))
+        self.lib.add_to_playlist(pl["id"], list(mix["ids"]))
+        self.refresh_all()
+        self.toast(f"Playlist « {name} » créée")
+
+    def mix_menu(self, key, pos):
+        menu = self._new_menu()
+        menu.addAction("Lire", lambda: self.play_mix(key))
+        menu.addAction("Lecture aléatoire", lambda: self.play_mix(key, shuffle=True))
+        from . import mixes
+        menu.addAction("Ajouter à la file d'attente",
+                       lambda: self.player.enqueue(list((mixes.find(self.lib, key) or {"ids": []})["ids"])))
+        menu.addAction("Enregistrer comme playlist", lambda: self.save_mix(key))
+        menu.exec(pos)
+
+    def show_wrapped(self):
+        """4tafy Wrapped : ton année en musique, en une image à partager."""
+        self._remember(("wrapped", None))
+        self._set_nav("wrapped")
+        self.wrapped_page.open()
+        self.stack.setCurrentWidget(self.wrapped_page)
+
+    def show_lyrics(self, toggle=True):
+        """Bouton micro : ouvre les paroles en karaoké (re-clic = retour à la page d'avant)."""
+        if toggle and self.view[0] == "lyrics":
+            if self._back:
+                return self.go_back()
+            return self.show_home()
+        self._remember(("lyrics", None))
+        self._set_nav("lyrics")
+        self.stack.setCurrentWidget(self.lyrics_page)
 
     def _open_view(self, view):
         self._navigating = True
@@ -488,10 +1205,15 @@ class MainWindow(QMainWindow):
                 self.open_playlist(pid)
             elif kind == "search":
                 self._show_tracks("search")
+            elif kind == "artist":
+                self.show_artist(pid)
+            elif kind == "mix":
+                self.show_mix(pid)
             else:
                 {"library": self.show_library, "liked": self.show_liked, "import": self.show_import,
-                 "queue": self.show_queue, "settings": self.show_settings,
-                 "studio": self.show_studio, "plugins": self.show_plugins}.get(kind, self.show_home)()
+                 "queue": self.show_queue, "settings": self.show_settings, "params": self.show_params,
+                 "studio": self.show_studio, "plugins": self.show_plugins, "wrapped": self.show_wrapped,
+                 "lyrics": lambda: self.show_lyrics(toggle=False)}.get(kind, self.show_home)()
         finally:
             self._navigating = False
 
@@ -520,6 +1242,7 @@ class MainWindow(QMainWindow):
     def show_home(self):
         self._remember(("home", None))
         self._set_nav("home")
+        self.home._cascade_next = True       # cartes qui apparaissent l'une après l'autre
         self.home.rebuild()
         self.stack.setCurrentWidget(self.home)
 
@@ -563,6 +1286,12 @@ class MainWindow(QMainWindow):
         self._set_nav("settings")
         self.settings_page.load()
         self.stack.setCurrentWidget(self.settings_page)
+
+    def show_params(self):
+        self._remember(("params", None))
+        self._set_nav("params")
+        self.settings_page.load()
+        self.stack.setCurrentWidget(self.settings_page.params_page)
 
     def show_studio(self):
         self._remember(("studio", None))
@@ -613,37 +1342,165 @@ class MainWindow(QMainWindow):
         kind = self.view[0]
         if kind == "home":
             self.home.rebuild()
-        elif kind in ("library", "liked", "playlist", "search"):
+        elif kind in ("library", "liked", "playlist", "search", "mix"):
             self.tracks_page.refresh()
         elif kind == "queue":
             self.queue_page.refresh()
+        elif kind == "artist":
+            self.artist_page.refresh()
+
+    def _playlists_moved(self, rows, to):
+        ids = [p["id"] for p in self.lib.playlists]
+        block = [ids[r] for r in rows if r < len(ids)]
+        rest = [pid for i, pid in enumerate(ids) if i not in rows]
+        k = sum(1 for i in range(len(ids)) if i not in rows and i < to)
+        self.lib.reorder_playlists(rest[:k] + block + rest[k:])
+        self.refresh_all()
 
     def _refresh_playlists(self):
+        self.pl_list.colors = self.settings.colors
         cur = self.view[1] if self.view[0] == "playlist" else None
         self.pl_list.clear()
+        mini = getattr(self, "_side_mini", False)
+        self.pl_list.setIconSize(QSize(40, 40) if mini else QSize(34, 34))
         for pl in self.lib.playlists:
             n = len(pl["tracks"])
-            it = QListWidgetItem(self.playlist_cover(pl, 34, 5), pl["name"])
+            it = QListWidgetItem(self.playlist_cover(pl, 40 if mini else 34, 5), "" if mini else pl["name"])
             it.setToolTip(f"{pl['name']} • {n} titre{'s' * (n > 1)}")
             it.setData(Qt.UserRole, pl["id"])
-            it.setSizeHint(QSize(0, 44))
+            it.setSizeHint(QSize(0, 50 if mini else 44))
             self.pl_list.addItem(it)
             if pl["id"] == cur:
                 it.setSelected(True)
 
     # ================================================================ lecture
     def play_ids(self, ids, start=0):
-        self.player.play_list(ids, start)
+        self.player.play_list(ids, start, self.view[1] if self.view[0] == "playlist" else None)
 
     def play_playlist(self, pid, shuffle=False):
         ids = [t["id"] for t in self.lib.playlist_tracks(pid)]
         if not ids:
             return self.toast("Cette playlist est vide.")
         if shuffle:
-            self.player.play_shuffled(ids)
+            self.player.play_shuffled(ids, pid)
             self.sync_player_buttons()
         else:
-            self.player.play_list(ids, 0)
+            self.player.play_list(ids, 0, pid)
+
+    def _on_output_unplugged(self, _dev):
+        if self.settings["pause_unplug"] and self.player.is_playing():
+            self.player.toggle()
+            self.toast("Sortie audio débranchée : lecture mise en pause")
+        else:
+            self.toast("Sortie audio changée")
+
+    def _check_updates_quietly(self):
+        from .updater import Updater
+        self._updater = Updater(self)
+        self._updater.checked.connect(self._on_launch_update)
+        self._updater.applied.connect(self._on_launch_update_applied)
+        self._updater.check()
+
+    def _on_launch_update(self, r):
+        """Vérification au lancement : s'il y a une version plus récente, elle s'installe toute seule, sans
+        question (fichiers ajoutés / remplacés, jamais supprimés ; les anciens sont sauvegardés)."""
+        from .updater import vstr
+        if r.get("error") or r.get("up_to_date") or r.get("devcopy"):
+            return  # pas de réseau, déjà à jour, ou ta copie modifiée par toi : on n'y touche pas tout seul
+        if r.get("frozen") and not r["commit"].get("installer"):
+            return  # release sans installateur : rien à installer automatiquement
+        c = r["commit"]
+        self._update_label = vstr(c["version"]) if c.get("version") else c["label"]
+        if not r.get("frozen") and self._busy():
+            # version Python pendant l'écoute : on n'écrit pas les fichiers de l'appli qui tourne, ce sera à la
+            # fermeture (rapide : tout est déjà téléchargé)
+            self._apply_on_exit = True
+            self.toast(f"4tafy {self._update_label} est prêt : il s'installera quand tu fermeras l'appli")
+            return
+        self.toast(f"Mise à jour de 4tafy vers la version {self._update_label}…")
+        self._updater.update()
+
+    def _busy(self):
+        """Ne pas redémarrer maintenant : musique en cours, import en cours, ou Studio / Plugins ouverts."""
+        return (self.player.is_playing() or self.worker.total > 0
+                or self.view[0] in ("studio", "plugins"))
+
+    def _on_launch_update_applied(self, res):
+        if not res["ok"]:
+            return self.toast(res["msg"])
+        label = getattr(self, "_update_label", "")
+        if self._busy():  # on ne coupe pas la musique : la nouvelle version sera là au prochain lancement
+            self.toast(f"Version {label} téléchargée : elle s'installera quand tu fermeras 4tafy" if res.get("frozen")
+                       else f"4tafy {label} installé : les nouveautés seront là au prochain lancement")
+            return
+        from .updater import restart
+        self.toast(f"4tafy {label} installé : redémarrage…")
+        QTimer.singleShot(1500, lambda: restart(self))
+
+    def _resume_session(self):
+        """Au lancement : reprendre où on s'était arrêté (Paramètres → Lecture), en pause."""
+        st = self.settings["resume_state"]
+        if not self.settings["resume"] or not st or self.player.current_id:
+            return
+        if self.player.restore(st):
+            self.sync_player_buttons()
+
+    def _save_session(self, write=False):
+        """Mémorise la file, le son en cours et le moment (toutes les 30 s, à chaque son, à la fermeture)."""
+        if not self.settings["resume"]:
+            if self.settings["resume_state"]:
+                self.settings["resume_state"] = {}
+                write and self.settings.save()
+            return
+        if not self.player.current_id:
+            return
+        self.settings["resume_state"] = self.player.state()
+        if write:
+            self.settings.save()
+
+    def announce_releases(self, items):
+        """Nouveaux sons d'artistes suivis (voir follow.py) : notification Windows, une seule fois par son."""
+        from . import follow
+        new = follow.new_releases(self.settings, items)
+        if not new:
+            return
+        first = new[0]
+        artist = first.get("for_artist") or first.get("artist") or ""
+        if len(new) == 1:
+            self.notify(f"Nouveau son de {artist}", f"{first['title']} — {first.get('album', '')}".strip(" —"),
+                        artist)
+        else:
+            who = sorted({it.get("for_artist") or it.get("artist") or "" for it in new})
+            self.notify(f"{len(new)} nouveaux sons de tes artistes", ", ".join(who[:4]), artist)
+
+    def notify(self, title, text, artist=None):
+        """Notification Windows (bulle près de l'horloge) ; un clic dessus ouvre l'artiste."""
+        from PySide6.QtWidgets import QSystemTrayIcon
+        from .i18n import tr
+        self.toast(f"{tr(title)} : {text}")
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        self._notify_artist = artist
+        if self.tray is not None:            # icône permanente (musique en arrière-plan) : on la réutilise
+            self.tray.showMessage(tr(title), text, self.windowIcon(), 8000)
+            return
+        tray = getattr(self, "_notify_tray", None)
+        if tray is None:
+            tray = self._notify_tray = QSystemTrayIcon(self.windowIcon(), self)
+            tray.messageClicked.connect(self._tray_message_clicked)
+        tray.show()
+        tray.showMessage(tr(title), text, self.windowIcon(), 8000)
+        QTimer.singleShot(12000, tray.hide)
+
+    def _start_windows_media(self):
+        """Panneau multimédia de Windows, écran de verrouillage, touches multimédia et casque (winmedia.py)."""
+        if QApplication.platformName() != "windows":
+            return   # captures hors écran (tests) : pas de vraie fenêtre Windows
+        from .winmedia import WindowsMedia
+        try:
+            self.winmedia = WindowsMedia(self)
+        except OSError as e:   # Windows trop ancien ou service multimédia indisponible : 4tafy marche sans
+            print(f"[4tafy] contrôles multimédia de Windows indisponibles : {e}")
 
     def toggle_play(self):
         if self.view[0] == "studio" and self.studio_page.audio is not None:
@@ -653,31 +1510,153 @@ class MainWindow(QMainWindow):
             ids = self.tracks_page.table.visible_ids() if self.view[0] in ("library", "liked", "playlist", "search") \
                 else [t["id"] for t in self.lib.all_tracks()]
             if ids:
-                self.player.play_list(ids, 0)
+                self.player.play_list(ids, 0, self.view[1] if self.view[0] == "playlist" else None)
 
     def _on_track(self, t):
         if t:
             self.now_title.setText(self._elide(t["title"], self.now_title, 210))
-            self.now_artist.setText(self._elide(t["artist"] or "Artiste inconnu", self.now_artist, 210))
+            self.now_artist.set_artist(t["artist"] or "Artiste inconnu", bool(t["artist"]))
             self.now_title.setToolTip(t["title"])
             self.setWindowTitle(f"{t['title']} • {t['artist']} — 4tafy" if t["artist"] else f"{t['title']} — 4tafy")
+            if hasattr(self, "taskbar"):
+                self.taskbar.set_tooltip(f"{t['title']} — {t['artist']}" if t["artist"] else t["title"])
             self.t_tot.setText(fmt_time(t["duration"]))
         else:
             self.now_title.setText("Rien en lecture")
-            self.now_artist.setText("Choisis un son pour commencer")
+            self.now_artist.set_artist("Choisis un son pour commencer", False)
             self.setWindowTitle("4tafy")
         self.now_cover.setPixmap(gfx.track_cover(t, 54, 6))
-        for tbl in (self.tracks_page.table, self.queue_page.now, self.queue_page.next):
+        if hasattr(self, "waves") and t:
+            from .anim import fade_in
+            for w in (self.now_cover, self.now_title):     # le nouveau son apparaît en fondu
+                fade_in(w, 260, 0.15)
+        if hasattr(self, "waves"):
+            self.seek.set_wave(None)
+            self.mini.seek.set_wave(None)
+            self.waves.request(t)
+            self.apply_cover_tint()
+            if self.tray is not None:
+                self.tray.setToolTip(f"4tafy — {t['title']}" if t else "4tafy")
+        for tbl in (self.tracks_page.table, self.queue_page.now, self.queue_page.next, self.artist_page.table):
             tbl.playing_id = self.player.current_id
             tbl.viewport().update()
         self.sync_player_buttons()
+
+    # ================================================================ couleur, forme d'onde, mini-lecteur, arrière-plan
+    def apply_cover_tint(self, animate=True):
+        from .nowplaying import cover_tint
+        if not hasattr(self, "mini"):      # appelé pendant la construction de la page Paramètres
+            return
+        t = self.player.current
+        tint = cover_tint(t, self.settings.colors) if self.settings["cover_colors"] else None
+        for w in (self.bar, self.seek, self.mini):
+            w.set_tint(tint, animate)
+        self._tint = tint
+        QTimer.singleShot(600 if animate else 0, self._apply_bar_accent)   # après le fondu de couleur
+
+    def bar_accent(self):
+        """Couleur d'accent de la barre du bas : celle de la pochette (si activé), sinon celle du thème."""
+        t = getattr(self, "_tint", None)
+        return t.name() if t is not None and t.alpha() else self.settings.colors["accent"]
+
+    def _apply_bar_accent(self):
+        acc = self.bar_accent()
+        self.vol.set_accent(acc)          # dessiné à la main (voir VolumeSlider) : poignée toujours ronde et entière
+        self.sync_player_buttons()
+
+    def _on_wave(self, tid, wave):
+        if tid == self.player.current_id:
+            self.seek.set_wave(wave)
+            self.mini.seek.set_wave(wave)
+            nxt = self.player.upcoming()[:1]       # la suivante est préparée : elle s'affichera tout de suite
+            if nxt and self.lib.get(nxt[0]):
+                QTimer.singleShot(1500, lambda t=self.lib.get(nxt[0]): self.waves.prefetch(t))
+
+    def enter_mini(self):
+        """La grande fenêtre laisse place au mini-lecteur (toujours au premier plan)."""
+        self.mini.refresh()
+        self.mini.seek.setRange(0, max(1, self.player.mp.duration()))
+        self.mini._pos(self.player.mp.position())
+        self.mini.show()
+        self.mini.raise_()
+        self.hide()
+
+    def _mini_for_minimize(self):
+        if not self.isMinimized():
+            return
+        self.mini.refresh()
+        self.mini.seek.setRange(0, max(1, self.player.mp.duration()))
+        self.mini._pos(self.player.mp.position())
+        self.mini.show()
+        self.mini.raise_()
+
+    def exit_mini(self):
+        self.mini.hide()
+        self.show_main()
+
+    def show_main(self):
+        self.mini.hide()
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def update_tray(self):
+        """Icône près de l'horloge : présente tant que « garder la musique en arrière-plan » est activé."""
+        from PySide6.QtWidgets import QMenu, QSystemTrayIcon
+        if not hasattr(self, "tray"):      # appelé pendant la construction de la page Paramètres
+            return
+        app = QApplication.instance()
+        want = self.settings["close_to_tray"] and QSystemTrayIcon.isSystemTrayAvailable()
+        app.setQuitOnLastWindowClosed(not want)
+        if not want:
+            if self.tray is not None:
+                self.tray.hide()
+            return
+        if self.tray is None:
+            self.tray = QSystemTrayIcon(self.windowIcon(), self)
+            self.tray.setToolTip("4tafy")
+            menu = QMenu()
+            menu.addAction("Ouvrir 4tafy", self.show_main)
+            menu.addAction("Mini-lecteur", self.enter_mini)
+            menu.addSeparator()
+            menu.addAction("Lecture / Pause", self.toggle_play)
+            menu.addAction("Suivant", lambda: self.player.next())
+            menu.addAction("Précédent", self.player.prev)
+            menu.addSeparator()
+            menu.addAction("Quitter 4tafy", self.quit_app)
+            self._tray_menu = menu
+            self.tray.setContextMenu(menu)
+            self.tray.activated.connect(self._tray_clicked)
+            self.tray.messageClicked.connect(self._tray_message_clicked)
+        self.tray.setIcon(self.windowIcon())
+        self.tray.show()
+
+    def _tray_clicked(self, reason):
+        from PySide6.QtWidgets import QSystemTrayIcon
+        if reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick):
+            self.show_main()
+
+    def _tray_message_clicked(self):
+        self.show_main()
+        if getattr(self, "_notify_artist", None):
+            self.show_artist(self._notify_artist)
+            self._notify_artist = None
+
+    def quit_app(self):
+        """Quitter pour de vrai (menu de l'icône près de l'horloge, arrêt de Windows)."""
+        self._really_quit = True
+        self.mini.hide()
+        if self.tray is not None:
+            self.tray.hide()
+        self.close()
+        QApplication.instance().quit()
 
     @staticmethod
     def _elide(text, label, width):
         return label.fontMetrics().elidedText(text, Qt.ElideRight, width)
 
     def _on_playing(self, playing):
-        for tbl in (self.tracks_page.table, self.queue_page.now, self.queue_page.next):
+        for tbl in (self.tracks_page.table, self.queue_page.now, self.queue_page.next, self.artist_page.table):
             tbl.is_playing = playing
             tbl.viewport().update()
         self.sync_player_buttons()
@@ -696,13 +1675,13 @@ class MainWindow(QMainWindow):
 
     def _on_volume(self, v):
         self.player.set_volume(v)
-        if v > 0 and self.player.out.isMuted():
+        if v > 0 and self.player.is_muted():
             self.player.set_muted(False)
         self.settings["volume"] = v
         self.sync_player_buttons()
 
     def _toggle_mute(self):
-        self.player.set_muted(not self.player.out.isMuted())
+        self.player.set_muted(not self.player.is_muted())
         self.sync_player_buttons()
 
     def _toggle_shuffle(self):
@@ -742,48 +1721,72 @@ class MainWindow(QMainWindow):
             return
         n = len(tids)
         menu = self._new_menu()
-        menu.addAction("Lire", lambda: self.play_ids(tids, 0))
-        menu.addAction("Lire ensuite", lambda: (self.player.enqueue(tids, play_next=True),
+        col = self.settings.colors["subtext"]
+        ic = lambda name: gfx.icon(name, col)
+
+        def sub_menu(text, icon_name):
+            m = self._new_menu(text)
+            m.setIcon(ic(icon_name))
+            return m
+        menu.addAction(ic("play"), "Lire", lambda: self.play_ids(tids, 0))
+        menu.addAction(ic("next"), "Lire ensuite", lambda: (self.player.enqueue(tids, play_next=True),
                                                  self.toast(f"{n} titre(s) joué(s) ensuite")))
-        menu.addAction("Ajouter à la file d'attente", lambda: (self.player.enqueue(tids),
+        menu.addAction(ic("queue"), "Ajouter à la file d'attente", lambda: (self.player.enqueue(tids),
                                                                 self.toast(f"{n} titre(s) ajouté(s) à la file")))
-        sub = self._new_menu("Ajouter à la playlist")
+        sub = sub_menu("Ajouter à la playlist", "list")
         menu.addMenu(sub)
-        sub.addAction("+ Nouvelle playlist…", lambda: self.new_playlist(tids))
+        sub.addAction(ic("plus"), "Nouvelle playlist…", lambda: self.new_playlist(tids))
         if self.lib.playlists:
             sub.addSeparator()
         for pl in self.lib.playlists:
             sub.addAction(pl["name"], lambda p=pl["id"], name=pl["name"]: self._add_to_pl(p, name, tids))
         all_liked = all(self.lib.get(t)["liked"] for t in tids)
-        menu.addAction("Retirer des titres likés" if all_liked else "Ajouter aux titres likés",
+        menu.addAction(ic("heart_full" if all_liked else "heart"),
+                       "Retirer des titres likés" if all_liked else "Ajouter aux titres likés",
                        lambda: self._set_liked(tids, not all_liked))
-        menu.addSeparator()
+        names = artist_names(self.lib.get(tids[0])["artist"]) if n == 1 else []
+        if len(names) == 1:
+            menu.addAction(ic("person"), "Voir l'artiste", lambda: self.show_artist(names[0]))
+        elif names:
+            am = sub_menu("Voir l'artiste", "person")
+            for name in names:
+                am.addAction(name, lambda a=name: self.show_artist(a))
+            menu.addMenu(am)
         if pid:
-            menu.addAction("Retirer de cette playlist", lambda: (self.lib.remove_from_playlist(pid, tids),
+            menu.addAction(ic("close"), "Retirer de cette playlist", lambda: (self.lib.remove_from_playlist(pid, tids),
                                                                   self.refresh_all()))
-            if n == 1:
-                menu.addAction("Monter", lambda: (self.lib.move_in_playlist(pid, tids[0], -1), self.refresh_all()))
-                menu.addAction("Descendre", lambda: (self.lib.move_in_playlist(pid, tids[0], 1), self.refresh_all()))
         if queue_positions:
-            menu.addAction("Retirer de la file d'attente", lambda: self.player.remove_from_queue(queue_positions))
-        if n == 1:
-            t = self.lib.get(tids[0])
-            menu.addAction("Ouvrir dans le Studio…", lambda: self.open_studio(tids[0]))
-            usable = self.plugins_page.enabled_plugins()
+            menu.addAction(ic("close"), "Retirer de la file d'attente", lambda: self.player.remove_from_queue(queue_positions))
+        t = self.lib.get(tids[0]) if n == 1 else None
+        if t and t["source"] not in ("local", "studio") and t.get("match") == "uncertain":
+            menu.addAction(ic("search"), "Corriger le son (mauvaise musique)…", lambda: self.fix_match(tids[0]))
+        if n == 2:
+            menu.addAction(ic("mix"), "Mixer ces 2 sons (superposés)…", lambda: self.overlay_mix(tids, pid))
+        # le reste, moins courant, est rangé sous « Plus »
+        more = sub_menu("Plus", "dots")
+        if n >= 2:
+            more.addAction(ic("link"), f"Fusionner ces {n} sons en une seule musique…", lambda: self.merge_tracks(tids, pid))
+        if pid and n == 1:
+            more.addAction(ic("up"), "Monter", lambda: (self.lib.move_in_playlist(pid, tids[0], -1), self.refresh_all()))
+            more.addAction(ic("down"), "Descendre", lambda: (self.lib.move_in_playlist(pid, tids[0], 1), self.refresh_all()))
+        if t:
+            more.addAction(ic("sliders"), "Ouvrir dans le Studio…", lambda: self.open_studio(tids[0]))
+            usable = self.plugins_page.transform_plugins()
             if usable:
-                pm = self._new_menu("Plugins")
+                pm = sub_menu("Effets", "wand")
                 for pl in usable:
                     pm.addAction(f"{pl.name}…", lambda pid=pl.id, tid=tids[0]: self.open_plugin(pid, tid))
-                menu.addMenu(pm)
-            if t["source"] not in ("local", "studio"):
-                warn = "⚠ " if t.get("match") == "uncertain" else ""
-                menu.addAction(f"{warn}Corriger le son (mauvaise musique)…", lambda: self.fix_match(tids[0]))
-            menu.addAction("Modifier les infos…", lambda: self.edit_track(tids[0]))
-            menu.addAction("Afficher le fichier", lambda: self._reveal(t["path"]))
+                more.addMenu(pm)
+            if t["source"] not in ("local", "studio") and t.get("match") != "uncertain":
+                more.addAction(ic("search"), "Corriger le son (mauvaise musique)…", lambda: self.fix_match(tids[0]))
+            more.addAction(ic("edit"), "Modifier les infos…", lambda: self.edit_track(tids[0]))
+            more.addAction(ic("folder"), "Afficher le fichier", lambda: self._reveal(t["path"]))
             if t["url"].startswith("http"):
-                menu.addAction("Ouvrir la page d'origine", lambda: QDesktopServices.openUrl(QUrl(t["url"])))
+                more.addAction(ic("link"), "Ouvrir la page d'origine", lambda: QDesktopServices.openUrl(QUrl(t["url"])))
+        if not more.isEmpty():
+            menu.addMenu(more)
         menu.addSeparator()
-        menu.addAction(f"Supprimer de la bibliothèque{' (' + str(n) + ')' if n > 1 else ''}…",
+        menu.addAction(ic("trash"), f"Supprimer de la bibliothèque{' (' + str(n) + ')' if n > 1 else ''}…",
                        lambda: self.delete_tracks(tids))
         menu.exec(pos)
 
@@ -798,6 +1801,13 @@ class MainWindow(QMainWindow):
         added = self.lib.add_to_playlist(pid, tids)
         self.toast(f"{added} titre(s) ajouté(s) à « {name} »" if added else f"Déjà dans « {name} »")
         self.refresh_all()
+
+    def _tracks_dropped_on_pl(self, row, tids):
+        """Sons glissés depuis une liste et lâchés sur une playlist du menu de gauche."""
+        it = self.pl_list.item(row)
+        pl = self.lib.get_playlist(it.data(Qt.UserRole)) if it else None
+        if pl:
+            self._add_to_pl(pl["id"], pl["name"], tids)
 
     def _pl_list_menu(self, pos):
         it = self.pl_list.itemAt(pos)
@@ -815,21 +1825,41 @@ class MainWindow(QMainWindow):
         menu = self._new_menu()
         menu.addAction("Lire", lambda: self.play_playlist(pid))
         menu.addAction("Lecture aléatoire", lambda: self.play_playlist(pid, shuffle=True))
-        menu.addAction("Ajouter à la file d'attente",
-                       lambda: self.player.enqueue([t["id"] for t in self.lib.playlist_tracks(pid)]))
-        menu.addSeparator()
+        menu.addAction("Partager la playlist…", lambda: self.share_playlist(pid))
+        menu.addAction("Envoyer vers mon iPhone (Wi-Fi)…", lambda: self.send_to_phone([pid]))
         menu.addAction("Renommer…", lambda: self.rename_playlist(pid))
-        menu.addAction("Modifier la description…", lambda: self.describe_playlist(pid))
-        menu.addAction("Changer la pochette…", lambda: self.change_playlist_cover(pid))
+        more = self._new_menu("Plus")
+        more.addAction("Ajouter à la file d'attente",
+                       lambda: self.player.enqueue([t["id"] for t in self.lib.playlist_tracks(pid)]))
+        more.addAction("Modifier la description…", lambda: self.describe_playlist(pid))
+        more.addAction("Changer la pochette…", lambda: self.change_playlist_cover(pid))
         if pl.get("cover"):
-            menu.addAction("Pochette automatique", lambda: (self.lib.update_playlist(pid, cover=""),
+            more.addAction("Pochette automatique", lambda: (self.lib.update_playlist(pid, cover=""),
                                                             self.refresh_all()))
-        menu.addAction("Exporter en .m3u…", lambda: self.export_playlist(pid))
-        menu.addSeparator()
-        menu.addAction("Mettre toute la playlist en 8D…", lambda: self.playlist_8d(pid))
+        more.addAction("Exporter en .m3u…", lambda: self.export_playlist(pid))
+        more.addSeparator()
+        more.addAction("Mettre toute la playlist en 8D…", lambda: self.playlist_8d(pid))
+        more.addAction("Fusionner toute la playlist en une musique…",
+                       lambda: self.merge_tracks([t["id"] for t in self.lib.playlist_tracks(pid)], pid))
+        menu.addMenu(more)
         menu.addSeparator()
         menu.addAction("Supprimer la playlist…", lambda: self.delete_playlist(pid))
         menu.exec(pos)
+
+    def overlay_mix(self, tids, pid=None):
+        """Superpose 2 sons en un seul (on entend les deux en même temps)."""
+        from pathlib import Path as _P
+        from .overlay_mix import OverlayMixDialog
+        ts = [self.lib.get(t) for t in tids[:2]]
+        if len(ts) < 2 or not all(t and t.get("path") and _P(t["path"]).exists() for t in ts):
+            return self.toast("Il faut 2 sons présents sur le PC pour faire un mix.")
+        OverlayMixDialog(self, tids, pid).exec()
+
+    def merge_tracks(self, tids, pid=None):
+        from .merge_dialog import MergeDialog
+        if len(tids) < 2:
+            return self.toast("Sélectionne au moins 2 sons (Ctrl+clic ou Maj+clic).")
+        MergeDialog(self, tids, pid).exec()
 
     def playlist_8d(self, pid):
         from .playlist_fx import Playlist8DDialog
@@ -988,19 +2018,26 @@ class MainWindow(QMainWindow):
 
     # ================================================================ divers
     def toast(self, msg):
+        from .i18n import tr
+        msg = tr(msg)
         self.toast_lbl.setText(msg if len(msg) < 140 else msg[:137] + "…")
         self.toast_lbl.adjustSize()
         w = min(self.toast_lbl.width(), self.bg.width() - 40)
         self.toast_lbl.resize(w, self.toast_lbl.height())
         self.toast_lbl.move((self.bg.width() - w) // 2,
                             self.bg.height() - self.bg.margin - 84 - 24 - self.toast_lbl.height())
+        was = self.toast_lbl.isVisible()
         self.toast_lbl.show()
         self.toast_lbl.raise_()
+        if not was:
+            from .anim import slide_in
+            slide_in(self.toast_lbl, 0, 10, 200)
         self._toast_timer.start()
 
     def _new_menu(self, title=""):
         """Menu contextuel aux coins arrondis (fond transparent autour)."""
-        m = QMenu(title, self)
+        from .i18n import tr
+        m = QMenu(tr(title), self)   # traduit tout de suite : le titre d'un sous-menu est recopié à son ajout
         m.setWindowFlags(m.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         m.setAttribute(Qt.WA_TranslucentBackground)
         return m
@@ -1010,14 +2047,34 @@ class MainWindow(QMainWindow):
         self.outline.raise_()
         self.toast_lbl.raise_()
 
+    def _fit_bar(self):
+        """Barre du bas : la zone de gauche prend la même largeur que celle de droite (commandes bien au centre),
+        mais se resserre si la fenêtre est étroite pour laisser au moins 420 px aux commandes du milieu."""
+        if not hasattr(self, "_bar_right"):
+            return
+        m = self.bar.layout().contentsMargins()
+        avail = self.bar.width() - m.left() - m.right()
+        need = self._bar_right.sizeHint().width()
+        left = need if avail - 2 * need >= 420 else max(240, avail - need - 420)
+        if self._bar_left.width() != left:
+            self._bar_left.setFixedWidth(left)
+
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self._place_outline()
+        QTimer.singleShot(0, self._fit_bar)
+        QTimer.singleShot(0, self._fit_sidebar)
 
     def changeEvent(self, e):
         super().changeEvent(e)
         if e.type() == QEvent.WindowStateChange:
+            if hasattr(self, "mini") and self.settings["mini_on_minimize"]:
+                if self.isMinimized():               # réduit : le mini-lecteur prend le relais
+                    QTimer.singleShot(0, self._mini_for_minimize)
+                elif self.isVisible() and self.mini.isVisible():
+                    self.mini.hide()
             self.bg.set_maximized(self.isMaximized())
+            self.bg.set_paused(self.isMinimized())          # fond GIF / vidéo : en pause quand c'est réduit
             QApplication.instance().setStyleSheet(build_qss(self.settings, self.isMaximized()))
             self._place_outline()
         elif e.type() == QEvent.ActivationChange:
@@ -1035,12 +2092,45 @@ class MainWindow(QMainWindow):
                 ctypes.windll.user32.SetWindowLongW(hwnd, GWL_STYLE, style | WS_MINIMIZEBOX)
             except Exception:
                 pass
+            # au cas où le message « bouton de barre des tâches créé » serait arrivé trop tôt
+            QTimer.singleShot(800, self.taskbar._add)
 
     def closeEvent(self, e):
+        if self.tray is not None and self.tray.isVisible() and not self._really_quit:
+            # fermer = cacher : la musique continue, 4tafy reste près de l'horloge
+            e.ignore()
+            self._save_session()
+            self.settings.save()
+            self.lib.save()
+            self.hide()
+            if not self.settings["tray_hint_shown"]:
+                from .i18n import tr
+                self.settings["tray_hint_shown"] = True
+                self.settings.save()
+                self.tray.showMessage(tr("4tafy continue en arrière-plan"),
+                                      tr("La musique continue. Clique sur l'icône 4tafy près de l'horloge pour "
+                                         "revenir, clic droit → Quitter pour fermer."), self.windowIcon(), 8000)
+            return
+        self.mini.hide()
+        from .updater import install_on_exit
+        install_on_exit()  # version .exe : mise à jour téléchargée pendant l'écoute → installée maintenant
+        if getattr(self, "_apply_on_exit", False):  # version Python : mise à jour gardée pour la fermeture
+            self._apply_on_exit = False
+            self._updater.apply_now()
+        self._save_session()
         self.settings.save()
         self.lib.save()
+        if self.winmedia:
+            self.winmedia.close()   # la carte disparaît du panneau multimédia de Windows
+        self.lyrics_index.stop()
+        self.discord.shutdown()
+        self.stage.shutdown()
+        self.eq.shutdown()
         self.studio_page.shutdown()
         self.plugins_page.shutdown()
+        from . import live_tap
+        live_tap.shutdown()   # après les effets en direct : il arrête aussi le fil audio
+        self.discover.shutdown()
         self.worker.stop()
         if not self.worker.wait(2000):
             os._exit(0)  # un téléchargement bloqué ne doit pas empêcher de quitter

@@ -6,9 +6,11 @@ avec des valeurs entre -1 et 1.
 import warnings
 import wave
 from fractions import Fraction
+from pathlib import Path
 
 import numpy as np
 from scipy import signal
+from scipy.ndimage import uniform_filter
 
 SR = 44100
 
@@ -79,9 +81,9 @@ def biquad(kind, f0, gain_db, q, sr=SR):
     return np.array(b + a) / a[0]
 
 
-def eq_sos_full(gains):
+def eq_sos_full(gains, sr=SR):
     """Les 6 bandes, même à 0 dB (filtre neutre) : utile pour garder l'état en temps réel."""
-    return np.array([biquad(kind, f, g, q) for (f, _, kind, q), g in zip(EQ_BANDS, gains)])
+    return np.array([biquad(kind, f, g, q, sr) for (f, _, kind, q), g in zip(EQ_BANDS, gains)])
 
 
 def eq_sos(gains):
@@ -107,21 +109,48 @@ def _resample(x, ratio):
     return signal.resample_poly(x, fr.numerator, fr.denominator, axis=0).astype(np.float32)
 
 
+def _nearest_peak(mag):
+    """Pour chaque case de fréquence, l'indice du pic spectral le plus proche (par trame)."""
+    nb = mag.shape[0]
+    k = np.arange(nb)[:, None]
+    pad = np.pad(mag, ((2, 2), (0, 0)), mode="edge")
+    peak = (mag >= pad[:-4]) & (mag >= pad[1:-3]) & (mag >= pad[3:-1]) & (mag >= pad[4:])
+    prev = np.maximum.accumulate(np.where(peak, k, -1), axis=0)
+    nxt = np.minimum.accumulate(np.where(peak, k, nb * 4)[::-1], axis=0)[::-1]
+    prev_ok = prev >= 0
+    use_prev = prev_ok & ((k - prev) <= (nxt - k))
+    out = np.where(use_prev, prev, nxt)
+    return np.where(out >= nb, k, out)       # trame sans pic : chaque case garde sa phase
+
+
 def _time_stretch(x, factor, n_fft=2048, hop=512):
-    """Allonge (factor > 1) ou raccourcit le son sans changer la tonalité (vocodeur de phase)."""
+    """Allonge (factor > 1) ou raccourcit le son sans changer la tonalité.
+
+    Vocodeur de phase avec « verrouillage de phase » (Laroche & Dolson) : les cases autour d'un pic spectral
+    gardent leur écart de phase avec ce pic → son net, sans l'effet « métallique / sous l'eau » du vocodeur simple.
+    """
     out = []
-    omega = 2 * np.pi * np.arange(n_fft // 2 + 1) * hop / n_fft
+    omega = (2 * np.pi * np.arange(n_fft // 2 + 1) * hop / n_fft).astype(np.float32)[:, None]
     for ch in range(x.shape[1]):
         _, _, Z = signal.stft(x[:, ch], nperseg=n_fft, noverlap=n_fft - hop, boundary=None, padded=True)
         Z = Z.astype(np.complex64)
         steps = np.arange(0, Z.shape[1] - 1, 1 / factor)
         i = steps.astype(int)
         frac = (steps - i).astype(np.float32)[None, :]
-        mag = (1 - frac) * np.abs(Z[:, i]) + frac * np.abs(Z[:, i + 1])
-        dphi = np.angle(Z[:, i + 1]) - np.angle(Z[:, i]) - omega[:, None]
-        dphi = dphi - 2 * np.pi * np.round(dphi / (2 * np.pi)) + omega[:, None]
-        phase = np.angle(Z[:, :1]) + np.concatenate([np.zeros((Z.shape[0], 1)), np.cumsum(dphi[:, :-1], axis=1)], axis=1)
+        A0, A1 = Z[:, i], Z[:, i + 1]
+        mag = (1 - frac) * np.abs(A0) + frac * np.abs(A1)
+        ang0 = np.angle(A0).astype(np.float32)
+        dphi = np.angle(A1).astype(np.float32) - ang0 - omega
+        dphi = dphi - np.float32(2 * np.pi) * np.round(dphi / np.float32(2 * np.pi)) + omega
+        acc = np.angle(Z[:, :1]).astype(np.float32) + np.concatenate(
+            [np.zeros((Z.shape[0], 1), np.float32), np.cumsum(dphi[:, :-1], axis=1, dtype=np.float32)], axis=1)
+        del A1, dphi
+        pk = _nearest_peak(mag)
+        cols = np.arange(mag.shape[1])[None, :]
+        phase = acc[pk, cols] + ang0 - ang0[pk, cols]       # verrouillage sur le pic le plus proche
+        del acc, ang0, pk
         Y = (mag * np.exp(1j * phase)).astype(np.complex64)
+        del phase, mag
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             _, y = signal.istft(Y, nperseg=n_fft, noverlap=n_fft - hop, boundary=False)
@@ -205,18 +234,39 @@ def audio_8d(x, amount):
 
 
 def reverb_ir(amount):
-    """Réponse impulsionnelle stéréo de la réverbe (bruit qui décroît, aigus amortis)."""
+    """Réponse impulsionnelle stéréo de la réverbe, façon vraie salle :
+    - premières réflexions (murs proches), différentes à gauche et à droite → espace large ;
+    - queue diffuse dont les aigus s'éteignent plus vite que les médiums (air, matériaux) ;
+    - graves coupés dans la réverbe (< 160 Hz) : la basse reste nette, pas de « boue »."""
     a = amount / 100
     decay = 1.2 + 2.6 * a
     n = int(SR * decay)
     t = np.arange(n) / SR
     rng = np.random.default_rng(7)
-    sos = signal.butter(2, 6500, fs=SR, output="sos")
+    lo = signal.butter(2, 900, fs=SR, output="sos")
+    hi = signal.butter(2, 4500, btype="high", fs=SR, output="sos")
+    cut = signal.butter(2, 160, btype="high", fs=SR, output="sos")
+    soft = signal.butter(1, 9000, fs=SR, output="sos")
+    pre = int(0.018 * SR)
     irs = []
-    for _ch in range(2):
-        ir = rng.normal(0, 1, n) * np.exp(-6.9 * t / decay)
-        ir[: int(0.02 * SR)] = 0  # pré-délai
-        ir = signal.sosfilt(sos, ir)
+    for ch in range(2):
+        noise = rng.normal(0, 1, n)
+        low = signal.sosfilt(lo, noise)
+        high = signal.sosfilt(hi, noise)
+        mid = noise - low - high
+        tail = (low * np.exp(-6.9 * t / (decay * 0.8)) + mid * np.exp(-6.9 * t / decay)
+                + high * np.exp(-6.9 * t / (decay * 0.45)))
+        tail *= np.clip(t / 0.03, 0, 1)                      # la queue arrive en douceur
+        diffuse = np.zeros(n)
+        diffuse[pre:] = tail[: n - pre]
+        diffuse /= np.sqrt(np.sum(diffuse ** 2))
+        early = np.zeros(n)
+        for k in range(10):                                  # premières réflexions (≈ 25 % de l'énergie)
+            d = int(SR * (0.006 + rng.random() * 0.055)) + 7 * ch
+            if d < n:
+                early[d] += (1 - 0.08 * k) * rng.choice([-1, 1])
+        early *= np.sqrt(0.25 / np.sum(early ** 2))
+        ir = signal.sosfilt(soft, signal.sosfilt(cut, diffuse + early))
         irs.append(ir / np.sqrt(np.sum(ir ** 2)))
     return np.stack(irs, axis=1).astype(np.float32)
 
@@ -408,8 +458,47 @@ def peaks(audio, buckets=1400):
 
 
 # --------------------------------------------------------------------------- export
+# Format des sons CRÉÉS par 4tafy (Studio, 8D, plugins, fusions, découpes) : FLAC = sans perte (le fichier est
+# compressé, et décompressé à la lecture, sans rien perdre). Réglable dans Paramètres (« created_format »).
+CREATED_FORMAT = "flac"
+
+
 def to_int16(x):
     return (np.clip(x, -1, 1) * 32767).astype("<i2")
+
+
+def to_int16_dither(x):
+    """Conversion en 16 bits (qualité CD) avec un dither TPDF : l'arrondi devient un souffle inaudible au lieu
+    d'une légère distorsion sur les passages calmes et les fondus."""
+    rng = np.random.default_rng()
+    d = (rng.random(x.shape, dtype=np.float32) - rng.random(x.shape, dtype=np.float32))
+    return np.clip(np.round(np.clip(x, -1, 1) * 32767 + d), -32768, 32767).astype("<i2")
+
+
+def created_ext():
+    """Extension des sons créés selon le réglage (et ce qui est installé)."""
+    if CREATED_FORMAT == "flac" and soundfile_available():
+        return ".flac"
+    if CREATED_FORMAT == "mp3" and mp3_available():
+        return ".mp3"
+    return ".flac" if soundfile_available() else ".wav"
+
+
+def write_flac(path, x):
+    """FLAC sans perte, 16 bits / 44,1 kHz (qualité CD, comme Apple Music Lossless), compression maximale."""
+    import soundfile as sf
+    sf.write(str(path), to_int16_dither(x), SR, format="FLAC", subtype="PCM_16",
+             compression_level=1.0)
+
+
+def write_created(path, x):
+    """Écrit un son créé dans le format donné par son extension (.flac / .mp3 / .wav)."""
+    ext = Path(path).suffix.lower()
+    if ext == ".flac":
+        return write_flac(path, x)
+    if ext == ".mp3":
+        return write_mp3(path, x)
+    return write_wav(path, x)
 
 
 def write_wav(path, x):
@@ -438,3 +527,115 @@ def write_mp3(path, x, kbps=256):
     data = enc.encode(to_int16(x).tobytes()) + enc.flush()
     with open(path, "wb") as f:
         f.write(data)
+
+
+# --------------------------------------------------------------------------- outils pour les plugins
+def loudness_lufs(x):
+    """Volume perçu (approximation de la norme EBU R128 / LUFS : pondération K + double seuil)."""
+    if len(x) < SR // 2:
+        return -70.0
+    hs = biquad("highshelf", 1500, 4.0, 0.7)
+    hp = signal.butter(2, 38, "hp", fs=SR, output="sos")
+    y = signal.sosfilt(np.vstack([hs[None, :], hp]), x, axis=0)
+    blk, hop = int(0.4 * SR), int(0.1 * SR)
+    n = 1 + (len(y) - blk) // hop
+    if n < 1:
+        return -70.0
+    ms = np.array([np.mean(np.sum(y[i * hop: i * hop + blk] ** 2, axis=1)) for i in range(n)])
+    ms = ms[ms > 10 ** (-70 / 10)]
+    if not len(ms):
+        return -70.0
+    rel = 10 * np.log10(np.mean(ms)) - 10
+    gated = ms[10 * np.log10(ms) > rel]
+    return float(10 * np.log10(np.mean(gated if len(gated) else ms)) - 0.691)
+
+
+KEY_NAMES = ["Do", "Do#", "Ré", "Mi♭", "Mi", "Fa", "Fa#", "Sol", "La♭", "La", "Si♭", "Si"]
+KEY_SHORT = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
+_MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
+_MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
+_CAMELOT_MAJ = ["8B", "3B", "10B", "5B", "12B", "7B", "2B", "9B", "4B", "11B", "6B", "1B"]
+_CAMELOT_MIN = ["5A", "12A", "7A", "2A", "9A", "4A", "11A", "6A", "1A", "8A", "3A", "10A"]
+
+
+def chroma(x):
+    """Énergie de chaque note (Do → Si), sur tout le morceau."""
+    mono = signal.resample_poly(x[: SR * 120].mean(axis=1), 1, 2)  # 22 kHz suffisent
+    sr = SR / 2
+    f, _, Z = signal.stft(mono, fs=sr, nperseg=8192, noverlap=4096)
+    mag = np.log1p(np.abs(Z)).mean(axis=1)
+    band = (f > 55) & (f < 2000)
+    pcs = np.round(12 * np.log2(f[band] / 440) + 9).astype(int) % 12
+    out = np.zeros(12)
+    np.add.at(out, pcs, mag[band])
+    return out
+
+
+def estimate_key(x):
+    """Tonalité (méthode Krumhansl-Schmuckler). Renvoie (index de la note, 'majeur'|'mineur', libellé, Camelot)."""
+    c = chroma(x)
+    best = (-2, 0, "majeur")
+    for root in range(12):
+        for prof, mode in ((_MAJOR, "majeur"), (_MINOR, "mineur")):
+            r = np.corrcoef(c, np.roll(prof, root))[0, 1]
+            if r > best[0]:
+                best = (r, root, mode)
+    _r, root, mode = best
+    label = f"{KEY_NAMES[root]} {mode} ({KEY_SHORT[root]}{'m' if mode == 'mineur' else ''})"
+    camelot = (_CAMELOT_MIN if mode == "mineur" else _CAMELOT_MAJ)[root]
+    return root, mode, label, camelot
+
+
+def separate(x, keep="instrumental", strength=1.0):
+    """Sépare la voix (au centre du mixage) du reste, sans IA : masque de « centralité » stéréo.
+
+    keep = « instrumental » (karaoké) ou « voix » (a cappella). Les graves (< 150 Hz) restent dans
+    l'instrumental. Qualité correcte sur les mixages stéréo classiques, pas au niveau d'une IA.
+    """
+    out = []
+    n_fft, hop = 4096, 1024
+    f, _, ZL = signal.stft(x[:, 0], fs=SR, nperseg=n_fft, noverlap=n_fft - hop)
+    _, _, ZR = signal.stft(x[:, 1], fs=SR, nperseg=n_fft, noverlap=n_fft - hop)
+    num = 2 * np.abs(ZL * np.conj(ZR))
+    den = np.abs(ZL) ** 2 + np.abs(ZR) ** 2 + 1e-12
+    center = (num / den) ** (8 * strength)               # 1 = identique à gauche et à droite (= voix)
+    band = ((f > 150) & (f < 9000)).astype(float)[:, None]
+    mask = uniform_filter(center, size=(3, 5)) * band     # lissé : moins de petits artefacts « gazouillants »
+    mid = (ZL + ZR) / 2
+    V = mask * mid
+    if keep == "voix":
+        for Z in (V, V):
+            _, y = signal.istft(Z, fs=SR, nperseg=n_fft, noverlap=n_fft - hop)
+            out.append(y)
+    else:
+        for Z in (ZL - V, ZR - V):
+            _, y = signal.istft(Z, fs=SR, nperseg=n_fft, noverlap=n_fft - hop)
+            out.append(y)
+    n = min(len(out[0]), len(out[1]), len(x))
+    return np.stack([out[0][:n], out[1][:n]], axis=1).astype(np.float32)
+
+
+def soundfile_available():
+    try:
+        import soundfile  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+OUTPUT_FORMATS = {"mp3": "MP3", "wav": "WAV", "flac": "FLAC (sans perte)", "ogg": "OGG Vorbis"}
+
+
+def write_audio(path, x, fmt="mp3", bitrate=256):
+    """Écrit un fichier audio dans le format demandé (mp3 / wav / flac / ogg)."""
+    fmt = fmt.lower()
+    if fmt == "mp3" and mp3_available():
+        return write_mp3(path, x, kbps=int(bitrate))
+    if fmt == "flac" and soundfile_available():
+        return write_flac(path, x)
+    if fmt in ("flac", "ogg") and soundfile_available():
+        import soundfile as sf
+        sf.write(str(path), np.clip(x, -1, 1), SR, format=fmt.upper(),
+                 subtype="PCM_16" if fmt == "flac" else "VORBIS")
+        return
+    write_wav(path, x)

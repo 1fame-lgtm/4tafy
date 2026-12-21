@@ -17,7 +17,7 @@ import time
 import numpy as np
 from scipy.ndimage import maximum_filter1d
 from PySide6.QtCore import QIODevice, QObject, QTimer, Signal
-from PySide6.QtMultimedia import QAudio, QAudioFormat, QAudioSink, QMediaDevices
+from PySide6.QtMultimedia import QAudioFormat, QAudioSink
 from scipy import signal
 
 from . import studio_dsp as dsp
@@ -113,6 +113,7 @@ class Engine:
         n = len(dsp.EQ_BANDS)
         self._eq_key, self._eq_sos, self._eq_zi = None, None, np.zeros((n, 2, 2))
         self._zi_fast, self._zi_slow, self._zi_comp = np.zeros(1), np.zeros(1), np.zeros(1)
+        self._zi_8d, self._a8d = np.zeros(1), np.exp(-2 * np.pi * 2500 / SR)
         self._lofi_key, self._lofi_sos, self._lofi_zi = None, None, np.zeros((2, 2, 2))
         self._rev_key, self._rev = None, None
         self._ramps = {}
@@ -215,11 +216,15 @@ class Engine:
         # compression
         amt = self._ramp("punch", p["punch"] / 100)
         if np.max(amt) > 0:
-            thr, ratio = -6 - 24 * amt, 2 + 4 * amt
-            ac = np.exp(-1 / (SR * 0.015))
-            env, self._zi_comp = signal.lfilter([1 - ac], [1, -ac], np.abs(x.mean(axis=1)), zi=self._zi_comp)
-            gr = np.minimum(0, (thr - 20 * np.log10(env + 1e-6)) * (1 - 1 / ratio))
-            x = x * (10 ** ((gr - thr * (1 - 1 / ratio) * 0.5) / 20))[:, None]
+            # détection RMS (suit le volume perçu, pas chaque crête) + genou doux de 8 dB : plus musical
+            thr, ratio, knee = -6 - 24 * amt, 2 + 4 * amt, 8.0
+            ac = np.exp(-1 / (SR * 0.020))
+            pw, self._zi_comp = signal.lfilter([1 - ac], [1, -ac], np.square(x).mean(axis=1), zi=self._zi_comp)
+            over = 10 * np.log10(pw + 1e-12) - thr
+            slope = 1 - 1 / ratio
+            gr = np.where(over <= -knee / 2, 0.0,
+                          np.where(over >= knee / 2, -over * slope, -slope * (over + knee / 2) ** 2 / (2 * knee)))
+            x = x * (10 ** ((gr - thr * slope * 0.5) / 20))[:, None]
 
         # lo-fi
         amt = self._ramp("lofi", p["lofi"] / 100)
@@ -230,7 +235,9 @@ class Engine:
                 self._lofi_key = k
                 self._lofi_sos = signal.butter(4, 16000 * (1 - a) + 2800 * a, fs=SR, output="sos")
             wet, self._lofi_zi = signal.sosfilt(self._lofi_sos, x, axis=0, zi=self._lofi_zi)
-            q = 2 ** (16 - 9 * a)
+            drive = 1 + 2.5 * a                                  # saturation douce « bande / vinyle »
+            wet = np.tanh(drive * wet) / np.tanh(drive)
+            q = 2 ** (16 - 5 * a)                                # léger grain numérique, jamais criard
             wet = np.round(wet * q) / q
             noise = (self._rng.random(B) > 0.9997) * self._rng.normal(0, 0.08 * a, B) + self._rng.normal(0, 0.004 * a, B)
             wet = wet + noise[:, None]
@@ -251,7 +258,11 @@ class Engine:
             t = t_out0 + np.arange(B) / SR
             theta = (np.sin(2 * np.pi * rate * t) + 1) * np.pi / 4
             mid = x.mean(axis=1)
-            moving = np.stack([mid * np.cos(theta), mid * np.sin(theta)], axis=1) * np.sqrt(2)
+            # oreille éloignée : un peu de son étouffé (ombre de la tête) au lieu du silence → plus naturel
+            shade, self._zi_8d = signal.lfilter([1 - self._a8d], [1, -self._a8d], mid, zi=self._zi_8d)
+            gl, gr8 = np.cos(theta), np.sin(theta)
+            moving = np.stack([gl * mid + (1 - gl) * 0.3 * shade,
+                               gr8 * mid + (1 - gr8) * 0.3 * shade], axis=1) * np.sqrt(2)
             m = a if np.isscalar(a) else a[:, None]
             x = (1 - m) * x + m * moving
 
@@ -391,8 +402,11 @@ class LivePlayer(QObject):
         fmt.setSampleRate(SR)
         fmt.setChannelCount(2)
         fmt.setSampleFormat(QAudioFormat.Int16)
-        self.sink = QAudioSink(QMediaDevices.defaultAudioOutput(), fmt, self)
+        from .audio_out import notifier, output_device
+        self._fmt = fmt
+        self.sink = QAudioSink(output_device(), fmt, self)
         self.sink.setBufferSize(LIVE_BLOCK * 4 * 4)  # ≈ 93 ms
+        notifier.changed.connect(self._switch_output)
         self._thread = threading.Thread(target=self._producer, daemon=True)
         self._thread.start()
 
@@ -498,6 +512,22 @@ class LivePlayer(QObject):
     def set_volume(self, v):
         self.sink.setVolume(v)
 
+    def _switch_output(self):
+        """La sortie du son a changé (Personnaliser, casque branché…) : on bascule sans perdre la position."""
+        from .audio_out import output_device
+        vol = self.sink.volume()
+        was = self._started and not self._stop
+        if self._started:
+            self.sink.stop()
+        self.sink.deleteLater()
+        self.sink = QAudioSink(output_device(), self._fmt, self)
+        self.sink.setBufferSize(LIVE_BLOCK * 4 * 4)
+        self.sink.setVolume(vol)
+        self._started = False
+        if was:
+            self.sink.start(self.device)
+            self._started = True
+
     def play(self):
         if self.engine.orig is None:
             return
@@ -505,7 +535,8 @@ class LivePlayer(QObject):
             self.seek(0 if self.engine.bypass else self.engine.p["start"])
         # NB : on ne suspend jamais la carte son (resume() de Qt ne repart pas sous Windows) ;
         # en pause elle reçoit du silence, et la lecture reprend exactement où on s'était arrêté.
-        if not self._started or self.sink.state() in (QAudio.StoppedState, QAudio.SuspendedState):
+        # (comparé par nom : l'état renvoyé par la sortie n'est pas du même type que QAudio.* dans ce PySide6)
+        if not self._started or self.sink.state().name in ("StoppedState", "SuspendedState"):
             if self._started:
                 self.sink.stop()
             self.sink.start(self.device)

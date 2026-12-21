@@ -1,0 +1,6 @@
+# 4tafy PC : fichiers produits à la compilation (jamais dans git)
+4tafy/packaging/build/
+4tafy/packaging/dist/
+4tafy/packaging/vendor/
+__pycache__/
+*.pyc

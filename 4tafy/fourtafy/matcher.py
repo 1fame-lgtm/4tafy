@@ -121,10 +121,20 @@ def score(cand, title, artist, duration):
 
 
 def _flat(url, n):
+    from . import ytguard
     opts = {"quiet": True, "no_warnings": True, "extract_flat": "in_playlist", "playlistend": n,
-            "skip_download": True}
-    with yt_dlp.YoutubeDL(opts) as y:
-        info = y.extract_info(url, download=False)
+            "skip_download": True, **ytguard.extra_opts()}
+    while True:
+        ytguard.gate()
+        try:
+            with yt_dlp.YoutubeDL(opts) as y:
+                info = y.extract_info(url, download=False)
+            ytguard.request_ok()
+            break
+        except Exception as e:
+            if not ytguard.is_bot(e):
+                raise
+            ytguard.mark_blocked(e)      # on attend la fin de la pause (dans gate) puis on refait la même recherche
     out = []
     for e in (info or {}).get("entries") or []:
         if e and e.get("id"):
@@ -137,7 +147,9 @@ def _flat(url, n):
 def _details(cand):
     """Complète un candidat YouTube Music (chaîne, durée) en lisant sa page."""
     try:
-        with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "skip_download": True}) as y:
+        from . import ytguard
+        with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "skip_download": True,
+                               **ytguard.extra_opts()}) as y:
             info = y.extract_info(cand["url"], download=False, process=False)
         cand.update(title=info.get("title") or cand["title"], channel=info.get("channel") or info.get("uploader"),
                     duration=info.get("duration"), view_count=info.get("view_count"))

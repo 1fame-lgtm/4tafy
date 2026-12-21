@@ -10,7 +10,8 @@ import numpy as np
 from PySide6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QThread, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtMultimedia import QAudioDecoder, QAudioFormat
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QCompleter, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFrame,
+                               QGridLayout, QHBoxLayout,
                                QMessageBox,
                                QLabel, QLineEdit, QPushButton, QScrollArea, QSlider, QVBoxLayout,
                                QWidget)
@@ -19,7 +20,8 @@ from . import graphics as gfx
 from . import studio_dsp as dsp
 from .config import COVERS_DIR, MUSIC_DIR
 from .studio_live import LivePlayer, render_offline
-from .widgets import ClickSlider, fmt_time
+from .i18n import tr as _tr
+from .widgets import ClickSlider, FlowLayout, TrackPicker, fmt_time
 
 
 
@@ -59,11 +61,24 @@ class AudioLoader(QObject):
         dec.error.connect(lambda _e: self.failed.emit(dec.errorString()) if dec is self.dec else None)
         dec.start()
 
+    def _release(self):
+        dec, self.dec = self.dec, None
+        if dec is not None:
+            for sig in (dec.bufferReady, dec.finished, dec.error):
+                try:
+                    sig.disconnect()
+                except (RuntimeError, TypeError):
+                    pass
+            dec.stop()
+            dec.setSource(QUrl())
+            dec.deleteLater()
+
     def _done(self, dec):
         if dec is not self.dec:
             return
         data = np.frombuffer(b"".join(self.chunks), dtype=np.float32)
         self.chunks = []
+        self._release()  # libère le fichier (sinon Windows empêche de le remplacer / supprimer)
         if data.size < 2 * dsp.SR // 2:
             self.failed.emit("son trop court ou illisible")
             return
@@ -443,6 +458,115 @@ def _db(v):
 
 
 # =========================================================================== page
+def describe_params(p):
+    """Nom court des réglages, pour les titres : « 8D 60 % + Reverb 22 % », « Slowed x0.85 »…"""
+    d = dsp.DEFAULT_PARAMS
+    parts = []
+    if abs(p["speed"] - 1) > 0.005:
+        parts.append(("Slowed" if p["speed"] < 1 else "Sped up") + f" x{p['speed']:.2f}".rstrip("0").rstrip("."))
+    if p["pitch"]:
+        parts.append(f"{p['pitch']:+d} demi-ton" + ("s" if abs(p["pitch"]) > 1 else ""))
+    if p["pan8d"]:
+        parts.append(f"8D {p['pan8d']:.0f} %")
+    if p["reverb"]:
+        parts.append(f"Reverb {p['reverb']:.0f} %")
+    if p["lofi"]:
+        parts.append("Lo-fi")
+    if p["beats"] or p["punch"]:
+        parts.append("Punch")
+    if any(abs(g) > 0.05 for g in p["eq"]):
+        parts.append("Bass boost" if p["eq"][0] > 3 and p["eq"][1] > 2 else "EQ")
+    if p["width"] != d["width"]:
+        parts.append("Large" if p["width"] > 100 else "Étroit")
+    if p["normalize"] and not parts:
+        parts.append("Normalisé")
+    return " + ".join(parts[:3]) or "Studio"
+
+
+class BatchDialog(QDialog):
+    """Appliquer les réglages du Studio à toute une playlist."""
+
+    def __init__(self, parent, lib, pid, suffix):
+        super().__init__(parent)
+        self.lib = lib
+        self.setWindowTitle("Appliquer le Studio à toute une playlist")
+        self.setMinimumWidth(520)
+        lay = QVBoxLayout(self)
+        lay.setSpacing(10)
+        info = QLabel("Les réglages actuels du Studio (sans la découpe) sont appliqués à chaque son.")
+        info.setWordWrap(True)
+        lay.addWidget(info)
+        form = QGridLayout()
+        form.setHorizontalSpacing(12)
+        form.addWidget(QLabel("Playlist"), 0, 0)
+        self.src = QComboBox()
+        self.src.addItem("Toute la bibliothèque", None)
+        for pl in lib.playlists:
+            self.src.addItem(f"{pl['name']}  ({len(pl['tracks'])} sons)", pl["id"])
+        self.src.setCurrentIndex(max(0, self.src.findData(pid)))
+        form.addWidget(self.src, 0, 1)
+        form.addWidget(QLabel("Résultat"), 1, 0)
+        self.dest = QComboBox()
+        self.dest.addItem("Créer une nouvelle playlist avec les sons modifiés", "new")
+        self.dest.addItem("Nouveaux titres, ajoutés aux mêmes playlists que l'original", "same")
+        self.dest.addItem("Remplacer les originaux (mêmes titres, mêmes playlists)", "replace")
+        form.addWidget(self.dest, 1, 1)
+        form.addWidget(QLabel("Ajout au titre"), 2, 0)
+        self.suffix = QLineEdit(suffix)
+        self.suffix.setPlaceholderText("ex. 8D 60 %")
+        form.addWidget(self.suffix, 2, 1)
+        self.pl_label = QLabel("Nom de la playlist")
+        form.addWidget(self.pl_label, 3, 0)
+        self.pl_name = QLineEdit()
+        form.addWidget(self.pl_name, 3, 1)
+        lay.addLayout(form)
+        self.summary = QLabel()
+        self.summary.setObjectName("small")
+        self.summary.setWordWrap(True)
+        lay.addWidget(self.summary)
+        btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        btns.button(QDialogButtonBox.Ok).setText("Lancer")
+        btns.button(QDialogButtonBox.Cancel).setText("Annuler")
+        btns.accepted.connect(self._accept)
+        btns.rejected.connect(self.reject)
+        lay.addWidget(btns)
+        self._auto_name = ""
+        self.src.currentIndexChanged.connect(self._update)
+        self.dest.currentIndexChanged.connect(self._update)
+        self.suffix.textChanged.connect(self._update)
+        self._update()
+
+    def _update(self, *_):
+        pid = self.src.currentData()
+        pl = self.lib.get_playlist(pid) if pid else None
+        name = pl["name"] if pl else "Bibliothèque"
+        auto = f"{name} ({self.suffix.text().strip() or 'Studio'})"
+        if not self.pl_name.text() or self.pl_name.text() == self._auto_name:
+            self.pl_name.setText(auto)
+        self._auto_name = auto
+        dest = self.dest.currentData()
+        self.pl_label.setVisible(dest == "new")
+        self.pl_name.setVisible(dest == "new")
+        self.suffix.setEnabled(dest != "replace")
+        n = len(pl["tracks"]) if pl else len(self.lib.all_tracks())
+        self.summary.setText({
+            "new": f"{n} son(s) traités → nouvelle playlist « {self.pl_name.text()} ». Les originaux ne changent pas.",
+            "same": f"{n} son(s) traités → nouveaux titres « … ({self.suffix.text().strip() or 'Studio'}) » "
+                    "rangés dans les mêmes playlists que l'original.",
+            "replace": f"⚠ {n} son(s) seront REMPLACÉS par leur version modifiée (impossible d'annuler).",
+        }[dest])
+
+    def _accept(self):
+        if self.dest.currentData() == "replace" and QMessageBox.question(
+                self, "Remplacer les originaux", "Remplacer définitivement les sons d'origine ?") != QMessageBox.Yes:
+            return
+        self.accept()
+
+    def values(self):
+        return (self.src.currentData(), self.dest.currentData(), self.suffix.text().strip() or "Studio",
+                self.pl_name.text().strip() or "Playlist Studio")
+
+
 class StudioPage(QScrollArea):
     saved = Signal(str)            # message (depuis un thread d'enregistrement)
     pitch_ready = Signal(int, object)
@@ -500,29 +624,10 @@ class StudioPage(QScrollArea):
         sub.setWordWrap(True)
         root.addWidget(sub)
 
-        pick = QHBoxLayout()
-        pick.setSpacing(10)
-        self.source_box = QComboBox()
-        self.source_box.setMinimumWidth(200)
-        self.source_box.currentIndexChanged.connect(self._fill_tracks)
-        self.track_box = QComboBox()
-        self.track_box.setEditable(True)
-        self.track_box.setInsertPolicy(QComboBox.NoInsert)
-        self.track_box.setMinimumWidth(380)
-        self.track_box.lineEdit().setPlaceholderText("Choisis ou tape le nom d'un son…")
-        for box in (self.source_box, self.track_box):
-            box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-            box.setMinimumContentsLength(18)
-        comp = self.track_box.completer()
-        comp.setFilterMode(Qt.MatchContains)
-        comp.setCompletionMode(QCompleter.PopupCompletion)
-        self.track_box.activated.connect(self._on_pick)
-        pick.addWidget(QLabel("Source"))
-        pick.addWidget(self.source_box)
-        pick.addSpacing(8)
-        pick.addWidget(QLabel("Son"))
-        pick.addWidget(self.track_box, 1)
-        root.addLayout(pick)
+        self.picker = TrackPicker(self.m.lib, multi=False, rows=5,
+                                  mark=lambda t: "   · " + _tr("modifié") if t.get("studio") else "")
+        self.picker.current_changed.connect(self.load_track)
+        root.addWidget(self.picker)
 
         # ---------------------------------------------------------------- titre chargé + forme d'onde
         info = QHBoxLayout()
@@ -597,22 +702,22 @@ class StudioPage(QScrollArea):
                       "clique dessus pour te déplacer. Double-clic sur un curseur = remise à zéro. "
                       "Espace = lecture / pause.")
         hint.setObjectName("small")
+        hint.setWordWrap(True)
         root.addWidget(hint)
 
         # ---------------------------------------------------------------- préréglages
-        pr = QHBoxLayout()
-        pr.setSpacing(8)
         lab = QLabel("Préréglages")
         lab.setObjectName("section")
-        pr.addWidget(lab)
+        root.addWidget(lab)
+        pr_box = QWidget()                     # passe à la ligne si la fenêtre est étroite
+        pr = FlowLayout(pr_box, spacing=8)
         for name in list(dsp.PRESETS) + ["Réinitialiser"]:
             b = QPushButton(name)
             b.setObjectName("ghost")
             b.setCursor(Qt.PointingHandCursor)
             b.clicked.connect(lambda _=False, n=name: self.apply_preset(n))
             pr.addWidget(b)
-        pr.addStretch()
-        root.addLayout(pr)
+        root.addWidget(pr_box)
 
         # ---------------------------------------------------------------- réglages
         self.controls = QWidget()
@@ -625,6 +730,7 @@ class StudioPage(QScrollArea):
         self.curve = EqCurve(lambda: self.m.settings.colors)
         eq.addWidget(self.curve)
         bands = QHBoxLayout()
+        bands.setSpacing(2)
         self.eq_sliders = []
         for i, (f, name, *_r) in enumerate(dsp.EQ_BANDS):
             label = f"{name}\n{f if f < 1000 else str(f // 1000) + 'k'} Hz"
@@ -690,10 +796,10 @@ class StudioPage(QScrollArea):
         self.same_pl.setChecked(True)
         sv.addWidget(self.same_pl)
         brow = QHBoxLayout()
-        self.batch_btn = QPushButton("Enregistrer tous les sons de la source…")
+        self.batch_btn = QPushButton("Appliquer à toute une playlist…")
         self.batch_btn.setObjectName("ghost")
-        self.batch_btn.setToolTip("Applique ces réglages (sans la découpe) à tous les sons de la bibliothèque "
-                                  "ou de la playlist choisie en haut, et les enregistre comme nouveaux titres")
+        self.batch_btn.setToolTip("Applique ces réglages (sans la découpe) à tous les sons d'une playlist ou de la "
+                                  "bibliothèque : nouvelle playlist, mêmes playlists, ou remplacement des originaux")
         self.batch_btn.clicked.connect(self.save_all)
         brow.addWidget(self.batch_btn)
         brow.addStretch()
@@ -727,40 +833,9 @@ class StudioPage(QScrollArea):
             w.setEnabled(on)
 
     def refresh_sources(self):
-        cur = self.source_box.currentData()
-        self.source_box.blockSignals(True)
-        self.source_box.clear()
-        self.source_box.addItem("Toute la bibliothèque", None)
-        for pl in self.m.lib.playlists:
-            self.source_box.addItem(f"Playlist : {pl['name']}", pl["id"])
-        i = self.source_box.findData(cur)
-        self.source_box.setCurrentIndex(max(0, i))
-        self.source_box.blockSignals(False)
-        self._fill_tracks()
-
-    def _fill_tracks(self):
-        pid = self.source_box.currentData()
-        tracks = self.m.lib.playlist_tracks(pid) if pid else self.m.lib.all_tracks()
-        self.track_box.blockSignals(True)
-        self.track_box.clear()
-        for t in tracks:
-            label = f"{t['artist']} — {t['title']}" if t["artist"] else t["title"]
-            if t.get("studio"):
-                label += "   ✎ modifié"
-            self.track_box.addItem(gfx.track_cover(t, 32, 4), label, t["id"])
-        if self.track:
-            i = self.track_box.findData(self.track["id"])
-            self.track_box.setCurrentIndex(i)
-        else:
-            self.track_box.setCurrentIndex(-1)
-        self.track_box.blockSignals(False)
+        self.picker.refresh()
 
     # ------------------------------------------------------------------ chargement
-    def _on_pick(self, index):
-        tid = self.track_box.itemData(index)
-        if tid:
-            self.load_track(tid)
-
     def load_track(self, tid):
         t = self.m.lib.get(tid)
         if not t:
@@ -776,11 +851,8 @@ class StudioPage(QScrollArea):
         self.t_meta.setText(t["artist"] or "Artiste inconnu")
         self.cover.setPixmap(gfx.track_cover(t, 64, 8))
         self.name_edit.setText(f"{t['title']} (Studio)")
-        i = self.track_box.findData(tid)
-        if i < 0:
-            self.source_box.setCurrentIndex(0)
-            i = self.track_box.findData(tid)
-        self.track_box.setCurrentIndex(i)
+        if self.picker.current != tid:
+            self.picker.set_current(tid)
         self._status("Chargement du son…")
         self.loader.load(t["path"])
 
@@ -880,11 +952,7 @@ class StudioPage(QScrollArea):
         keep = None if self.params == default else copy.deepcopy(self.params)
         if self.track.get("studio") != keep:
             self.m.lib.update_track(self.track["id"], studio=keep)
-            i = self.track_box.findData(self.track["id"])
-            if i >= 0:
-                t = self.track
-                label = f"{t['artist']} — {t['title']}" if t["artist"] else t["title"]
-                self.track_box.setItemText(i, label + ("   ✎ modifié" if keep else ""))
+            self.picker.update_label(self.track["id"])
 
     def _ensure_pitch(self):
         """La tonalité (sans changer le tempo) se pré-calcule une fois, en arrière-plan."""
@@ -959,7 +1027,7 @@ class StudioPage(QScrollArea):
         else:
             if self.m.player.is_playing():
                 self.m.player.toggle()
-            self.live.set_volume(self.m.player.out.volume())
+            self.live.set_volume(self.m.player.effective_volume())
             self.live.play()
 
     def pause(self):
@@ -1038,11 +1106,23 @@ class StudioPage(QScrollArea):
 
         threading.Thread(target=job, daemon=True).start()
 
-    def _store(self, y, t, name, same_pl):
-        """Écrit le son modifié (MP3, sinon WAV) et l'ajoute à la bibliothèque. Renvoie le nb de playlists."""
-        ext = ".mp3" if dsp.mp3_available() else ".wav"
-        dest = MUSIC_DIR / f"Studio_{uuid.uuid4().hex[:10]}{ext}"
-        (dsp.write_mp3 if ext == ".mp3" else dsp.write_wav)(dest, y)
+    def _replace_file(self, y, t):
+        """Remplace l'audio d'un titre (même titre, mêmes playlists, mêmes likes)."""
+        dest = MUSIC_DIR / f"Studio_{uuid.uuid4().hex[:10]}{dsp.created_ext()}"
+        dsp.write_created(dest, y)   # FLAC sans perte (réglable dans Paramètres)
+        old = t.get("path", "")
+        self.m.lib.update_track(t["id"], path=str(dest), duration=len(y) / dsp.SR)
+        try:  # on ne supprime que les fichiers gérés par 4tafy (jamais tes fichiers personnels)
+            if old and Path(old).resolve().is_relative_to(MUSIC_DIR.resolve()):
+                Path(old).unlink(missing_ok=True)
+        except OSError:
+            pass  # en cours de lecture : laissé de côté
+
+    def _store(self, y, t, name, same_pl, ret_track=False):
+        """Écrit le son modifié (FLAC sans perte par défaut) et l'ajoute à la bibliothèque. Renvoie le nb de
+        playlists."""
+        dest = MUSIC_DIR / f"Studio_{uuid.uuid4().hex[:10]}{dsp.created_ext()}"
+        dsp.write_created(dest, y)
         cover = ""
         if t.get("cover") and Path(t["cover"]).exists():
             cover = str(COVERS_DIR / f"studio_{dest.stem}{Path(t['cover']).suffix}")
@@ -1053,7 +1133,7 @@ class StudioPage(QScrollArea):
         pls = [pl["id"] for pl in self.m.lib.playlists if t["id"] in pl["tracks"]] if same_pl else []
         for pid in pls:
             self.m.lib.add_to_playlist(pid, [new["id"]])
-        return len(pls)
+        return new if ret_track else len(pls)
 
     # ------------------------------------------------------------------ enregistrer tous les sons
     def save_all(self):
@@ -1061,36 +1141,48 @@ class StudioPage(QScrollArea):
             self._batch["queue"].clear()
             self._status("Arrêt après le son en cours…")
             return
-        pid = self.source_box.currentData()
+        dlg = BatchDialog(self, self.m.lib, self.picker.source_id(), describe_params(self.params))
+        if dlg.exec() != QDialog.Accepted:
+            return
+        pid, dest, suffix, pl_name = dlg.values()
         lib = self.m.lib
         tracks = lib.playlist_tracks(pid) if pid else lib.all_tracks()
-        tracks = [t for t in tracks if t["source"] != "studio" and t.get("path") and Path(t["path"]).exists()]
+        tracks = [t for t in tracks if t["source"] != "studio" or dest == "replace"]
+        tracks = [t for t in tracks if t.get("path") and Path(t["path"]).exists()]
         if not tracks:
-            self.m.toast("Aucun son à traiter dans cette source")
-            return
-        src = self.source_box.currentText()
-        if QMessageBox.question(
-                self, "Enregistrer tous les sons",
-                f"Appliquer les réglages actuels à {len(tracks)} son(s) de « {src} » et les enregistrer "
-                "comme nouveaux titres ?\n\nLa découpe n'est pas appliquée (chaque son garde sa durée) et "
-                "les originaux ne sont pas modifiés.") != QMessageBox.Yes:
+            self.m.toast("Aucun son à traiter dans cette playlist")
             return
         params = copy.deepcopy(self.params)
         params["start"], params["end"] = 0.0, None
+        new_pl = None
+        if dest == "new":
+            src_pl = lib.get_playlist(pid) if pid else None
+            new_pl = lib.create_playlist(pl_name, f"Version Studio ({suffix}) de « "
+                                         f"{src_pl['name'] if src_pl else 'Toute la bibliothèque'} »")
+            if src_pl and src_pl.get("cover"):
+                lib.update_playlist(new_pl["id"], cover=src_pl["cover"])
         self._batch = {"queue": [t["id"] for t in tracks], "params": params, "done": 0, "ok": 0,
-                       "total": len(tracks), "same_pl": self.same_pl.isChecked(), "cur": None}
-        self.batch_btn.setText("Arrêter l'enregistrement en lot")
+                       "total": len(tracks), "dest": dest, "suffix": suffix, "new_pl": new_pl and new_pl["id"],
+                       "cur": None}
+        self.batch_btn.setText("Arrêter le traitement de la playlist")
         self._batch_loader = AudioLoader(self)
         self._batch_loader.loaded.connect(self._batch_loaded)
         self._batch_loader.failed.connect(lambda msg: self.batch_step.emit(f"illisible : {msg}"))
+        self.m.schedule_refresh()
         self._batch_next()
 
     def _batch_next(self):
         b = self._batch
         if not b["queue"]:
-            self.m.toast(f"Enregistrement terminé : {b['ok']} son(s) ajouté(s) à ta bibliothèque")
+            if b["dest"] == "replace":
+                self.m.toast(f"Terminé : {b['ok']} son(s) remplacé(s)")
+            elif b["new_pl"]:
+                pl = self.m.lib.get_playlist(b["new_pl"])
+                self.m.toast(f"Terminé : {b['ok']} son(s) dans la playlist « {pl['name'] if pl else ''} »")
+            else:
+                self.m.toast(f"Terminé : {b['ok']} son(s) ajouté(s) à ta bibliothèque")
             self._status("Prêt")
-            self.batch_btn.setText("Enregistrer tous les sons de la source…")
+            self.batch_btn.setText("Appliquer à toute une playlist…")
             self._batch = None
             self.m.schedule_refresh()
             return
@@ -1106,7 +1198,12 @@ class StudioPage(QScrollArea):
         def job():
             try:
                 y, _info = render_offline(audio, b["params"])
-                self._store(y, t, f"{t['title']} (Studio)", b["same_pl"])
+                if b["dest"] == "replace":
+                    self._replace_file(y, t)
+                else:
+                    new = self._store(y, t, f"{t['title']} ({b['suffix']})", b["dest"] == "same", ret_track=True)
+                    if b["new_pl"]:
+                        self.m.lib.add_to_playlist(b["new_pl"], [new["id"]])
                 self.batch_step.emit("")
             except Exception as e:
                 self.batch_step.emit(str(e))
@@ -1130,18 +1227,19 @@ class StudioPage(QScrollArea):
         if y is None:
             return
         name = (self.name_edit.text().strip() or "4tafy studio").replace("/", "-").replace("\\", "-")
-        filters = ("MP3 (*.mp3);;WAV (*.wav)" if dsp.mp3_available() else "WAV (*.wav)")
+        filters = ";;".join(f for f, ok in (("FLAC sans perte (*.flac)", dsp.soundfile_available()),
+                                            ("MP3 (*.mp3)", dsp.mp3_available()), ("WAV (*.wav)", True)) if ok)
         path, chosen = QFileDialog.getSaveFileName(self, "Exporter le son", str(Path.home() / "Music" / name),
                                                    filters)
         if not path:
             return
         if not Path(path).suffix:
-            path += ".mp3" if "mp3" in chosen.lower() else ".wav"
+            path += ".flac" if "flac" in chosen.lower() else (".mp3" if "mp3" in chosen.lower() else ".wav")
         self._status("Export…")
 
         def job():
             try:
-                (dsp.write_mp3 if path.lower().endswith(".mp3") else dsp.write_wav)(path, y)
+                dsp.write_created(path, y)
                 self.saved.emit(f"Exporté : {Path(path).name}")
             except Exception as e:
                 self.saved.emit(f"Échec de l'export : {e}")

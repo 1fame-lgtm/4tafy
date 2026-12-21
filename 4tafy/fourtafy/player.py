@@ -8,6 +8,13 @@ from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 REPEAT_OFF, REPEAT_ALL, REPEAT_ONE = 0, 1, 2
 
 
+def day_slot(hour=None):
+    """Moment de la journée : matin (5 h-12 h), aprem (12 h-18 h), soir (18 h-23 h), nuit."""
+    import time
+    h = time.localtime().tm_hour if hour is None else hour
+    return "matin" if 5 <= h < 12 else "aprem" if h < 18 and h >= 12 else "soir" if 18 <= h < 23 else "nuit"
+
+
 class Player(QObject):
     track_changed = Signal(object)      # dict du titre ou None
     playing_changed = Signal(bool)
@@ -22,6 +29,8 @@ class Player(QObject):
         self.mp = QMediaPlayer(self)
         self.out = QAudioOutput(self)
         self.mp.setAudioOutput(self.out)
+        from .audio_out import bind
+        bind(self.out)  # sortie choisie dans Personnaliser
         self.queue = []        # ids dans l'ordre de lecture
         self.original = []     # ordre d'origine (pour désactiver l'aléatoire)
         self.index = -1
@@ -30,12 +39,50 @@ class Player(QObject):
         self._errors_in_row = 0
         self._token = 0
         self._want_play = False
+        self._resume_ms = None      # moment où reprendre le son rouvert au lancement (voir restore)
+        self._vol = 0.7 ** 1.6      # volume demandé (courbe appliquée)
+        self._muted = False
+        self.context = None         # playlist d'où vient la file (pour les Découvertes de fin de playlist)
+        self._redirects = set()     # plugins qui jouent le son eux-mêmes (égaliseur en direct…)
         self.mp.mediaStatusChanged.connect(self._on_status)
         self.mp.playbackStateChanged.connect(
             lambda s: self.playing_changed.emit(s == QMediaPlayer.PlayingState))
         self.mp.positionChanged.connect(lambda ms: self.position_changed.emit(int(ms)))
+        self._listen = None         # [titre, ms vraiment écoutées, dernière position] ; None = déjà compté
+        self.mp.positionChanged.connect(self._count_listen)
         self.mp.durationChanged.connect(lambda ms: self.duration_changed.emit(int(ms)))
         self.mp.errorOccurred.connect(self._on_error)
+        self.rate = 1.0
+        self.keep_pitch = True
+
+    def _count_listen(self, ms):
+        """Une écoute compte après 30 s écoutées (la moitié pour un son de moins d'une minute), comme sur
+        iPhone. Les sauts dans le morceau ne comptent pas comme du temps écouté."""
+        c = self._listen
+        if c is None or c[0] != self.current_id:
+            return
+        if c[2] is not None and 0 < ms - c[2] < 1500:
+            c[1] += ms - c[2]
+        c[2] = ms
+        t = self.current
+        dur = (t.get("duration") or 0) * 1000 if t else 0
+        if t and c[1] >= (min(30000, dur / 2) if 0 < dur < 60000 else 30000):
+            self._listen = None
+            t["plays"] = t.get("plays", 0) + 1
+            slots = t.setdefault("slots", {})      # moment de la journée où tu l'écoutes (pour l'Accueil)
+            slot = day_slot()
+            slots[slot] = slots.get(slot, 0) + 1
+
+    # ------------------------------------------------------------------ vitesse
+    def set_rate(self, rate, keep_pitch=True):
+        """Vitesse de lecture (0,5× à 2×) ; garde la tonalité si possible."""
+        self.rate = max(0.5, min(2.0, float(rate)))
+        self.keep_pitch = bool(keep_pitch)       # lu aussi par la sortie haute qualité (live_tap)
+        try:
+            self.mp.setPitchCompensation(bool(keep_pitch))
+        except (AttributeError, RuntimeError):
+            pass
+        self.mp.setPlaybackRate(self.rate)
 
     # ------------------------------------------------------------------ état
     @property
@@ -53,10 +100,11 @@ class Player(QObject):
         return self.queue[self.index + 1:] if self.index >= 0 else list(self.queue)
 
     # ------------------------------------------------------------------ commandes
-    def play_list(self, ids, start=0):
+    def play_list(self, ids, start=0, context=None):
         ids = [i for i in ids if self.lib.get(i)]
         if not ids:
             return
+        self.context = context
         start = max(0, min(start, len(ids) - 1))
         self.original = list(ids)
         if self.shuffle:
@@ -70,10 +118,10 @@ class Player(QObject):
             self._play_index(start)
         self.queue_changed.emit()
 
-    def play_shuffled(self, ids):
+    def play_shuffled(self, ids, context=None):
         self.set_shuffle(True)
         if ids:
-            self.play_list(ids, random.randrange(len(ids)))
+            self.play_list(ids, random.randrange(len(ids)), context)
 
     def _play_index(self, i):
         if not (0 <= i < len(self.queue)):
@@ -87,13 +135,51 @@ class Player(QObject):
                 self.next(auto=True)
             return
         self._token += 1              # identifie le titre chargé (ignore les signaux de l'ancien)
+        self._resume_ms = None
         self.mp.stop()
         self.mp.setSource(QUrl.fromLocalFile(t["path"]))
         self._want_play = True        # relancé dès que le titre est chargé (voir _on_status)
         self.mp.play()
-        t["plays"] = t.get("plays", 0) + 1
+        self._listen = [t["id"], 0, None]      # écoute comptée plus tard, après 30 s vraiment écoutées
         self.track_changed.emit(t)
         self.queue_changed.emit()
+
+    def state(self):
+        """Ce qu'il faut pour reprendre plus tard : la file, le son en cours et le moment."""
+        return {"queue": list(self.queue), "original": list(self.original), "index": self.index,
+                "pos": int(self.mp.position()), "context": self.context}
+
+    def restore(self, st):
+        """Remet la file et le son d'avant (au lancement de 4tafy), EN PAUSE, au bon moment. Les sons supprimés
+        depuis sont sautés. Renvoie True si un son a été remis."""
+        queue = [i for i in st.get("queue", []) if self.lib.get(i)]
+        if not queue:
+            return False
+        old = st.get("queue", [])
+        idx = st.get("index", 0)
+        cur = old[idx] if 0 <= idx < len(old) else None
+        pos = int(st.get("pos") or 0)
+        if cur in queue:
+            # le même son (s'il apparaît plusieurs fois, celui qui était à cette place)
+            kept_before = sum(1 for i in old[:idx] if self.lib.get(i))
+            index = kept_before if kept_before < len(queue) and queue[kept_before] == cur else queue.index(cur)
+        else:                                   # son supprimé entre-temps : le suivant, depuis le début
+            index = min(sum(1 for i in old[:idx] if self.lib.get(i)), len(queue) - 1)
+            pos = 0
+        t = self.lib.get(queue[index])
+        if not t or not t.get("path") or not Path(t["path"]).exists():
+            return False
+        self.queue = queue
+        self.original = [i for i in st.get("original", []) if self.lib.get(i)] or list(queue)
+        self.context = st.get("context")
+        self.index = index
+        self._token += 1
+        self._want_play = False
+        self._resume_ms = pos if pos > 1000 else None
+        self.mp.setSource(QUrl.fromLocalFile(t["path"]))
+        self.track_changed.emit(t)
+        self.queue_changed.emit()
+        return True
 
     def toggle(self):
         if self.current_id is None:
@@ -126,10 +212,28 @@ class Player(QObject):
         self.mp.setPosition(int(ms))
 
     def set_volume(self, v):
-        self.out.setVolume((max(0, min(100, v)) / 100.0) ** 1.6)  # courbe plus naturelle
+        self._vol = (max(0, min(100, v)) / 100.0) ** 1.6  # courbe plus naturelle
+        self._apply_output()
 
     def set_muted(self, m):
-        self.out.setMuted(m)
+        self._muted = bool(m)
+        self._apply_output()
+
+    def is_muted(self):
+        return self._muted
+
+    def effective_volume(self):
+        """Volume que devrait avoir le son (pour les plugins qui le jouent eux-mêmes)."""
+        return 0.0 if self._muted else self._vol
+
+    def redirect(self, owner, on):
+        """Un plugin prend en charge la sortie du son (le lecteur principal se tait)."""
+        (self._redirects.add if on else self._redirects.discard)(owner)
+        self._apply_output()
+
+    def _apply_output(self):
+        self.out.setVolume(0.0 if self._redirects else self._vol)
+        self.out.setMuted(self._muted and not self._redirects)
 
     def set_shuffle(self, on):
         if on == self.shuffle:
@@ -170,6 +274,23 @@ class Player(QObject):
                     self.index -= 1
         self.queue_changed.emit()
 
+    def move_in_queue(self, positions, before):
+        """Glisser-déposer dans « À suivre » : pose les sons aux places `positions` juste avant la place `before`
+        (len(queue) = à la fin). Le son en cours et ceux déjà joués ne bougent pas."""
+        moving = sorted({p for p in positions if self.index < p < len(self.queue)})
+        if not moving:
+            return
+        before = max(self.index + 1, min(before, len(self.queue)))
+        block = [self.queue[p] for p in moving]
+        kept = [(p, t) for p, t in enumerate(self.queue) if p not in set(moving)]
+        k = sum(1 for p, _t in kept if p < before)
+        queue = [t for _p, t in kept]
+        queue[k:k] = block
+        self.queue = queue
+        if not self.shuffle:
+            self.original = list(queue)
+        self.queue_changed.emit()
+
     def jump_to(self, pos):
         self._play_index(pos)
 
@@ -191,6 +312,10 @@ class Player(QObject):
     def _on_status(self, status):
         if status == QMediaPlayer.BufferedMedia or status == QMediaPlayer.LoadedMedia:
             self._errors_in_row = 0
+            if self._resume_ms is not None:    # son rouvert au lancement : on se place où on s'était arrêté
+                ms, self._resume_ms = self._resume_ms, None
+                if self.mp.duration() <= 0 or ms < self.mp.duration() - 1500:
+                    self.mp.setPosition(ms)
             # après un changement de titre, le lecteur Qt ignore parfois play() tant que le fichier
             # n'est pas chargé : on relance la lecture à ce moment-là
             if self._want_play:

@@ -1,7 +1,12 @@
 PySide6>=6.5
 yt-dlp>=2024.1.0
+yt-dlp-ejs>=0.9    # scripts JavaScript de YouTube (avec le moteur Deno)
 mutagen>=1.46
 curl_cffi>=0.7    # requis par yt-dlp pour TikTok
 numpy>=1.24       # Studio
 scipy>=1.10       # Studio
 lameenc>=1.5      # Studio : export MP3
+soundfile>=0.12    # plugins : export FLAC / OGG
+truststore>=0.9    # HTTPS : utilise les certificats de Windows (évite CERTIFICATE_VERIFY_FAILED)
+certifi>=2024.2    # HTTPS : certificats de secours
+qrcode>=7.4       # « Vers l'iPhone » : QR code (dessiné sans PIL)

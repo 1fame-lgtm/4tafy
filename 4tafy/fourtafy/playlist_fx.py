@@ -157,9 +157,8 @@ class Playlist8DDialog(QDialog):
         def job():
             try:
                 y, _info = render_offline(audio, params)
-                ext = ".mp3" if dsp.mp3_available() else ".wav"
-                dest = MUSIC_DIR / f"8D_{uuid.uuid4().hex[:10]}{ext}"
-                (dsp.write_mp3 if ext == ".mp3" else dsp.write_wav)(dest, y)
+                dest = MUSIC_DIR / f"8D_{uuid.uuid4().hex[:10]}{dsp.created_ext()}"
+                dsp.write_created(dest, y)   # FLAC sans perte (réglable dans Paramètres)
                 cover = ""
                 if t.get("cover") and Path(t["cover"]).exists():
                     cover = str(COVERS_DIR / f"8d_{dest.stem}{Path(t['cover']).suffix}")

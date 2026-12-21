@@ -8,7 +8,7 @@ import zlib
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import (QBrush, QColor, QFont, QIcon, QImage, QLinearGradient, QPainter,
+from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetricsF as QFontMetricsF_, QIcon, QImage, QLinearGradient, QPainter,
                            QPainterPath, QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import QGraphicsBlurEffect, QGraphicsPixmapItem, QGraphicsScene
 
@@ -138,9 +138,118 @@ def _draw(name, p, c):
         p.drawLine(QPointF(6, 6), QPointF(18, 18)); p.drawLine(QPointF(18, 6), QPointF(6, 18))
     elif name == "folder":
         p.drawPolyline(_poly((3, 19), (3, 5), (9, 5), (11, 7.5), (21, 7.5), (21, 19), (3, 19)))
+    elif name == "gear":
+        p.setPen(_pen(c, 2.6))
+        for k in range(8):  # 8 dents
+            a = math.radians(k * 45)
+            p.drawLine(QPointF(12 + 6.8 * math.cos(a), 12 + 6.8 * math.sin(a)),
+                       QPointF(12 + 9.3 * math.cos(a), 12 + 9.3 * math.sin(a)))
+        p.setPen(_pen(c, 2.0))
+        p.drawEllipse(QPointF(12, 12), 6.4, 6.4)
+        p.drawEllipse(QPointF(12, 12), 2.5, 2.5)
+    elif name == "mic":
+        p.drawRoundedRect(QRectF(9, 3, 6, 11), 3, 3)
+        p.drawArc(QRectF(5.5, 4.5, 13, 12.5), 180 * 16, 180 * 16)
+        p.drawLine(QPointF(12, 17), QPointF(12, 20.5))
+        p.drawLine(QPointF(8.5, 20.5), QPointF(15.5, 20.5))
     elif name == "link":
         p.drawRoundedRect(QRectF(2.5, 8.5, 10, 7), 3.5, 3.5)
         p.drawRoundedRect(QRectF(11.5, 8.5, 10, 7), 3.5, 3.5)
+    elif name == "sparkle":  # étoile à 4 branches + petite étoile (Nouveautés)
+        p.setPen(_pen(c, 1.0)); p.setBrush(c)
+        for cx, cy, r in ((10.5, 13.5, 8.2), (18.6, 5.4, 3.6)):
+            k = r * 0.16
+            path = QPainterPath(); path.moveTo(cx, cy - r)
+            path.quadTo(cx + k, cy - k, cx + r, cy); path.quadTo(cx + k, cy + k, cx, cy + r)
+            path.quadTo(cx - k, cy + k, cx - r, cy); path.quadTo(cx - k, cy - k, cx, cy - r)
+            p.drawPath(path)
+    elif name == "wand":  # baguette magique (Effets)
+        p.setPen(_pen(c, 2.2))
+        p.drawLine(QPointF(4, 20), QPointF(14.5, 9.5))
+        p.setPen(_pen(c, 1.0)); p.setBrush(c)
+        for cx, cy, r in ((17.5, 6, 3.6), (9.5, 4.5, 2.2), (20, 13, 2.0)):
+            k = r * 0.18
+            star = QPainterPath(); star.moveTo(cx, cy - r)
+            star.quadTo(cx + k, cy - k, cx + r, cy); star.quadTo(cx + k, cy + k, cx, cy + r)
+            star.quadTo(cx - k, cy + k, cx - r, cy); star.quadTo(cx - k, cy - k, cx, cy - r)
+            p.drawPath(star)
+    elif name == "eq":  # égaliseur : 3 curseurs horizontaux
+        for y, x in ((6, 15), (12, 8), (18, 13)):
+            p.drawLine(QPointF(3.5, y), QPointF(20.5, y))
+            p.setBrush(c)
+            p.drawEllipse(QPointF(x, y), 2.6, 2.6)
+            p.setBrush(Qt.NoBrush)
+    elif name == "stage":  # mode scène : les deux enceintes de la sono, posées sur la scène
+        for x0 in (2.5, 13.5):
+            p.setPen(_pen(c, 1.8)); p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(QRectF(x0, 3, 8, 15.5), 1.8, 1.8)
+            p.drawEllipse(QPointF(x0 + 4, 13.2), 2.4, 2.4)
+            p.setPen(Qt.NoPen); p.setBrush(c)
+            p.drawEllipse(QPointF(x0 + 4, 7.3), 1.3, 1.3)
+        p.setPen(_pen(c, 1.8))
+        p.drawLine(QPointF(2, 21.5), QPointF(22, 21.5))
+    elif name == "phone":   # iPhone : contour arrondi + haut-parleur
+        p.drawRoundedRect(QRectF(6.5, 2.5, 11, 19), 2.8, 2.8)
+        p.drawLine(QPointF(10.6, 5.4), QPointF(13.4, 5.4))
+    elif name == "mini":    # mini-lecteur : fenêtre + petite fenêtre en bas à droite (image dans l'image)
+        p.drawRoundedRect(QRectF(2.5, 4.5, 19, 15), 2.6, 2.6)
+        p.setPen(Qt.NoPen); p.setBrush(c)
+        p.drawRoundedRect(QRectF(11.5, 11.5, 8, 6), 1.4, 1.4)
+    elif name == "grid":     # vue en grille : 4 carrés arrondis
+        for x, y in ((3.5, 3.5), (13, 3.5), (3.5, 13), (13, 13)):
+            p.drawRoundedRect(QRectF(x, y, 7.5, 7.5), 1.8, 1.8)
+    elif name == "list":     # vue en liste : 3 lignes avec puces
+        for y in (6, 12, 18):
+            p.drawLine(QPointF(8.5, y), QPointF(21, y))
+        p.setPen(Qt.NoPen); p.setBrush(c)
+        for y in (6, 12, 18):
+            p.drawEllipse(QPointF(4, y), 1.4, 1.4)
+    elif name == "sidebar":  # menu latéral : fenêtre avec une colonne à gauche
+        p.drawRoundedRect(QRectF(2.5, 4.5, 19, 15), 2.6, 2.6)
+        p.drawLine(QPointF(9, 4.5), QPointF(9, 19.5))
+        p.setPen(_pen(c, 1.4))
+        p.drawLine(QPointF(4.6, 8.5), QPointF(6.9, 8.5))
+        p.drawLine(QPointF(4.6, 11.5), QPointF(6.9, 11.5))
+    elif name == "expand":  # agrandir : deux flèches vers les coins
+        p.drawPolyline(_poly((14, 4), (20, 4), (20, 10)))
+        p.drawLine(QPointF(20, 4), QPointF(13.5, 10.5))
+        p.drawPolyline(_poly((10, 20), (4, 20), (4, 14)))
+        p.drawLine(QPointF(4, 20), QPointF(10.5, 13.5))
+    elif name == "history":  # souvenirs : horloge entourée d'une flèche qui revient en arrière
+        path = QPainterPath(); path.arcMoveTo(QRectF(3.5, 3.5, 17, 17), 160); path.arcTo(QRectF(3.5, 3.5, 17, 17), 160, -320)
+        p.drawPath(path)
+        p.drawPolyline(_poly((2.6, 6.8), (4.1, 10.6), (7.9, 9.3)))
+        p.drawPolyline(_poly((12, 7.5), (12, 12), (15, 14)))
+    elif name == "person":
+        p.drawEllipse(QPointF(12, 8.3), 4, 4)
+        path = QPainterPath(); path.moveTo(4.5, 20.5)
+        path.cubicTo(5, 15.2, 8.4, 13.9, 12, 13.9); path.cubicTo(15.6, 13.9, 19, 15.2, 19.5, 20.5)
+        p.drawPath(path)
+    elif name == "help":                       # rond + point d'interrogation (Besoin d'aide ?)
+        p.drawEllipse(QPointF(12, 12), 8.6, 8.6)
+        path = QPainterPath(); path.moveTo(9.4, 9.6)
+        path.cubicTo(9.6, 7.9, 10.7, 7.1, 12.1, 7.1); path.cubicTo(13.7, 7.1, 14.8, 8.1, 14.8, 9.5)
+        path.cubicTo(14.8, 11.4, 12.2, 11.6, 12.2, 13.6)
+        p.drawPath(path)
+        p.setPen(Qt.NoPen); p.setBrush(c)
+        p.drawEllipse(QPointF(12.2, 16.6), 1.15, 1.15)
+
+    elif name in ("up", "down"):               # flèche (monter / descendre dans la playlist)
+        if name == "down":
+            p.translate(0, 24); p.scale(1, -1)
+        p.drawLine(QPointF(12, 19), QPointF(12, 5.5))
+        p.drawPolyline(_poly((6.5, 11), (12, 5.5), (17.5, 11)))
+    elif name == "trash":
+        p.drawLine(QPointF(4.5, 7), QPointF(19.5, 7))
+        p.drawPolyline(_poly((9.5, 7), (10, 4.5), (14, 4.5), (14.5, 7)))
+        p.drawPolyline(_poly((6.5, 7), (7.4, 19.5), (16.6, 19.5), (17.5, 7)))
+        p.drawLine(QPointF(10.2, 10.5), QPointF(10.2, 16.2)); p.drawLine(QPointF(13.8, 10.5), QPointF(13.8, 16.2))
+    elif name == "edit":                       # crayon
+        p.drawPolygon(_poly((5, 19), (5.6, 15.4), (15.6, 5.4), (18.6, 8.4), (8.6, 18.4)))
+        p.drawLine(QPointF(13.6, 7.4), QPointF(16.6, 10.4))
+    elif name == "mix":                        # deux sons superposés
+        p.drawEllipse(QPointF(9, 12), 5.6, 5.6)
+        p.drawEllipse(QPointF(15, 12), 5.6, 5.6)
 
 
 def icon(name, color="#ffffff", size=48):
@@ -349,6 +458,16 @@ def load_square(path, size):
     return QPixmap.fromImage(img.scaled(size, size, Qt.IgnoreAspectRatio, Qt.SmoothTransformation))
 
 
+def square_from_bytes(data, size, radius=6):
+    """Image téléchargée (pochette en ligne) → carré arrondi, ou None si illisible."""
+    img = QImage.fromData(data)
+    if img.isNull():
+        return None
+    side = min(img.width(), img.height())
+    img = img.copy((img.width() - side) // 2, (img.height() - side) // 2, side, side)
+    return _rounded(QPixmap.fromImage(img.scaled(size, size, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)), radius)
+
+
 def cover(path, size, radius=6, seed="", kind="note"):
     key = (path or "", size, radius, seed, kind)
     pm = _cover_cache.get(key)
@@ -370,6 +489,62 @@ def track_cover(track, size, radius=6):
     if not track:
         return cover("", size, radius, "4tafy")
     return cover(track.get("cover", ""), size, radius, track.get("title", "") + track.get("artist", ""))
+
+
+# --------------------------------------------------------------------------- pochettes des mixes
+def mix_cover(size, radius, hue, track=None, num=None, icon_name=None, label=""):
+    """Daily Mix : pochette d'un son de l'artiste de départ, fondu coloré en bas, « DAILY MIX » + gros numéro.
+    Autres mixes : dégradé de couleur, grande icône et nom du mix."""
+    key = ("mix", size, radius, hue, (track or {}).get("cover", ""), num, icon_name, label)
+    pm = _cover_cache.get(key)
+    if pm is not None:
+        return pm
+    pm = QPixmap(size, size)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.TextAntialiasing)
+    pad = size * 0.085
+    if num is not None:
+        base = load_square((track or {}).get("cover", ""), size) or generated_cover(
+            (track or {}).get("title", "") + (track or {}).get("artist", ""), size)
+        p.drawPixmap(0, 0, base)
+        g = QLinearGradient(0, size * 0.30, 0, size)
+        g.setColorAt(0, QColor.fromHsv(hue, 200, 110, 0))
+        g.setColorAt(0.55, QColor.fromHsv(hue, 200, 105, 170))
+        g.setColorAt(1, QColor.fromHsv(hue, 210, 95, 245))
+        p.fillRect(0, 0, size, size, QBrush(g))
+        p.fillRect(QRectF(0, 0, size, size * 0.035), QColor.fromHsv(hue, 170, 235))   # liseré de la couleur du mix
+        big = QFont("Segoe UI"); big.setPixelSize(max(10, int(size * 0.30))); big.setWeight(QFont.Black)
+        small = QFont("Segoe UI"); small.setPixelSize(max(7, int(size * 0.075))); small.setBold(True)
+        small.setLetterSpacing(QFont.AbsoluteSpacing, size * 0.006)
+        fb = QFontMetricsF_(big)
+        base_y = size - pad
+        p.setPen(QColor(255, 255, 255))
+        p.setFont(big)
+        p.drawText(QPointF(pad - fb.leftBearing(str(num)[0]), base_y - fb.descent() * 0.35), str(num))
+        p.setFont(small)
+        p.setPen(QColor(255, 255, 255, 225))
+        p.drawText(QPointF(pad, base_y - fb.ascent() * 0.78 - size * 0.03), "DAILY MIX")
+    else:
+        g = QLinearGradient(0, 0, size, size)
+        g.setColorAt(0, QColor.fromHsv(hue % 360, 165, 225))
+        g.setColorAt(1, QColor.fromHsv((hue + 38) % 360, 205, 92))
+        p.fillRect(0, 0, size, size, QBrush(g))
+        s = size * 0.34
+        p.save()
+        p.translate(pad, pad)
+        p.scale(s / 24, s / 24)
+        _draw(icon_name or "note", p, QColor(255, 255, 255, 235))
+        p.restore()
+        f = QFont("Segoe UI"); f.setPixelSize(max(8, int(size * 0.115))); f.setBold(True)
+        p.setFont(f)
+        p.setPen(QColor(255, 255, 255))
+        fm = QFontMetricsF_(f)
+        p.drawText(QPointF(pad, size - pad - fm.descent()), fm.elidedText(label, Qt.ElideRight, size - 2 * pad))
+    p.end()
+    pm = _rounded(pm, radius)
+    _cover_cache[key] = pm
+    return pm
 
 
 # --------------------------------------------------------------------------- fond d'écran

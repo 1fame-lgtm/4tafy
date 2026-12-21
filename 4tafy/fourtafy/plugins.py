@@ -1,44 +1,32 @@
-"""Système de plugins de 4tafy.
+"""EFFETS & OUTILS de 4tafy (page « Effets ») : une liste fixe de modules intégrés (fourtafy/plugins_builtin/).
+Il n'y a plus d'installation de plugins externes ni de dossier perso : seuls les modules de KEPT sont chargés
+(les fichiers d'anciennes versions restés sur le disque sont ignorés, l'updater ne supprimant jamais rien).
 
-Un plugin est un simple fichier Python (.py) qui définit :
-
-    PLUGIN = {
-        "id": "mon_plugin",              # identifiant unique (lettres, chiffres, _)
-        "name": "Mon plugin",
-        "version": "1.0",
-        "author": "Moi",
-        "description": "Ce que fait le plugin.",
-        "suffix": "Mon plugin",          # ajouté au nom du son créé : « Titre (Mon plugin) »
-        "params": [                      # réglages affichés automatiquement dans 4tafy
-            {"key": "force", "label": "Force", "type": "slider", "min": 0, "max": 100, "step": 1,
-             "default": 50, "unit": " %"},
-            {"key": "inverse", "label": "Inverser", "type": "bool", "default": False},
-            {"key": "mode", "label": "Mode", "type": "choice", "choices": ["Doux", "Fort"], "default": "Doux"},
-        ],
-    }
-
-    def process(audio, sr, params, ctx):
-        # audio : numpy float32 de forme (échantillons, 2), valeurs entre -1 et 1, sr = 44100
-        # params : dict {clé: valeur} des réglages
-        # ctx : outils (ctx.bpm, ctx.progress(0..1, "texte"), ctx.limit(x), ctx.dsp, ctx.estimate_bpm(x))
-        return audio  # le son transformé, même format (la longueur peut changer)
-
-Les plugins intégrés sont dans fourtafy/plugins_builtin/, ceux de l'utilisateur dans ~/4tafy/plugins/.
+Chaque module définit PLUGIN = {"id", "name", "description", "suffix", "params", "type", "category"} et soit
+process(audio, sr, params, ctx) (effet appliqué à un son), soit panel(api) -> QWidget (outil / fonction en direct).
 """
 import importlib.util
 import re
-import shutil
 import traceback
 from pathlib import Path
 
 import numpy as np
 
 from . import studio_dsp as dsp
-from .config import DATA_DIR
 
 BUILTIN_DIR = Path(__file__).resolve().parent / "plugins_builtin"
-USER_DIR = DATA_DIR / "plugins"
-PARAM_TYPES = {"slider", "bool", "choice"}
+PARAM_TYPES = {"slider", "bool", "choice", "track"}
+# effets, outils et fonctions en direct de la page « Effets » (le reste a été retiré en 1.08 ; « Spatialisation 3D /
+# Concert » est devenue le mode scène du lecteur en 1.09)
+KEPT = (
+    "slowed_reverb", "nightcore",                                                   # effets
+    "convertisseur", "coupe_silences", "extracteur_extraits", "normaliseur", "separateur",
+    "analyse_qualite", "decoupeur", "doublons", "metadonnees", "pochettes_hd", "tonalite",  # outils
+    "crossfade", "ecoute_avec_moi", "karaoke_direct", "minuteur",   # « mini_lecteur » : fusionné dans le
+    # mini-lecteur de 4tafy en 1.18 (Ctrl+M, option « l'ouvrir quand je réduis 4tafy » dans Paramètres)
+    "notifications", "radio", "retour_discord", "reveil", "statistiques",  # en direct
+    # « statut_discord » : remplacé en 1.17 par l'activité Discord automatique (discord_presence.py)
+)
 
 
 class Plugin:
@@ -53,11 +41,16 @@ class Plugin:
         self.suffix = self.path.stem
         self.params = []
         self.process = None
+        self.kind = "transform"   # « transform » : transforme un son ; « panel » : interface en direct
+        self.category = "style"   # rangement dans la page : style / outil / direct
+        self.panel = None         # pour les plugins « panel » : fonction panel(api) -> QWidget
+        self.module = None
+        self.last_output = {}
         self.error = ""
 
     @property
     def ok(self):
-        return self.process is not None and not self.error
+        return (self.process is not None or self.panel is not None) and not self.error
 
     def defaults(self):
         return {p["key"]: p.get("default") for p in self.params}
@@ -71,9 +64,18 @@ def _load(path, builtin):
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         meta = getattr(mod, "PLUGIN", None)
+        if not isinstance(meta, dict):
+            raise ValueError("le fichier doit définir PLUGIN = {...}")
+        pl.kind = meta.get("type", "transform")
+        pl.category = meta.get("category") or ("direct" if pl.kind == "panel" else "style")
+        pl.module = mod
+        if pl.kind == "panel":
+            if not callable(getattr(mod, "panel", None)):
+                raise ValueError("un plugin « panel » doit définir une fonction panel(api) qui renvoie un widget")
+            pl.panel = mod.panel
         fn = getattr(mod, "process", None)
-        if not isinstance(meta, dict) or not callable(fn):
-            raise ValueError("le fichier doit définir PLUGIN = {...} et une fonction process(audio, sr, params, ctx)")
+        if pl.kind != "panel" and not callable(fn):
+            raise ValueError("le fichier doit définir une fonction process(audio, sr, params, ctx)")
         pl.id = str(meta.get("id") or pl.id)
         pl.name = str(meta.get("name") or pl.id)
         pl.version = str(meta.get("version", ""))
@@ -86,7 +88,7 @@ def _load(path, builtin):
                 raise ValueError(f"réglage invalide : {p}")
             params.append(dict(p, label=p.get("label", p["key"])))
         pl.params = params
-        pl.process = fn
+        pl.process = fn if pl.kind != "panel" else None
     except Exception as e:
         pl.error = f"{type(e).__name__} : {e}"
         traceback.print_exc()
@@ -94,87 +96,8 @@ def _load(path, builtin):
 
 
 def discover():
-    """Tous les plugins (intégrés puis utilisateur). Un plugin utilisateur peut remplacer un intégré."""
-    USER_DIR.mkdir(parents=True, exist_ok=True)
-    found = {}
-    for folder, builtin in ((BUILTIN_DIR, True), (USER_DIR, False)):
-        for f in sorted(folder.glob("*.py")):
-            if f.name.startswith("_"):
-                continue
-            pl = _load(f, builtin)
-            found[pl.id] = pl
-    return list(found.values())
-
-
-def install(src):
-    """Copie un fichier .py dans le dossier des plugins et vérifie qu'il se charge."""
-    USER_DIR.mkdir(parents=True, exist_ok=True)
-    src = Path(src)
-    dest = USER_DIR / src.name
-    shutil.copy2(src, dest)
-    pl = _load(dest, False)
-    if not pl.ok:
-        dest.unlink(missing_ok=True)
-        raise ValueError(pl.error or "plugin invalide")
-    return pl
-
-
-def uninstall(plugin):
-    if plugin.builtin:
-        raise ValueError("les plugins intégrés ne peuvent pas être supprimés (désactive-les)")
-    plugin.path.unlink(missing_ok=True)
-
-
-TEMPLATE = '''"""Modèle de plugin 4tafy — modifie-moi !
-
-Copie ce fichier, change PLUGIN et la fonction process, puis clique sur « Recharger » dans 4tafy.
-"""
-import numpy as np
-
-PLUGIN = {
-    "id": "echo_exemple",
-    "name": "Écho (exemple)",
-    "version": "1.0",
-    "author": "Toi",
-    "description": "Ajoute un écho rythmique. Sers-toi de ce fichier comme point de départ.",
-    "suffix": "Écho",
-    "params": [
-        {"key": "delay", "label": "Délai", "type": "slider", "min": 50, "max": 1000, "step": 10,
-         "default": 350, "unit": " ms"},
-        {"key": "feedback", "label": "Répétitions", "type": "slider", "min": 0, "max": 90, "step": 1,
-         "default": 45, "unit": " %"},
-        {"key": "sync", "label": "Caler le délai sur le tempo", "type": "bool", "default": True},
-    ],
-}
-
-
-def process(audio, sr, params, ctx):
-    delay_s = params["delay"] / 1000
-    if params["sync"] and ctx.bpm:
-        delay_s = 60 / ctx.bpm * 0.75          # croche pointée
-    d = int(delay_s * sr)
-    out = audio.copy()
-    fb = params["feedback"] / 100
-    gain = fb
-    k = 1
-    while gain > 0.02 and k * d < len(audio):
-        out[k * d:] += audio[: len(audio) - k * d] * gain
-        gain *= fb
-        k += 1
-        ctx.progress(min(0.9, k / 20), "Écho…")
-    return ctx.limit(out)
-'''
-
-
-def write_template():
-    USER_DIR.mkdir(parents=True, exist_ok=True)
-    dest = USER_DIR / "mon_plugin_exemple.py"
-    i = 2
-    while dest.exists():
-        dest = USER_DIR / f"mon_plugin_exemple_{i}.py"
-        i += 1
-    dest.write_text(TEMPLATE, encoding="utf-8")
-    return dest
+    """Les effets et outils intégrés (liste KEPT), dans cet ordre."""
+    return [_load(BUILTIN_DIR / f"{name}.py", True) for name in KEPT]
 
 
 # --------------------------------------------------------------------------- exécution
@@ -186,6 +109,16 @@ class Context:
         self.bpm = bpm
         self.dsp = dsp
         self._progress = progress
+        self.output = {}   # format du fichier créé (voir set_output)
+
+    def set_output(self, fmt=None, bitrate=None, suffix=None):
+        """Choisit le format du fichier créé : fmt = mp3 / wav / flac / ogg, bitrate en kbit/s (mp3)."""
+        if fmt:
+            self.output["format"] = fmt
+        if bitrate:
+            self.output["bitrate"] = int(bitrate)
+        if suffix:
+            self.output["suffix"] = suffix
 
     def progress(self, frac, text=""):
         if self._progress:
@@ -193,6 +126,12 @@ class Context:
 
     def estimate_bpm(self, audio):
         return dsp.estimate_bpm(audio)
+
+    def effects(self, audio, **params):
+        """Moteur d'effets du Studio : speed, pitch, reverb, lofi, eq=[6 gains], width, pan8d, beats, punch,
+        gain, fade_in, fade_out, normalize… (mêmes réglages que la page Studio)."""
+        from .studio_live import render_offline
+        return render_offline(audio, dsp.params_with(params))[0]
 
     def limit(self, x, ceiling=0.97):
         """Limiteur sans saturation (le même que celui du Studio)."""
@@ -203,6 +142,49 @@ class Context:
         return y[L:]
 
 
+class PluginAPI:
+    """Ce que reçoit un plugin « panel » : accès au lecteur, à la bibliothèque et à ses réglages.
+
+    api.player (signaux track_changed, playing_changed ; api.player.mp = QMediaPlayer),
+    api.lib, api.toast(msg), api.colors(), api.load(clé, défaut), api.save(clé, valeur),
+    api.AudioLoader (décodage d'un fichier en numpy), api.ParamSlider (curseur 4tafy), api.dsp
+    """
+
+    def __init__(self, main, plugin_id):
+        from .studio_page import AudioLoader, ParamSlider
+        self.main = main
+        self.player = main.player
+        self.lib = main.lib
+        self.settings = main.settings
+        self.dsp = dsp
+        self.AudioLoader = AudioLoader
+        self.ParamSlider = ParamSlider
+        self.plugin_id = plugin_id
+
+    def toast(self, msg):
+        self.main.toast(msg)
+
+    def colors(self):
+        return self.main.settings.colors
+
+    def load(self, key, default=None):
+        return self.settings.data.get("plugin_params", {}).get(self.plugin_id, {}).get(key, default)
+
+    def save(self, key, value):
+        self.settings.data.setdefault("plugin_params", {}).setdefault(self.plugin_id, {})[key] = value
+        self.settings.save()
+
+
+def stop_panel(plugin):
+    """Arrête proprement un plugin « panel » (fonction stop() facultative du plugin)."""
+    fn = getattr(plugin.module, "stop", None) if plugin.module else None
+    if callable(fn):
+        try:
+            fn()
+        except Exception:
+            traceback.print_exc()
+
+
 def run(plugin, audio, params, bpm=0, progress=None):
     """Exécute un plugin et vérifie son résultat."""
     if not plugin.ok:
@@ -210,6 +192,7 @@ def run(plugin, audio, params, bpm=0, progress=None):
     full = dict(plugin.defaults(), **(params or {}))
     ctx = Context(dsp.SR, bpm, progress)
     out = plugin.process(audio.astype(np.float32, copy=True), dsp.SR, full, ctx)
+    plugin.last_output = dict(ctx.output)
     out = np.asarray(out, dtype=np.float32)
     if out.ndim == 1:
         out = np.stack([out, out], axis=1)

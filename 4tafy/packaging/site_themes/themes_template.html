@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packs de thèmes · 4tafy</title>
+<meta name="description" content="{{TOTAL}} thèmes gratuits pour 4tafy : couleurs, forme des boutons, polices et fond d'écran.">
+<meta name="theme-color" content="#e8e9eb">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/style.css?v=3">
+<link rel="stylesheet" href="/themes.css?v=2">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-r" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></symbol>
+</svg>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/logo.svg" alt="" width="28" height="28">4tafy</a>
+    <nav>
+      <a class="hide-s" href="/#fonctions">Fonctions</a>
+      <a class="hide-s" href="/#partage">Partage</a>
+      <a href="/themes" aria-current="page">Thèmes</a>
+      <a href="/support">Aide</a>
+      <a class="gh" href="https://github.com/1fame-lgtm/4tafy" rel="noopener"><svg><use href="#i-gh"/></svg>GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap themes">
+  <div class="t-head">
+    <p class="kicker">Personnaliser</p>
+    <h1>Packs de thèmes</h1>
+    <p class="intro">{{TOTAL}} thèmes gratuits qui changent tout le look de 4tafy : couleurs, forme des boutons, contours, polices et fond d'écran.</p>
+    <ol class="how">
+      <li><b>1</b><span>Télécharge un pack.</span></li>
+      <li><b>2</b><span>Dans 4tafy : <em>Personnaliser</em> puis <em>Importer un thème…</em>, et choisis le fichier .zip.</span></li>
+      <li><b>3</b><span>Clique sur un thème dans <em>Mes thèmes</em> : il s'applique tout de suite.</span></li>
+    </ol>
+    <p class="old">Avec 4tafy 1.28 ou avant : décompresse le .zip, puis <em>Charger un pack de thèmes…</em> et choisis le dossier.</p>
+    <div class="chips" id="chips">
+      <button type="button" data-tone="" class="on">Tout</button>
+      <button type="button" data-tone="sombre">Sombres</button>
+      <button type="button" data-tone="clair">Clairs</button>
+    </div>
+  </div>
+
+{{PACKS}}
+</main>
+
+<dialog id="zoom" class="dark" aria-label="Aperçu du thème">
+  <img id="zimg" alt="">
+  <div class="zbar">
+    <button type="button" id="zprev" aria-label="Thème précédent"><svg><use href="#i-l"/></svg></button>
+    <span id="zname"></span>
+    <button type="button" id="znext" aria-label="Thème suivant"><svg><use href="#i-r"/></svg></button>
+    <button type="button" id="zclose" aria-label="Fermer" autofocus><svg><use href="#i-x"/></svg></button>
+  </div>
+</dialog>
+
+<footer>
+  <div class="wrap">
+    <span>4tafy · open source</span>
+    <a href="/">Accueil</a>
+    <a href="/support">Aide</a>
+    <a href="https://github.com/1fame-lgtm/4tafy" rel="noopener">GitHub</a>
+    <span class="sp">Captures faites avec une bibliothèque de démo.</span>
+  </div>
+</footer>
+<script src="/themes.js?v=2" defer></script>
+</body>
+</html>

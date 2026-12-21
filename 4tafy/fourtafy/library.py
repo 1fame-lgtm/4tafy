@@ -52,6 +52,23 @@ class Library:
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=1, ensure_ascii=False)
             os.replace(tmp, self.path)
+            self._backup()
+
+    def _backup(self):
+        """Une copie datée de library.json par jour dans backups/, les 7 dernières gardées."""
+        import shutil
+        from datetime import date
+        d = self.path.parent / "backups"
+        dest = d / f"library-{date.today().isoformat()}.json"
+        if dest.exists():
+            return
+        try:
+            d.mkdir(exist_ok=True)
+            shutil.copy2(self.path, dest)
+            for old in sorted(d.glob("library-*.json"))[:-7]:
+                old.unlink()
+        except OSError:
+            pass                     # une sauvegarde ratée ne doit jamais empêcher d'enregistrer
 
     # ------------------------------------------------------------------ titres
     def add_track(self, **fields):
@@ -70,13 +87,14 @@ class Library:
         if not source_id:
             return None
         with self.lock:
-            return next((t for t in self.tracks.values() if t["source_id"] == source_id), None)
+            return next((t for t in self.tracks.values() if t["source_id"] == source_id and not t.get("discover")),
+                        None)
 
     def find_by_path(self, path):
         norm = os.path.normcase(os.path.abspath(path))
         with self.lock:
             return next((t for t in self.tracks.values()
-                         if t["path"] and os.path.normcase(os.path.abspath(t["path"])) == norm), None)
+                         if t["path"] and not t.get("discover") and os.path.normcase(os.path.abspath(t["path"])) == norm), None)
 
     def update_track(self, tid, **fields):
         with self.lock:
@@ -112,9 +130,12 @@ class Library:
                 pl["tracks"] = [x for x in pl["tracks"] if x in self.tracks]
             self.save()
 
-    def all_tracks(self):
+    def all_tracks(self, discoveries=False):
+        """Tous les titres. Les « découvertes » (sons similaires écoutés à l'essai, pas encore ajoutés)
+        restent cachés, sauf si discoveries=True."""
         with self.lock:
-            return sorted(self.tracks.values(), key=lambda t: t["added"], reverse=True)
+            return sorted((t for t in self.tracks.values() if discoveries or not t.get("discover")),
+                          key=lambda t: t["added"], reverse=True)
 
     def liked_tracks(self):
         return [t for t in self.all_tracks() if t["liked"]]
@@ -171,6 +192,27 @@ class Library:
             i = pl["tracks"].index(tid)
             j = max(0, min(len(pl["tracks"]) - 1, i + delta))
             pl["tracks"].insert(j, pl["tracks"].pop(i))
+            self.save()
+
+    def reorder_in_playlist(self, pid, tids, before=None):
+        """Glisser-déposer : pose les sons `tids` (dans leur ordre actuel) juste avant le son `before`
+        (None = à la fin de la playlist)."""
+        with self.lock:
+            pl = self.get_playlist(pid)
+            if not pl:
+                return
+            moving = set(tids)
+            block = [t for t in pl["tracks"] if t in moving]
+            rest = [t for t in pl["tracks"] if t not in moving]
+            i = rest.index(before) if before in rest else len(rest)
+            pl["tracks"] = rest[:i] + block + rest[i:]
+            self.save()
+
+    def reorder_playlists(self, pids):
+        """Nouvel ordre des playlists (barre de gauche, accueil)."""
+        with self.lock:
+            rank = {pid: i for i, pid in enumerate(pids)}
+            self.playlists.sort(key=lambda p: rank.get(p["id"], len(rank)))
             self.save()
 
     def playlist_tracks(self, pid):
