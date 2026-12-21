@@ -1791,3 +1791,29 @@ EN.update({
         "A background in the cover's colors that drifts slowly, the sung line stepping forward, words lifting up, "
         "an always-white glow, blurred far-away lines, wave scrolling and a cover that beats with the bass.",
 })
+
+# ---- refonte « lecteur au centre » + profils d'écoute
+EN.update({
+    "Ma musique": "My music", "Playlists": "Playlists", "Titres": "Songs", "Artistes": "Artists",
+    "Playlist · {n} titres": "Playlist · {n} songs", "Playlist · 1 titre": "Playlist · 1 song",
+    "En lecture": "Now playing", "Paroles en karaoké": "Karaoke lyrics",
+    "Afficher « Ma musique » (Ctrl+B)": "Show “My music” (Ctrl+B)",
+    "Masquer « Ma musique » (Ctrl+B)": "Hide “My music” (Ctrl+B)",
+    "Qui écoute ?": "Who's listening?",
+    "Chaque profil a ses titres likés, ses playlists, son historique et son bilan.":
+        "Each profile has its own liked songs, playlists, history and recap.",
+    "Gérer les profils": "Manage profiles", "Terminé": "Done", "Ajouter": "Add", "Ajouter un profil": "Add a profile",
+    "1 titre liké": "1 liked song", "{n} titres likés": "{n} liked songs",
+    "Modifier le profil": "Edit profile", "Nouveau profil": "New profile",
+    "Choisir une photo…": "Choose a photo…", "Choisir une photo": "Choose a photo", "Images": "Images",
+    "Utiliser l'initiale": "Use the initial", "Nom du profil": "Profile name", "Ton prénom": "Your first name",
+    "Bibliothèque partagée": "Shared library",
+    "Les sons importés sont visibles par tous les profils": "Imported songs are visible to every profile",
+    "Demander qui écoute au démarrage": "Ask who's listening at startup",
+    "Sinon, 4tafy rouvre le dernier profil utilisé": "Otherwise 4tafy reopens the last profile used",
+    "Supprimer le profil": "Delete profile", "Annuler": "Cancel", "Enregistrer": "Save",
+    "Créer le profil": "Create profile", "Écris un nom": "Type a name",
+    "Confirmer : ses likes et playlists seront effacés": "Confirm: its likes and playlists will be erased",
+    "changer de profil": "switch profile", "en cours": "current",
+    "Modifier mon profil…": "Edit my profile…", "Ajouter un profil…": "Add a profile…",
+})

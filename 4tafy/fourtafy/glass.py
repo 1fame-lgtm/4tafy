@@ -9,7 +9,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 
 NAME = "Liquid Glass"
-CAPSULE_H = 72          # hauteur de la capsule du lecteur
+CAPSULE_H = 84          # hauteur de la capsule du lecteur
 CAPSULE_R = 22          # arrondi de la capsule
 CAPSULE_MAX = 1120      # largeur maximale de la capsule (centrée)
 CAPSULE_SIDE = 12       # marge minimale à gauche / à droite

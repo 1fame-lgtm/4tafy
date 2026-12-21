@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPropertyAnimation, QRect, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QFont, QFontMetrics, QIcon, QKeySequence, QShortcut
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QFontMetrics, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QFileDialog,
                                QFormLayout, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPushButton, QSizePolicy,
@@ -87,6 +87,10 @@ class MainWindow(QMainWindow):
         ("Ma musique", [("home", "Accueil", "home"), ("library", "Bibliothèque", "library"),
                         ("liked", "Titres likés", "heart_full"), ("queue", "File d'attente", "queue")]),
     ]
+    # barre d'icônes de gauche (refonte « lecteur au centre »)
+    RAIL = [("home", "Accueil", "home"), ("library", "Bibliothèque", "library"), ("liked", "Titres likés", "heart_full"),
+            ("queue", "File d'attente", "queue"), ("studio", "Studio", "sliders"), ("plugins", "Effets", "wand"),
+            ("import", "Importer", "download")]
     # outils : dans le menu du bouton rouage, en haut à droite
     TOOLS = [("import", "Importer", "download"), ("studio", "Studio", "sliders"), ("plugins", "Effets", "wand"),
              ("settings", "Personnaliser", "brush"), ("params", "Paramètres", "gear")]
@@ -281,50 +285,50 @@ class MainWindow(QMainWindow):
         return b
 
     def _build_sidebar(self):
+        """Refonte « lecteur au centre » : une barre d'icônes (fenêtre, logo, pages, profil, réglages) puis la
+        colonne « Ma musique » (playlists, titres, artistes). Ctrl+B replie la colonne, la barre d'icônes reste."""
         side = QFrame()
         side.setObjectName("side")
-        side.setFixedWidth(250)
-        v = QVBoxLayout(side)
-        v.setContentsMargins(10, 0, 10, 10)
-        v.setSpacing(1)
+        side.setFixedWidth(self.SIDE_W)
+        outer = QHBoxLayout(side)
+        outer.setContentsMargins(0, 0, 0, 10)
+        outer.setSpacing(0)
+        self._side, self._side_compact, self._side_gain = side, False, 0
+        self._side_gaps, self._side_titles = [], []
 
-        # rangée du haut : boutons de fenêtre (zone de déplacement)
+        # ---- barre d'icônes
+        rail = self._rail = QFrame()
+        rail.setObjectName("rail")
+        rail.setFixedWidth(self.SIDE_MINI)
+        v = QVBoxLayout(rail)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(4)
         head = DragArea()
-        head.setFixedHeight(52)
+        head.setFixedHeight(44)
         hl = QHBoxLayout(head)
-        hl.setContentsMargins(8, 0, 4, 0)
+        hl.setContentsMargins(10, 0, 6, 0)
         self.lights = TrafficLights()
         hl.addWidget(self.lights)
         hl.addStretch()
-        self.version_lbl = QLabel(f"v{VERSION}")   # numéro de version, en petit et en gris, à gauche du logo
+        v.addWidget(head)
+        self.version_lbl = QLabel(f"v{VERSION}")
         self.version_lbl.setObjectName("version")
-        self.version_lbl.setToolTip(f"4tafy {VERSION}")
-        hl.addWidget(self.version_lbl, 0, Qt.AlignVCenter)
-        hl.addSpacing(6)
-        self.logo_icon = QLabel()
-        self.logo_icon.setFixedSize(28, 28)
-        hl.addWidget(self.logo_icon)
+        self.version_lbl.hide()
         self.logo_text = QLabel("4tafy")
         self.logo_text.setObjectName("logo")
-        self.logo_text.setTextFormat(Qt.RichText)
-        hl.addWidget(self.logo_text)
-        v.addWidget(head)
-
-        # recherche (comme dans Musique sur Mac)
+        self.logo_text.hide()
+        self.logo_icon = QLabel()
+        self.logo_icon.setFixedSize(34, 34)
+        self.logo_icon.setToolTip(f"4tafy {VERSION}")
+        v.addWidget(self.logo_icon, 0, Qt.AlignHCenter)
+        v.addSpacing(14)
+        # recherche du menu : gardée pour le code qui s'en sert, la recherche visible est celle du haut
         self.search_box = QLineEdit()
         self.search_box.setObjectName("search")
-        self.search_box.setPlaceholderText("Rechercher")
-        self.search_box.setToolTip("Cherche dans les titres, les artistes, les albums… et les paroles")
-        self.search_box.setClearButtonEnabled(True)
-        self.search_box.setFocusPolicy(Qt.ClickFocus)
-        self._search_action = self.search_box.addAction(gfx.icon("search", "#888888"), QLineEdit.LeadingPosition)
-        self.search_box.textChanged.connect(lambda t: self._on_search(t))   # menu : recherche dans la bibliothèque
+        self.search_box.hide()
+        self.search_box.textChanged.connect(lambda t: self._on_search(t))
         self.search_box.returnPressed.connect(lambda: self._on_search(self.search_box.text(), force=True))
-        v.addWidget(self.search_box)
-        # espaces et titres de section du menu : resserrés quand la fenêtre est basse (voir _fit_sidebar)
-        self._side, self._side_compact, self._side_gain = side, False, 0
-        self._side_gaps, self._side_titles = [], []
-        self._side_gap(v, 14)
+        self._search_action = self.search_box.addAction(gfx.icon("search", "#888888"), QLineEdit.LeadingPosition)
 
         self.nav_group = QButtonGroup(self)
         self.nav_btns = {}
@@ -332,55 +336,222 @@ class MainWindow(QMainWindow):
                    "import": self.show_import, "queue": self.show_queue, "settings": self.show_settings,
                    "params": self.show_params, "studio": self.show_studio, "plugins": self.show_plugins}
         self._ph_label = None
-        for section, keys in self.NAV:
-            t = QLabel(section)
-            t.setObjectName("section")
-            t.setContentsMargins(10, 6, 0, 4)
-            self._side_titles.append(t)
-            v.addWidget(t)
-            for key, text, ic in keys:
-                b = QPushButton(f"  {text}")
-                b.setObjectName("nav")
-                b.setCheckable(True)
-                b.setIconSize(QSize(18, 18))
-                b.clicked.connect(actions[key])
-                self.bind_icon(b, ic, "accent")
-                self.nav_group.addButton(b)
-                self.nav_btns[key] = b
-                v.addWidget(b)
-                if not hasattr(self, "nav_ind"):
-                    from .fx import NavIndicator
-                    self.nav_ind = NavIndicator(b.parentWidget() or side)
-            self._side_gap(v, 12)
+        for key, text, ic in self.RAIL:
+            b = QPushButton()
+            b.setObjectName("nav")
+            b.setCheckable(True)
+            b.setFixedSize(44, 44)
+            b.setIconSize(QSize(20, 20))
+            b._full_text = text
+            b.setToolTip(text)
+            b.setAccessibleName(text)
+            b.setStyleSheet("text-align: center; padding: 0;")
+            b.clicked.connect(actions[key])
+            self.bind_icon(b, ic, "subtext")
+            self.nav_group.addButton(b)
+            self.nav_btns[key] = b
+            v.addWidget(b, 0, Qt.AlignHCenter)
+            if not hasattr(self, "nav_ind"):
+                from .fx import NavIndicator
+                self.nav_ind = NavIndicator(rail)
+        v.addStretch()
+        self.profile_btn = QPushButton()
+        self.profile_btn.setObjectName("avatar")
+        self.profile_btn.setFixedSize(40, 40)
+        self.profile_btn.setIconSize(QSize(34, 34))
+        self.profile_btn.setCursor(Qt.PointingHandCursor)
+        self.profile_btn.clicked.connect(self._profile_menu)
+        v.addWidget(self.profile_btn, 0, Qt.AlignHCenter)
+        v.addSpacing(4)
+        for key, text, ic in (("params", "Paramètres", "gear"),):
+            b = QPushButton()
+            b.setObjectName("nav")
+            b.setCheckable(True)
+            b.setFixedSize(44, 44)
+            b.setIconSize(QSize(20, 20))
+            b._full_text = text
+            b.setToolTip(text)
+            b.setAccessibleName(text)
+            b.setStyleSheet("text-align: center; padding: 0;")
+            b.clicked.connect(actions[key])
+            self.bind_icon(b, ic, "subtext")
+            self.nav_group.addButton(b)
+            self.nav_btns[key] = b
+            v.addWidget(b, 0, Qt.AlignHCenter)
+        outer.addWidget(rail)
 
-        ph = QHBoxLayout()
-        ph.setContentsMargins(10, 0, 0, 0)
-        t = QLabel("Playlists")
-        t.setObjectName("section")
-        self._ph_label = t
-        ph.addWidget(t)
-        ph.addStretch()
-        self._ph_plus = self._icon_btn("plus", "Nouvelle playlist", 14, slot=lambda: self.new_playlist())
-        ph.addWidget(self._ph_plus)
-        self._ph_row = ph
-        v.addLayout(ph)
+        # ---- colonne « Ma musique »
+        col = self._libcol = QFrame()
+        col.setObjectName("libcol")
+        c = QVBoxLayout(col)
+        c.setContentsMargins(12, 0, 8, 0)
+        c.setSpacing(0)
+        chead = DragArea()
+        chead.setFixedHeight(52)
+        ch = QHBoxLayout(chead)
+        ch.setContentsMargins(4, 6, 0, 0)
+        t = QLabel("Ma musique")
+        t.setObjectName("coltitle")
+        ch.addWidget(t)
+        ch.addStretch()
+        self._ph_plus = self._icon_btn("plus", "Nouvelle playlist", 16, "text", slot=lambda: self.new_playlist())
+        ch.addWidget(self._ph_plus)
+        self._ph_row = ch
+        c.addWidget(chead)
+        self.search_box.setPlaceholderText("Rechercher")
+        self.search_box.setClearButtonEnabled(True)
+        self.search_box.setFocusPolicy(Qt.ClickFocus)
+        c.addWidget(self.search_box)          # fenêtre étroite : la recherche du haut descend ici
+        c.addSpacing(6)
+        tabs = QHBoxLayout()
+        tabs.setContentsMargins(4, 2, 0, 10)
+        tabs.setSpacing(6)
+        self._col_group = QButtonGroup(self)
+        self._col_tabs = {}
+        for key, text in (("playlists", "Playlists"), ("tracks", "Titres"), ("artists", "Artistes")):
+            b = QPushButton(text)
+            b.setObjectName("chip")
+            b.setCheckable(True)
+            b.setCursor(Qt.PointingHandCursor)
+            b.clicked.connect(lambda _c=False, k=key: self._col_show(k))
+            self._col_group.addButton(b)
+            self._col_tabs[key] = b
+            tabs.addWidget(b)
+        tabs.addStretch()
+        c.addLayout(tabs)
         from .widgets import ReorderList
+        self._col_stack = QStackedWidget()
         self.pl_list = ReorderList(self.settings.colors)     # glisser-déposer pour changer l'ordre
         self.pl_list.set_reorderable(True)
         self.pl_list.rows_moved.connect(self._playlists_moved)
         self.pl_list.tracks_dropped.connect(self._tracks_dropped_on_pl)
-        self.pl_list.setIconSize(QSize(34, 34))
+        self.pl_list.setIconSize(QSize(42, 42))
         self.pl_list.setSpacing(0)
         self.pl_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.pl_list.itemClicked.connect(lambda it: self.open_playlist(it.data(Qt.UserRole)))
         self.pl_list.itemDoubleClicked.connect(lambda it: self.play_playlist(it.data(Qt.UserRole)))
         self.pl_list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.pl_list.customContextMenuRequested.connect(self._pl_list_menu)
-        v.addWidget(self.pl_list, 1)
+        self._col_stack.addWidget(self.pl_list)
+        self.col_tracks = ReorderList(self.settings.colors)
+        self.col_tracks.setIconSize(QSize(42, 42))
+        self.col_tracks.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.col_tracks.itemDoubleClicked.connect(self._col_play_track)
+        self.col_tracks.itemClicked.connect(self._col_play_track)
+        self._col_stack.addWidget(self.col_tracks)
+        self.col_artists = ReorderList(self.settings.colors)
+        self.col_artists.setIconSize(QSize(42, 42))
+        self.col_artists.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.col_artists.itemClicked.connect(lambda it: self.show_artist(it.data(Qt.UserRole)))
+        self._col_stack.addWidget(self.col_artists)
+        from .widgets import TwoLineDelegate
+        for lst in (self.pl_list, self.col_tracks, self.col_artists):
+            lst.setItemDelegate(TwoLineDelegate(lambda: self.settings.colors, lst))
+            lst.setMouseTracking(True)
+            lst.setObjectName("collist")
+        c.addWidget(self._col_stack, 1)
+        outer.addWidget(col, 1)
+        self._col_tabs["playlists"].setChecked(True)
         return side
 
+    def _col_show(self, key):
+        """Onglets de la colonne « Ma musique »."""
+        self._col_tabs[key].setChecked(True)
+        self._col_key = key
+        self._col_stack.setCurrentIndex(("playlists", "tracks", "artists").index(key))
+        self._ph_plus.setVisible(key == "playlists")
+        self._refresh_col()
+
+    def _refresh_col(self):
+        key = getattr(self, "_col_key", "playlists")
+        if key == "tracks":
+            lst = self.col_tracks
+            lst.colors = self.settings.colors
+            lst.clear()
+            cur = self.player.current_id
+            for t in self.lib.all_tracks()[:300]:
+                it = QListWidgetItem(gfx.track_cover(t, 42, 8), f"{t['title']}\n{t.get('artist') or ''}")
+                it.setData(Qt.UserRole, t["id"])
+                it.setToolTip(f"{t['title']} • {t.get('artist') or ''}")
+                it.setSizeHint(QSize(0, 56))
+                lst.addItem(it)
+                if t["id"] == cur:
+                    it.setSelected(True)
+        elif key == "artists":
+            from collections import Counter
+            from .widgets import artist_names
+            lst = self.col_artists
+            lst.colors = self.settings.colors
+            lst.clear()
+            count, cover = Counter(), {}
+            for t in self.lib.all_tracks():
+                for a in artist_names(t.get("artist") or ""):
+                    count[a] += 1
+                    cover.setdefault(a, t)
+            for a, n in sorted(count.items(), key=lambda x: (-x[1], x[0].lower()))[:300]:
+                it = QListWidgetItem(gfx.track_cover(cover[a], 42, 21), f"{a}\n{n} titre{'s' * (n > 1)}")
+                it.setData(Qt.UserRole, a)
+                it.setSizeHint(QSize(0, 56))
+                lst.addItem(it)
+
+    def _col_play_track(self, it):
+        ids = [self.col_tracks.item(i).data(Qt.UserRole) for i in range(self.col_tracks.count())]
+        tid = it.data(Qt.UserRole)
+        if tid in ids:
+            self.play_ids(ids, ids.index(tid))
+
+    # ------------------------------------------------------------------ profils d'écoute
+    def _sync_profile_btn(self):
+        from . import profiles
+        p = profiles.current()
+        self.profile_btn.setIcon(QIcon(profiles.avatar(p, 34, self.devicePixelRatioF(),
+                                                       ring="#ffffff" if QColor(self.settings.colors["bg"]).lightness() < 140
+                                                       else "#1c1c1e")))
+        self.profile_btn.setToolTip(f"{p['name']} · " + tr("changer de profil"))
+        self.profile_btn.setAccessibleName(p["name"])
+
+    def _profile_menu(self):
+        from . import profiles
+        from .config import PROFILE_ID
+        m = QMenu(self)
+        d = profiles.load()
+        dpr = self.devicePixelRatioF()
+        for p in d["profiles"]:
+            a = m.addAction(QIcon(profiles.avatar(p, 26, dpr)), p["name"] + ("   ·  " + tr("en cours") if p["id"] == PROFILE_ID else ""))
+            a.setEnabled(p["id"] != PROFILE_ID)
+            a.triggered.connect(lambda _c=False, pid=p["id"]: self.switch_profile(pid))
+        m.addSeparator()
+        m.addAction(gfx.icon("edit", self.settings.colors["subtext"]), tr("Modifier mon profil…"), self._edit_profile)
+        m.addAction(gfx.icon("plus", self.settings.colors["subtext"]), tr("Ajouter un profil…"), self._add_profile)
+        m.exec(self.profile_btn.mapToGlobal(QPoint(self.profile_btn.width() + 8, self.profile_btn.height())
+                                            - QPoint(0, m.sizeHint().height())))
+
+    def _edit_profile(self):
+        from .config import PROFILE_ID
+        from .profile_ui import ProfileDialog
+        from . import profiles
+        before = profiles.load()["shared"]
+        if ProfileDialog(PROFILE_ID, self.settings.colors, self).exec():
+            self._sync_profile_btn()
+            if profiles.load()["shared"] != before:      # la bibliothèque visible change : on relance
+                self.restart_app()
+
+    def _add_profile(self):
+        from .profile_ui import ProfileDialog
+        d = ProfileDialog(None, self.settings.colors, self)
+        if d.exec() and d.pid:
+            self.switch_profile(d.pid)
+
+    def switch_profile(self, pid):
+        """Change de profil : 4tafy se relance tout de suite sur ce profil (tout est enregistré avant)."""
+        import os
+        from . import profiles
+        profiles.set_current(pid)
+        os.environ["FOURTAFY_PROFILE"] = pid
+        self.restart_app()
+
     # ------------------------------------------------------------------ menu de gauche repliable
-    SIDE_W, SIDE_MINI = 250, 90
+    SIDE_W, SIDE_MINI = 72 + 270, 72
 
     def _seek_info(self, frac):
         """Pour la bulle de la barre de progression : « 1:42 » et la ligne de paroles chantée à ce moment
@@ -489,25 +660,11 @@ class MainWindow(QMainWindow):
         self.nav_ind.follow(self.nav_btns.get(key or self.view[0]), soft)
 
     def _apply_side_mode(self, on):
+        """Replié (Ctrl+B) : la colonne « Ma musique » disparaît, la barre d'icônes reste."""
         self._side_mini = on
-        self.side_btn.setToolTip("Déplier le menu (Ctrl+B)" if on else "Replier le menu (Ctrl+B)")
-        for w in (self.version_lbl, self.logo_icon, self.logo_text, self._ph_label):
-            if w is not None:
-                w.setVisible(not on)
-        for t in self._side_titles:
-            t.setVisible(not on)
-        self._ph_row.setContentsMargins(0 if on else 10, 0, 0, 0)
-        self._ph_row.setAlignment(self._ph_plus, Qt.AlignHCenter if on else Qt.AlignRight)
-        for key, b in self.nav_btns.items():
-            if not hasattr(b, "_full_text"):
-                b._full_text = b.text()
-            b.setText("" if on else b._full_text)
-            b.setToolTip(b._full_text.strip() if on else "")
-            b.setStyleSheet("text-align: center; padding-left: 0; padding-right: 0;" if on else "")
+        self.side_btn.setToolTip("Afficher « Ma musique » (Ctrl+B)" if on else "Masquer « Ma musique » (Ctrl+B)")
+        self._libcol.setVisible(not on)
         self.lights.setVisible(True)
-        self.pl_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        if on:
-            self.search_box.hide()
         self._refresh_playlists()
         QTimer.singleShot(0, self._place_topsearch)
         QTimer.singleShot(0, self._sync_nav_ind)
@@ -518,37 +675,10 @@ class MainWindow(QMainWindow):
         self._side_gaps.append((gap, size))
 
     def _fit_sidebar(self):
-        """Fenêtre basse (ex. 1567 × 695) : le menu de gauche se resserre pour que la liste des playlists en montre
-        au moins 3 ; il reprend sa taille normale dès qu'il y a la place."""
-        want = 3 * 44 + 4
-        h = self.pl_list.height()
-        if not self._side_compact and h < want:
-            self._set_side_compact(True)
-        elif self._side_compact and h - self._side_gain >= want + 8:
-            self._set_side_compact(False)
+        """La barre d'icônes a toujours la place (boutons de 44 px) : rien à resserrer."""
 
     def _set_side_compact(self, on):
-        if on == self._side_compact:
-            return
         self._side_compact = on
-        btns = list(self.nav_btns.values())
-        tight = max(26, btns[0].fontMetrics().height() + 10)   # jamais plus petit que le texte et l'icône
-        if on:
-            self._side_gain = sum(max(0, b.height() - tight) for b in btns) + \
-                sum(size - size // 2 for _g, size in self._side_gaps) + 6 * len(self._side_titles)
-        for b in btns:
-            if on:
-                b.setStyleSheet("QPushButton#nav { padding-top: 2px; padding-bottom: 2px; }")
-                b.setFixedHeight(tight)
-            else:
-                b.setStyleSheet("")
-                b.setMinimumHeight(0)
-                b.setMaximumHeight(16777215)
-        for gap, size in self._side_gaps:
-            gap.changeSize(0, size // 2 if on else size, QSizePolicy.Minimum, QSizePolicy.Fixed)
-        for t in self._side_titles:
-            t.setContentsMargins(10, 2 if on else 6, 0, 2 if on else 4)
-        self._side.layout().invalidate()
 
     def _build_toolbar(self):
         """Barre du haut du contenu : précédent / suivant + titre ; sert aussi à déplacer la fenêtre."""
@@ -763,7 +893,7 @@ class MainWindow(QMainWindow):
         from .nowplaying import TintBar
         bar = self.bar = TintBar()            # teintée de la couleur de la pochette en cours
         bar.setObjectName("bar")
-        bar.setFixedHeight(84)
+        bar.setFixedHeight(92)
         h = QHBoxLayout(bar)
         h.setContentsMargins(16, 8, 20, 8)
 
@@ -796,14 +926,14 @@ class MainWindow(QMainWindow):
         center = QVBoxLayout()
         center.setSpacing(2)
         ctr = QHBoxLayout()
-        ctr.setSpacing(12)
+        ctr.setSpacing(18)
         ctr.addStretch()
         self.shuffle_btn = self._icon_btn("shuffle", "Aléatoire", 20, slot=self._toggle_shuffle)
         self.prev_btn = self._icon_btn("prev", "Précédent (Ctrl+←)", 20, "text", self.player.prev)
         self.play_btn = QPushButton()
         self.play_btn.setObjectName("playmain")
-        self.play_btn.setFixedSize(34, 34)
-        self.play_btn.setIconSize(QSize(16, 16))
+        self.play_btn.setFixedSize(42, 42)
+        self.play_btn.setIconSize(QSize(18, 18))
         self.play_btn.setCursor(Qt.PointingHandCursor)
         self.play_btn.setToolTip("Lecture / Pause (Espace)")
         self.play_btn.clicked.connect(self.toggle_play)
@@ -812,7 +942,6 @@ class MainWindow(QMainWindow):
         for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.next_btn, self.repeat_btn):
             ctr.addWidget(b)
         ctr.addStretch()
-        center.addLayout(ctr)
         seek_row = QHBoxLayout()
         self.t_cur = QLabel("0:00")
         self.t_cur.setObjectName("small")
@@ -826,7 +955,8 @@ class MainWindow(QMainWindow):
         seek_row.addWidget(self.t_cur)
         seek_row.addWidget(self.seek, 1)
         seek_row.addWidget(self.t_tot)
-        center.addLayout(seek_row)
+        center.addLayout(seek_row)           # refonte : la progression au-dessus, les boutons centrés dessous
+        center.addLayout(ctr)
         h.addLayout(center, 1)
 
         right = self._bar_right = QWidget()
@@ -937,25 +1067,16 @@ class MainWindow(QMainWindow):
         filled = style_of(s)["nav"] == "accent"    # onglet choisi rempli d'accent : son icône passe en contraste
         for btn, name, key in self._icon_bindings:
             ic = gfx.icon(name, self._color(key))
-            if filled and btn.objectName() == "nav" and btn.isCheckable():
-                on = gfx.icon(name, self._color("on_accent"))
+            if btn.objectName() == "nav" and btn.isCheckable():     # page ouverte : icône claire (ou sur l'accent)
+                on = gfx.icon(name, self._color("on_accent" if filled else "text"))
                 ic.addPixmap(on.pixmap(48, 48), QIcon.Normal, QIcon.On)
                 ic.addPixmap(on.pixmap(48, 48), QIcon.Active, QIcon.On)
             btn.setIcon(ic)
         icon = self.current_icon()
         self.setWindowIcon(icon)
         app.setWindowIcon(icon)
-        if s["custom_icon"]:                           # icône perso : son image + « 4tafy » écrit
-            self.logo_icon.setFixedSize(28, 28)
-            self.logo_icon.setPixmap(icon.pixmap(QSize(28, 28), self.devicePixelRatioF()))
-            self.logo_text.setText(f'<span style="color:{s.colors["accent"]}">4</span>tafy')
-            QTimer.singleShot(0, self._fit_logo)
-        else:                                          # logo officiel en long, aux couleurs du thème
-            self.logo_icon.clear()
-            self.logo_icon.setFixedSize(0, 0)
-            self.logo_text.setStyleSheet("")
-            self.logo_text.setPixmap(gfx.wordmark_pixmap(24, s.colors["text"], s.colors["accent"],
-                                                         self.devicePixelRatioF()))
+        self.logo_icon.setPixmap(icon.pixmap(QSize(34, 34), self.devicePixelRatioF()))   # en haut de la barre d'icônes
+        self._sync_profile_btn()
         self._set_side_compact(False)                  # nouveau thème (densité, police) : on remesure le menu
         QTimer.singleShot(0, self._fit_sidebar)
         self.studio_page.apply_theme()
@@ -1360,6 +1481,7 @@ class MainWindow(QMainWindow):
 
     def refresh_all(self):
         self._refresh_playlists()
+        self._refresh_col()
         self.import_page.refresh_targets()
         kind = self.view[0]
         if kind == "home":
@@ -1383,14 +1505,14 @@ class MainWindow(QMainWindow):
         self.pl_list.colors = self.settings.colors
         cur = self.view[1] if self.view[0] == "playlist" else None
         self.pl_list.clear()
-        mini = getattr(self, "_side_mini", False)
-        self.pl_list.setIconSize(QSize(40, 40) if mini else QSize(34, 34))
+        self.pl_list.setIconSize(QSize(42, 42))
         for pl in self.lib.playlists:
             n = len(pl["tracks"])
-            it = QListWidgetItem(self.playlist_cover(pl, 40 if mini else 34, 5), "" if mini else pl["name"])
+            sub = tr("Playlist · {n} titres").format(n=n) if n != 1 else tr("Playlist · 1 titre")
+            it = QListWidgetItem(self.playlist_cover(pl, 42, 8), f"{pl['name']}\n{sub}")
             it.setToolTip(f"{pl['name']} • {n} titre{'s' * (n > 1)}")
             it.setData(Qt.UserRole, pl["id"])
-            it.setSizeHint(QSize(0, 50 if mini else 44))
+            it.setSizeHint(QSize(0, 56))
             self.pl_list.addItem(it)
             if pl["id"] == cur:
                 it.setSelected(True)

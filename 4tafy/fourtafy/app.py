@@ -216,6 +216,9 @@ def _single_instance(app):
 
 
 def run():
+    restarted = "FOURTAFY_RESTARTED" in os.environ     # relance (Ctrl+R, changement de profil…) : pas de « Qui écoute ? »
+    from . import config as _cfg, profiles
+    _cfg.set_profile(profiles.startup_profile())        # profil d'écoute, avant de lire le moindre réglage
     if not _first_instance():           # déjà lancé (ou en train de se lancer) : on réveille l'autre et on part
         _hide_console()
         _wake_first()
@@ -251,6 +254,15 @@ def run():
         server = _single_instance(app)
         if server is None:
             sys.exit(0)          # 4tafy tourne déjà : sa fenêtre revient au premier plan
+    if not restarted and profiles.should_ask():
+        from .config import Settings as _S
+        from .profile_ui import WhoIsListening
+        pid = WhoIsListening.choose(_S().colors)
+        if pid is None:
+            sys.exit(0)                                  # fenêtre « Qui écoute ? » fermée : on quitte
+        if pid != _cfg.PROFILE_ID:
+            _cfg.set_profile(pid)       # (la langue reste celle déjà installée)
+        profiles.set_current(pid)
     from .main_window import MainWindow
     win = MainWindow()
     win.show()

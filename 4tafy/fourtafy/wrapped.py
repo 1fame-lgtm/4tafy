@@ -13,7 +13,8 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout
                                QVBoxLayout, QWidget)
 
 from . import graphics as gfx
-from .config import DATA_DIR
+from .config import DATA_DIR  # noqa: F401
+from . import config as _config
 from .i18n import tr
 from .themes import qcolor
 from .widgets import artist_names
@@ -25,7 +26,7 @@ SIDE = 84
 # =========================================================================== calcul
 def _days():
     try:
-        return json.loads((DATA_DIR / "stats.json").read_text(encoding="utf-8")).get("days", {})
+        return json.loads((_config.PROFILE_DIR / "stats.json").read_text(encoding="utf-8")).get("days", {})
     except (OSError, ValueError, AttributeError):
         return {}
 

@@ -362,6 +362,9 @@ class HomePage(QScrollArea, OnlineAdder):
         self.online.textChanged.connect(self._on_text)
         self.online.returnPressed.connect(self._on_enter)
         outer.addWidget(self.online)
+        from .stage_view import NowStage
+        self.stage = NowStage(main)          # refonte : le son en cours en grand, en haut de l'Accueil
+        outer.addWidget(self.stage)
 
         self.results = QWidget()
         rl = QVBoxLayout(self.results)

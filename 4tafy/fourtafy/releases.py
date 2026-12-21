@@ -6,12 +6,13 @@ import json
 import time
 from collections import Counter
 
-from .config import DATA_DIR
+from .config import DATA_DIR  # noqa: F401
+from . import config as _config
 from .matcher import norm
 from .online_search import _deezer, _deezer_item, find_artist_exact
 from .widgets import artist_names
 
-CACHE = DATA_DIR / "releases.json"
+
 MAX_AGE = 6 * 3600     # s : au-delà, on redemande à Deezer
 DAYS = 60              # « récent » = sorti ces 60 derniers jours
 TOP_ARTISTS = 15       # artistes les plus présents / écoutés de la bibliothèque
@@ -81,13 +82,13 @@ def load(names):
     """Sorties récentes (cache de quelques heures, sinon Deezer). Appelé dans un thread."""
     key = sorted(norm(n) for n in names)
     try:
-        cached = json.loads(CACHE.read_text(encoding="utf-8"))
+        cached = json.loads((_config.PROFILE_DIR / "releases.json").read_text(encoding="utf-8"))
         if cached["artists"] == key and time.time() - cached["time"] < MAX_AGE:
             return cached["items"]
     except (OSError, ValueError, KeyError):
         pass
     items = fetch(names)
-    CACHE.write_text(json.dumps({"time": time.time(), "artists": key, "items": items}, ensure_ascii=False),
+    (_config.PROFILE_DIR / "releases.json").write_text(json.dumps({"time": time.time(), "artists": key, "items": items}, ensure_ascii=False),
                      encoding="utf-8")
     return items
 

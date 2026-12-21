@@ -1361,3 +1361,56 @@ class TrackPicker(QWidget):
         self.all_btn.setEnabled(any(it.checkState() != Qt.Checked for it in visible))
         self.none_btn.setEnabled(bool(ids))
 
+
+
+class TwoLineDelegate(QStyledItemDelegate):
+    """Ligne de la colonne « Ma musique » : pochette, titre, petite ligne grise dessous (texte « titre\\nsous-titre »).
+    Sélection / survol : fond doux arrondi ; l'élément en cours (sélectionné) a son titre à la couleur d'accent."""
+
+    def __init__(self, colors, parent=None):
+        super().__init__(parent)
+        self.colors = colors                 # fonction → couleurs du thème
+
+    def sizeHint(self, option, index):
+        return QSize(option.rect.width(), 56)
+
+    def paint(self, p, option, index):
+        from PySide6.QtWidgets import QStyle
+        c = self.colors()
+        r = option.rect
+        p.save()
+        p.setRenderHint(QPainter.Antialiasing)
+        sel = bool(option.state & QStyle.State_Selected)
+        hov = bool(option.state & QStyle.State_MouseOver)
+        if sel or hov:
+            bg = QColor(c["text"])
+            bg.setAlpha(26 if sel else 14)
+            p.setPen(Qt.NoPen)
+            p.setBrush(bg)
+            p.drawRoundedRect(QRectF(r).adjusted(0, 2, -2, -2), 9, 9)
+        icon = index.data(Qt.DecorationRole)
+        x = r.left() + 8
+        if icon is not None:
+            pm = icon.pixmap(QSize(42, 42)) if hasattr(icon, "pixmap") else icon
+            p.drawPixmap(QRect(x, r.top() + (r.height() - 42) // 2, 42, 42), pm)
+            x += 42 + 12
+        text = (index.data(Qt.DisplayRole) or "").split("\n", 1)
+        title, sub = text[0], (text[1] if len(text) > 1 else "")
+        w = r.right() - x - 8
+        f = QFont(option.font)
+        f.setWeight(QFont.DemiBold if sel else QFont.Medium)
+        p.setFont(f)
+        fm = QFontMetrics(f)
+        p.setPen(QColor(c["accent"] if sel else c["text"]))
+        cy = r.top() + r.height() // 2
+        p.drawText(QRect(x, cy - fm.height() - (0 if sub else -fm.height() // 2), w, fm.height()),
+                   Qt.AlignLeft | Qt.AlignVCenter, fm.elidedText(title, Qt.ElideRight, w))
+        if sub:
+            f2 = QFont(option.font)
+            f2.setPointSizeF(max(7.0, f.pointSizeF() - 1.5) if f.pointSizeF() > 0 else 8.0)
+            p.setFont(f2)
+            fm2 = QFontMetrics(f2)
+            p.setPen(QColor(c["subtext"]))
+            p.drawText(QRect(x, cy + 1, w, fm2.height()), Qt.AlignLeft | Qt.AlignVCenter,
+                       fm2.elidedText(sub, Qt.ElideRight, w))
+        p.restore()

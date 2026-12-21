@@ -499,7 +499,7 @@ class CapsuleWrap(QWidget):
         if on == self.bar.floating:
             return
         self.bar.floating = on
-        self.bar.setFixedHeight(glass.CAPSULE_H if on else 84)
+        self.bar.setFixedHeight(glass.CAPSULE_H if on else 92)
         inner = self.bar.layout()
         if inner is not None:
             inner.setContentsMargins(*((18, 2, 18, 2) if on else (16, 8, 20, 8)))

@@ -70,7 +70,8 @@ class StatsPanel(QWidget):
         super().__init__()
         from fourtafy.config import DATA_DIR
         self.api = api
-        self.file = DATA_DIR / "stats.json"
+        from fourtafy import config as _config
+        self.file = _config.PROFILE_DIR / "stats.json"
         try:
             self.data = json.loads(self.file.read_text(encoding="utf-8"))
         except Exception:

@@ -85,6 +85,21 @@ QMainWindow {{ background: transparent; }}
 /* ---- structure de la fenêtre (style macOS) ---- */
 QFrame#side {{ background: {rgba(c['panel'], op)}; border-top-left-radius: {R}px; border-right: 1px solid {hair}; }}
 QFrame#content {{ background: {rgba(c['bg'], op)}; border-top-right-radius: {R}px; }}
+QFrame#rail {{ background: transparent; border-right: 1px solid {hair}; }}
+QFrame#libcol {{ background: transparent; }}
+QLabel#coltitle {{ font-size: {fs + 6}pt; font-weight: 800; }}
+QPushButton#chip {{ background: {soft2}; color: {t}; border: none; border-radius: 13px; padding: 5px 12px;
+    font-weight: 500; }}
+QPushButton#chip:hover {{ background: {rgba(t, 0.16)}; }}
+QPushButton#chip:checked {{ background: {t}; color: {c['bg']}; font-weight: 600; }}
+QPushButton#avatar {{ background: transparent; border: none; border-radius: 20px; padding: 0; }}
+QLabel#stagekicker {{ color: {c['accent']}; font-size: {fs - 1}pt; font-weight: 800; letter-spacing: 1px; }}
+QLabel#stagetitle {{ font-size: {fs + 20}pt; font-weight: 800; }}
+QLabel#stageartist {{ color: {c['subtext']}; font-size: {fs + 3}pt; }}
+QLabel#stagelyric {{ color: {rgba(t, 0.34)}; font-size: {fs + 7}pt; font-weight: 700; }}
+QLabel#stagelyriccur {{ color: {t}; font-size: {fs + 7}pt; font-weight: 700; }}
+QPushButton#chip:checked {{ font-weight: 500; }}
+QPushButton#avatar:hover {{ background: {soft}; }}
 QFrame#bar {{ background: {rgba(c['panel'], min(1, op + 0.04))}; border-top: 1px solid {hair};
              border-bottom-left-radius: {R}px; border-bottom-right-radius: {R}px; }}
 QFrame#card {{ background: transparent; border-radius: {r + 2}px; }}
@@ -134,7 +149,7 @@ QPushButton#ghost:hover {{ background: {rgba(t, 0.16)}; }}
 QPushButton#icon {{ padding: 4px; border-radius: 6px; }}
 QPushButton#icon:hover {{ background: {soft}; }}
 QPushButton#icon:disabled {{ background: transparent; }}
-QPushButton#playmain {{ background: {t}; border-radius: 17px; padding: 0; }}
+QPushButton#playmain {{ background: {t}; border-radius: 21px; padding: 0; }}
 QPushButton#playmain:hover {{ background: {t}; }}
 QPushButton#playbig {{ background: {c['accent']}; border-radius: 26px; padding: 0; }}
 QPushButton#cardplay {{ background: {c['accent']}; border-radius: 20px; padding: 0; }}
@@ -300,7 +315,7 @@ def style_qss(settings):
     add(f"QCheckBox::indicator {{ border-radius: {4 if br >= 6 else br}px; }}")
     add(f"QPushButton#playbig {{ border-radius: {26 if st['buttons'] in ('rounded', 'pill') else br + 2}px; }}")
     add(f"QPushButton#cardplay {{ border-radius: {20 if st['buttons'] in ('rounded', 'pill') else br + 2}px; }}")
-    add(f"QPushButton#playmain {{ border-radius: {17 if st['buttons'] in ('rounded', 'pill') else br + 1}px; }}")
+    add(f"QPushButton#playmain {{ border-radius: {21 if st['buttons'] in ('rounded', 'pill') else br + 1}px; }}")
     add(f"QPushButton#preset {{ border-radius: {min(br + 2, 14)}px; }}")
 
     # --- contours

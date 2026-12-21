@@ -21,6 +21,20 @@ ICON_ICO = ICON_DIR / "4tafy.ico"   # icône Windows utilisée par le raccourci 
 LIBRARY_FILE = DATA_DIR / "library.json"
 SETTINGS_FILE = DATA_DIR / "settings.json"
 
+# Profil d'écoute en cours (voir profiles.py). Le profil « main » (celui d'avant les profils) garde ses fichiers à la
+# racine de DATA_DIR ; les autres ont leur dossier DATA_DIR/profiles/<id>. La musique et les pochettes restent communes.
+PROFILE_ID = "main"
+PROFILE_DIR = DATA_DIR
+
+
+def set_profile(pid):
+    """Choisit le profil AVANT de créer la fenêtre : réglages, titres likés, playlists, écoutes et bilan suivent."""
+    global PROFILE_ID, PROFILE_DIR, SETTINGS_FILE
+    PROFILE_ID = pid or "main"
+    PROFILE_DIR = DATA_DIR if PROFILE_ID == "main" else DATA_DIR / "profiles" / PROFILE_ID
+    PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+    SETTINGS_FILE = PROFILE_DIR / "settings.json"
+
 AUDIO_EXTENSIONS = {
     ".mp3", ".flac", ".wav", ".ogg", ".oga", ".opus", ".m4a", ".aac",
     ".wma", ".webm", ".mp4", ".aiff", ".aif", ".alac",
@@ -112,8 +126,8 @@ DEFAULT_SETTINGS = {
 
 
 class Settings:
-    def __init__(self, path=SETTINGS_FILE):
-        self.path = Path(path)
+    def __init__(self, path=None):
+        self.path = Path(path or SETTINGS_FILE)          # SETTINGS_FILE lu à l'appel : il suit le profil
         self.data = copy.deepcopy(DEFAULT_SETTINGS)
         self.load()
 

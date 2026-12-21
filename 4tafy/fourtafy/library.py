@@ -6,6 +6,7 @@ import time
 import uuid
 from pathlib import Path
 
+from . import config as _config
 from .config import LIBRARY_FILE, MUSIC_DIR, COVERS_DIR, ensure_dirs
 
 TRACK_DEFAULTS = {
@@ -22,6 +23,8 @@ TRACK_DEFAULTS = {
     "liked": False,
     "plays": 0,
 }
+# champs propres à chaque profil d'écoute (voir profiles.py) : gardés dans me.json du profil, pas dans library.json
+PERSONAL = ("liked", "plays", "slots")
 
 
 class Library:
@@ -30,6 +33,10 @@ class Library:
         self.lock = threading.RLock()
         self.tracks = {}
         self.playlists = []
+        self.profile = _config.PROFILE_ID
+        self._base, self._base_playlists = {}, []     # valeurs du premier profil, remises telles quelles en écrivant
+        from . import profiles
+        self.shared = profiles.shared()
         self.load()
 
     # ------------------------------------------------------------------ persistance
@@ -43,15 +50,52 @@ class Library:
             tr = dict(TRACK_DEFAULTS, **t)
             self.tracks[tr["id"]] = tr
         self.playlists = data.get("playlists", [])
+        if self.profile != "main":
+            self._load_personal()
+
+    def _me_file(self):
+        return _config.PROFILE_DIR / "me.json"
+
+    def _load_personal(self):
+        """Autre profil que le premier : ses likes, écoutes et playlists remplacent ceux écrits dans library.json."""
+        self._base = {tid: {k: t[k] for k in PERSONAL if k in t} for tid, t in self.tracks.items()}
+        self._base_playlists = self.playlists
+        try:
+            me = json.loads(self._me_file().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            me = {}
+        mine = me.get("tracks", {})
+        for tid, t in self.tracks.items():
+            for k in PERSONAL:
+                t.pop(k, None)
+            t.update({"liked": False, "plays": 0})
+            t.update(mine.get(tid, {}))
+        self.playlists = me.get("playlists", [])
+
+    def _write(self, path, data):
+        tmp = Path(path).with_suffix(".tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1, ensure_ascii=False)
+        os.replace(tmp, path)
 
     def save(self):
         with self.lock:
             ensure_dirs()
-            data = {"version": 1, "tracks": list(self.tracks.values()), "playlists": self.playlists}
-            tmp = self.path.with_suffix(".tmp")
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=1, ensure_ascii=False)
-            os.replace(tmp, self.path)
+            if self.profile == "main":
+                self._write(self.path, {"version": 1, "tracks": list(self.tracks.values()),
+                                        "playlists": self.playlists})
+            else:
+                out, mine = [], {}
+                for tid, t in self.tracks.items():
+                    own = {k: t[k] for k in PERSONAL if t.get(k)}
+                    if own:
+                        mine[tid] = own
+                    base = {k: v for k, v in t.items() if k not in PERSONAL}
+                    base.update(self._base.get(tid, {}))
+                    out.append(base)
+                self._write(self.path, {"version": 1, "tracks": out, "playlists": self._base_playlists})
+                _config.PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+                self._write(self._me_file(), {"version": 1, "tracks": mine, "playlists": self.playlists})
             self._backup()
 
     def _backup(self):
@@ -65,6 +109,12 @@ class Library:
         try:
             d.mkdir(exist_ok=True)
             shutil.copy2(self.path, dest)
+            if self.profile != "main" and self._me_file().exists():     # données du profil, dans son dossier
+                pd = _config.PROFILE_DIR / "backups"
+                pd.mkdir(exist_ok=True)
+                shutil.copy2(self._me_file(), pd / f"me-{date.today().isoformat()}.json")
+                for old in sorted(pd.glob("me-*.json"))[:-7]:
+                    old.unlink()
             for old in sorted(d.glob("library-*.json"))[:-7]:
                 old.unlink()
         except OSError:
@@ -76,9 +126,15 @@ class Library:
             tr = dict(TRACK_DEFAULTS, **fields)
             tr["id"] = uuid.uuid4().hex[:12]
             tr["added"] = tr["added"] or time.time()
+            tr.setdefault("owner", self.profile)
             self.tracks[tr["id"]] = tr
             self.save()
             return tr
+
+    def visible(self, t):
+        """Bibliothèque non partagée : chaque profil ne voit que les sons qu'il a importés (sans propriétaire =
+        importé avant les profils = au premier profil)."""
+        return self.shared or t.get("owner", "main") == self.profile
 
     def get(self, tid):
         return self.tracks.get(tid)
@@ -87,14 +143,14 @@ class Library:
         if not source_id:
             return None
         with self.lock:
-            return next((t for t in self.tracks.values() if t["source_id"] == source_id and not t.get("discover")),
-                        None)
+            return next((t for t in self.tracks.values() if t["source_id"] == source_id and not t.get("discover")
+                         and self.visible(t)), None)
 
     def find_by_path(self, path):
         norm = os.path.normcase(os.path.abspath(path))
         with self.lock:
             return next((t for t in self.tracks.values()
-                         if t["path"] and not t.get("discover") and os.path.normcase(os.path.abspath(t["path"])) == norm), None)
+                         if t["path"] and not t.get("discover") and self.visible(t) and os.path.normcase(os.path.abspath(t["path"])) == norm), None)
 
     def update_track(self, tid, **fields):
         with self.lock:
@@ -134,7 +190,7 @@ class Library:
         """Tous les titres. Les « découvertes » (sons similaires écoutés à l'essai, pas encore ajoutés)
         restent cachés, sauf si discoveries=True."""
         with self.lock:
-            return sorted((t for t in self.tracks.values() if discoveries or not t.get("discover")),
+            return sorted((t for t in self.tracks.values() if (discoveries or not t.get("discover")) and self.visible(t)),
                           key=lambda t: t["added"], reverse=True)
 
     def liked_tracks(self):

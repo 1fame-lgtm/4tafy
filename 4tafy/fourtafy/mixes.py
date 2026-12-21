@@ -14,10 +14,11 @@ import math
 import random
 from collections import Counter, defaultdict
 
-from .config import DATA_DIR
+from .config import DATA_DIR  # noqa: F401
+from . import config as _config
 from .widgets import artist_names
 
-MIX_FILE = DATA_DIR / "mixes.json"
+
 MAX_DAILY = 6
 MIX_LEN = 50          # sons par Daily Mix
 SPECIAL_LEN = 30      # sons par mix « Faits pour toi »
@@ -29,7 +30,7 @@ HUES = (352, 205, 145, 32, 270, 180)
 
 def _days():
     try:
-        d = json.loads((DATA_DIR / "stats.json").read_text(encoding="utf-8")).get("days", {})
+        d = json.loads((_config.PROFILE_DIR / "stats.json").read_text(encoding="utf-8")).get("days", {})
         return {k: v for k, v in d.items() if isinstance(v, dict)}
     except (OSError, ValueError, AttributeError):
         return {}
@@ -228,13 +229,13 @@ def get(lib):
     data = _mem.get("data")
     if data is None:
         try:
-            data = json.loads(MIX_FILE.read_text(encoding="utf-8"))
+            data = json.loads((_config.PROFILE_DIR / "mixes.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             data = None
     if not isinstance(data, dict) or data.get("date") != today or data.get("n") != n:
         data = compute(lib)
         try:
-            MIX_FILE.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            (_config.PROFILE_DIR / "mixes.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         except OSError:
             pass
     _mem["data"] = data
