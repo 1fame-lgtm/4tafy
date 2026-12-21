@@ -304,3 +304,5 @@ et respecte les conditions d'utilisation des plateformes.
 ## Licence
 
 MIT — fais-en ce que tu veux. Voir [LICENSE](LICENSE).
+
+Le **logo** et le **nom 4tafy** ne sont pas sous MIT : © 4tafy, tous droits réservés. Voir [LICENCE-LOGO.md](../LICENCE-LOGO.md).

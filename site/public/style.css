@@ -178,3 +178,5 @@ footer .sp { flex-basis: 100%; color: #75787e; font-size: 13px; }
   .nav nav a { font-size: 14.5px; padding: 6px 8px; }
   .nav nav a.btn { display: none; }
 }
+footer .legal { width: min(1120px, 100% - 40px); margin: 18px auto 0; font-size: 13px; color: var(--mute); }
+footer .legal a { color: inherit; }
