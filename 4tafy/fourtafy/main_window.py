@@ -9,7 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPropertyAnimation, QRect, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QFontMetrics, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QFileDialog,
-                               QFormLayout, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+                               QFormLayout, QFrame, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPushButton, QSizePolicy,
                                QSpacerItem, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -894,8 +894,12 @@ class MainWindow(QMainWindow):
         bar = self.bar = TintBar()            # teintée de la couleur de la pochette en cours
         bar.setObjectName("bar")
         bar.setFixedHeight(92)
-        h = QHBoxLayout(bar)
-        h.setContentsMargins(16, 8, 20, 8)
+        # une seule ligne pour tout (pochette, titre, cœur, boutons, outils, volume) ; la progression juste
+        # au-dessus des boutons, dans la colonne du milieu
+        h = QGridLayout(bar)
+        h.setContentsMargins(16, 4, 20, 8)
+        h.setHorizontalSpacing(16)
+        h.setVerticalSpacing(0)
 
         left = self._bar_left = QWidget()
         left.setFixedWidth(330)
@@ -903,7 +907,7 @@ class MainWindow(QMainWindow):
         ll.setContentsMargins(0, 0, 0, 0)
         ll.setSpacing(12)
         self.now_cover = QLabel()
-        self.now_cover.setFixedSize(54, 54)
+        self.now_cover.setFixedSize(48, 48)
         self.now_cover.setCursor(Qt.PointingHandCursor)
         self.now_cover.mousePressEvent = lambda e: self.show_queue()
         ll.addWidget(self.now_cover)
@@ -921,10 +925,8 @@ class MainWindow(QMainWindow):
         ll.addLayout(txt, 1)
         self.like_btn = self._icon_btn("heart", "J'aime", 20, slot=self._like_current)
         ll.addWidget(self.like_btn)
-        h.addWidget(left)
+        h.addWidget(left, 1, 0, Qt.AlignVCenter)
 
-        center = QVBoxLayout()
-        center.setSpacing(2)
         ctr = QHBoxLayout()
         ctr.setSpacing(18)
         ctr.addStretch()
@@ -943,10 +945,15 @@ class MainWindow(QMainWindow):
             ctr.addWidget(b)
         ctr.addStretch()
         seek_row = QHBoxLayout()
+        seek_row.setSpacing(10)
         self.t_cur = QLabel("0:00")
         self.t_cur.setObjectName("small")
         self.t_tot = QLabel("0:00")
         self.t_tot.setObjectName("small")
+        # même largeur des deux côtés : la barre reste centrée sous le bouton lecture
+        for lb, al in ((self.t_cur, Qt.AlignRight), (self.t_tot, Qt.AlignLeft)):
+            lb.setMinimumWidth(40)
+            lb.setAlignment(al | Qt.AlignVCenter)
         from .nowplaying import WaveSeek
         self.seek = WaveSeek(lambda: self.settings.colors)   # forme d'onde du son en cours
         self.seek.sliderPressed.connect(lambda: setattr(self, "_seeking", True))
@@ -955,9 +962,9 @@ class MainWindow(QMainWindow):
         seek_row.addWidget(self.t_cur)
         seek_row.addWidget(self.seek, 1)
         seek_row.addWidget(self.t_tot)
-        center.addLayout(seek_row)           # refonte : la progression au-dessus, les boutons centrés dessous
-        center.addLayout(ctr)
-        h.addLayout(center, 1)
+        h.addLayout(seek_row, 0, 1)          # la progression au-dessus…
+        h.addLayout(ctr, 1, 1)               # … et les boutons sur la ligne commune
+        h.setColumnStretch(1, 1)
 
         right = self._bar_right = QWidget()
         # largeur = celle de son contenu (avant : 330 px fixes, trop étroit depuis le bouton vitesse → le volume
@@ -996,7 +1003,7 @@ class MainWindow(QMainWindow):
         # pas de molette sur le volume (comme sur tous les curseurs) : elle le changeait par erreur en défilant
         self.vol.valueChanged.connect(self._on_volume)
         rl.addWidget(self.vol)
-        h.addWidget(right)
+        h.addWidget(right, 1, 2, Qt.AlignVCenter)
         return bar
 
     def _shortcuts(self):
@@ -1670,7 +1677,7 @@ class MainWindow(QMainWindow):
             self.now_artist.set_artist("Choisis un son pour commencer", False)
             self.setWindowTitle("4tafy")
         from .anim import crossfade_pixmap
-        crossfade_pixmap(self.now_cover, gfx.track_cover(t, 54, 6))
+        crossfade_pixmap(self.now_cover, gfx.track_cover(t, 48, 6))
         if hasattr(self, "waves") and t:
             from .anim import fade_in
             for w in (self.now_cover, self.now_title):     # le nouveau son apparaît en fondu
