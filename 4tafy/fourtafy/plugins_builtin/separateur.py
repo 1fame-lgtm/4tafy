@@ -1,9 +1,8 @@
 """Plugin intégré 4tafy : SÉPARATEUR VOIX / INSTRU (karaoké ou a cappella), sans IA.
 
-La voix principale est presque toujours au centre du mixage (identique à gauche et à droite).
-On repère, pour chaque fréquence et à chaque instant, ce qui est « centré », puis on le retire
-(instrumental / karaoké) ou on ne garde que lui (voix / a cappella). Les graves restent dans
-l'instrumental. Résultat correct sur la plupart des mixages stéréo, pas au niveau d'une IA dédiée.
+La voix principale est presque toujours au centre du mixage, et ses notes sont tenues ; la batterie, au centre elle
+aussi, claque sur tout le spectre d'un coup. On repère donc ce qui est à la fois centré ET tenu, puis on le retire
+(instrumental) ou on ne garde que lui (a cappella). Voir studio_dsp.separate. Pas au niveau d'une IA dédiée.
 """
 import numpy as np
 
@@ -29,7 +28,7 @@ def process(audio, sr, params, ctx):
     dsp = ctx.dsp
     keep = "voix" if params["keep"].startswith("Voix") else "instrumental"
     ctx.set_output(suffix="A cappella" if keep == "voix" else "Instrumental")
-    if float(np.mean(np.abs(audio[:, 0] - audio[:, 1]))) < 1e-4:
+    if float(np.std(audio[:, 0] - audio[:, 1])) < 0.01 * float(np.std(audio)) + 1e-6:
         raise RuntimeError("ce son est en mono : la séparation a besoin d'un mixage stéréo")
     strength = params["strength"] / 100
     chunk, ov = sr * 30, sr * 2
@@ -47,9 +46,5 @@ def process(audio, sr, params, ctx):
         out[a:b] += y * w[:, None]
         pos += chunk
         ctx.progress(min(0.9, pos / len(audio)), "Séparation…")
-    # on remonte le niveau (la séparation retire de l'énergie)
-    lu = dsp.loudness_lufs(out)
-    if lu > -60:
-        out = out * 10 ** ((-14 - lu) / 20)
-    ctx.progress(1.0, "Terminé")
-    return ctx.limit(out.astype(np.float32))
+    ctx.progress(0.95, "Mise au même volume…")     # la séparation retire de l'énergie : on la rend
+    return ctx.match(out.astype(np.float32), audio)

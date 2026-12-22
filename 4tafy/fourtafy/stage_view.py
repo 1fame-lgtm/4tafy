@@ -98,7 +98,7 @@ class NowStage(QWidget):
                 off = float(d.get("_offset", 0.0))
                 lines = L.parse(d.get("syncedLyrics"), t.get("duration") or 0, d.get("duration") or 0, title,
                                 rescale=bool(d.get("_rescale")))
-                self._lines = [(ln.start + off, ln.text) for ln in lines if ln.text.strip() and not ln.dots]
+                self._lines = [(ln.start - off, ln.text) for ln in lines if ln.text.strip() and not ln.dots]
         except Exception:
             self._lines = []
         for lb in self.lyr:

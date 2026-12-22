@@ -6,7 +6,7 @@ from collections import Counter
 
 from PySide6.QtCore import QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from fourtafy.plugins_builtin._live import live_panel_module
 
@@ -68,7 +68,6 @@ class DayChart(QWidget):
 class StatsPanel(QWidget):
     def __init__(self, api):
         super().__init__()
-        from fourtafy.config import DATA_DIR
         self.api = api
         from fourtafy import config as _config
         self.file = _config.PROFILE_DIR / "stats.json"
@@ -81,6 +80,10 @@ class StatsPanel(QWidget):
         self._tick.start()
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 4, 0, 0)
+        self.enabled = QCheckBox("Compter mon temps d'écoute")
+        self.enabled.setChecked(api.load("enabled", True))
+        self.enabled.toggled.connect(lambda v: (api.save("enabled", v), None if v else self.save()))
+        lay.addWidget(self.enabled)
         top = QHBoxLayout()
         top.addWidget(QLabel("Période"))
         self.period = QComboBox()
@@ -116,8 +119,9 @@ class StatsPanel(QWidget):
         g.setColumnStretch(0, 3)
         g.setColumnStretch(1, 2)
         lay.addLayout(g)
-        note = QLabel("L'écoute est comptée tant que ce plugin est activé, même sans ouvrir cette page.")
+        note = QLabel("L'écoute est comptée même sans ouvrir cette page. Elle sert aussi à ton bilan 4tafy Wrapped.")
         note.setObjectName("small")
+        note.setWordWrap(True)
         lay.addWidget(note)
 
     def showEvent(self, e):
@@ -126,7 +130,7 @@ class StatsPanel(QWidget):
 
     def _count(self):
         p = self.api.player
-        if not p.is_playing() or not p.current_id or p.is_muted():
+        if not self.enabled.isChecked() or not p.is_playing() or not p.current_id or p.is_muted():
             return
         day = datetime.date.today().isoformat()
         d = self.data.setdefault("days", {}).setdefault(day, {})
@@ -140,7 +144,9 @@ class StatsPanel(QWidget):
     def save(self):
         self._dirty = 0
         try:
-            self.file.write_text(json.dumps(self.data), encoding="utf-8")
+            tmp = self.file.with_suffix(".tmp")          # jamais de fichier à moitié écrit si le PC s'éteint
+            tmp.write_text(json.dumps(self.data), encoding="utf-8")
+            tmp.replace(self.file)
         except Exception:
             pass
 

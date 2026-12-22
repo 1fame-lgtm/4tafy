@@ -1,5 +1,6 @@
 """Plugin intégré 4tafy : RÉVEIL MUSICAL — lance une playlist à l'heure choisie, avec un volume qui monte en douceur."""
 import datetime
+import sys
 
 from PySide6.QtCore import QTime, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QTimeEdit,
@@ -26,14 +27,15 @@ class AlarmPanel(QWidget):
         super().__init__()
         self.api = api
         self.main = api.main
-        self._fired = api.load("fired", "")
+        self._seen = datetime.datetime.now()      # dernier contrôle de l'heure
+        self._set = None                          # dernier volume posé pendant la montée
         self._ramp = QTimer(self, interval=1000, timeout=self._ramp_step)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 4, 0, 0)
         top = QHBoxLayout()
         self.enabled = QCheckBox("Activer le réveil")
         self.enabled.setChecked(api.load("enabled", False))
-        self.enabled.toggled.connect(lambda v: (api.save("enabled", v), self._status()))
+        self.enabled.toggled.connect(lambda v: (api.save("enabled", v), self._awake(v), self._status()))
         top.addWidget(self.enabled)
         top.addStretch()
         top.addWidget(QLabel("Heure"))
@@ -86,7 +88,8 @@ class AlarmPanel(QWidget):
         lay.addLayout(row)
         self._fill()
         self._status()
-        self._check_timer = QTimer(self, interval=15000, timeout=self._check)
+        self._awake(self.enabled.isChecked())
+        self._check_timer = QTimer(self, interval=5000, timeout=self._check)
         self._check_timer.start()
 
     def showEvent(self, e):
@@ -106,6 +109,13 @@ class AlarmPanel(QWidget):
         self.api.save("days", [cb.isChecked() for cb in self.days])
         self._status()
 
+    @staticmethod
+    def _awake(on):
+        """Tant que le réveil est activé, Windows ne se met pas en veille tout seul (l'écran peut s'éteindre)."""
+        if sys.platform == "win32":
+            import ctypes
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x1 if on else 0))
+
     def _next_ring(self):
         now = datetime.datetime.now()
         t = self.time.time()
@@ -124,20 +134,22 @@ class AlarmPanel(QWidget):
             return self.status_lbl.setText("Coche au moins un jour.")
         jours = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
         self.status_lbl.setText(f"Prochain réveil : {jours[at.weekday()]} à {at:%H:%M}. "
-                                "Laisse le PC allumé (pas en veille) et 4tafy ouvert.")
+                                "Laisse le PC allumé et 4tafy ouvert.")
 
     def _check(self):
+        """Sonne si l'heure du réveil est passée depuis le dernier contrôle : même si le PC dormait à la minute
+        exacte, il sonne à son réveil (jusqu'à 30 minutes après)."""
+        now, since = datetime.datetime.now(), self._seen
+        self._seen = now
         if not self.enabled.isChecked():
             return
-        now = datetime.datetime.now()
         t = self.time.time()
-        key = now.strftime("%Y-%m-%d")
-        if self._fired != key and self.days[now.weekday()].isChecked() and \
-                (now.hour, now.minute) == (t.hour(), t.minute()):
-            self._fired = key
-            self.api.save("fired", key)
-            self.ring()
-            self._status()
+        for day in {since.date(), now.date()}:
+            at = datetime.datetime.combine(day, datetime.time(t.hour(), t.minute()))
+            if since < at <= now and now - at < datetime.timedelta(minutes=30) and self.days[at.weekday()].isChecked():
+                self.ring()
+                self._status()
+                return
 
     def _ids(self):
         lib, which = self.api.lib, self.pl.currentData()
@@ -158,22 +170,30 @@ class AlarmPanel(QWidget):
         p.set_muted(False)
         self._target = int(self.vol.value())
         steps = int(self.ramp.value() * 60)
-        m.vol.setValue(0 if steps else self._target)
+        self._ramp.stop()
+        self._set = 0 if steps else self._target
+        m.vol.setValue(self._set)
+        m.sync_player_buttons()
         (p.play_shuffled if self.shuffle.isChecked() else p.play_list)(ids)
         self._steps, self._k = steps, 0
         if steps:
             self._ramp.start()
-        self.api.toast("⏰ Réveil !")
+        self.api.toast("Réveil !")
 
     def _ramp_step(self):
+        v = self.main.vol
+        if v.value() != self._set or not self.api.player.is_playing() and self._k > 3:
+            return self._ramp.stop()         # tu as touché au volume ou mis en pause : on te laisse la main
         self._k += 1
-        self.main.vol.setValue(round(self._target * min(1, self._k / self._steps)))
+        self._set = round(self._target * min(1, self._k / self._steps))
+        v.setValue(self._set)
         if self._k >= self._steps:
             self._ramp.stop()
 
     def shutdown(self):
         self._ramp.stop()
         self._check_timer.stop()
+        self._awake(False)
 
 
 panel, stop = live_panel_module(AlarmPanel)

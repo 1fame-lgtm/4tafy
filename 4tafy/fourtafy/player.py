@@ -43,6 +43,7 @@ class Player(QObject):
         self._vol = 0.7 ** 1.6      # volume demandé (courbe appliquée)
         self._muted = False
         self.context = None         # playlist d'où vient la file (pour les Découvertes de fin de playlist)
+        self.stop_after = None      # fonction : on s'arrête à la fin du son en cours, puis on l'appelle (minuteur)
         self._redirects = set()     # plugins qui jouent le son eux-mêmes (égaliseur en direct…)
         self.mp.mediaStatusChanged.connect(self._on_status)
         self.mp.playbackStateChanged.connect(
@@ -333,7 +334,12 @@ class Player(QObject):
         d = self.mp.duration()
         if d > 0 and self.mp.position() < d - 2000 and self.mp.position() > 0:
             return  # « fin » parasite alors que le titre n'est pas terminé
-        if self.repeat == REPEAT_ONE:
+        if self.stop_after is not None:
+            done, self.stop_after = self.stop_after, None
+            self.mp.stop()
+            self.mp.setPosition(0)
+            done()
+        elif self.repeat == REPEAT_ONE:
             self.mp.setPosition(0)
             self.mp.play()
         else:

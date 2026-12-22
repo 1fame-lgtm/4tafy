@@ -24,16 +24,14 @@ PLUGIN = {
 def process(audio, sr, params, ctx):
     p = params
     speed = p["speed"] / 100
-    keep = p["mode"].startswith("Sped")
     br = float(p["bright"])
-    if keep:
+    ctx.progress(0.1, "Accélération…")
+    if p["mode"].startswith("Sped"):
         ctx.set_output(suffix=f"Sped up {p['speed']:.0f} %")
-        ctx.progress(0.1, "Accélération (tonalité gardée)…")
-        fast = ctx.dsp._time_stretch(audio, 1 / speed)
-        y = ctx.effects(fast, punch=p["punch"], eq=[0, 0, 0, 0, br, br], normalize=True)
+        audio2, speed = ctx.dsp._time_stretch(audio, 1 / speed), 1.0
     else:
         ctx.set_output(suffix=f"Nightcore {p['speed']:.0f} %")
-        ctx.progress(0.1, "Accélération…")
-        y = ctx.effects(audio, speed=speed, punch=p["punch"], eq=[0, 0, 0, 0, br, br], normalize=True)
-    ctx.progress(1.0, "Terminé")
-    return y
+        audio2 = audio
+    y = ctx.effects(audio2, speed=speed, punch=p["punch"], eq=[0, 0, 0, 0, br * 0.6, br])
+    ctx.progress(0.9, "Mise au même volume…")
+    return ctx.match(y, audio)

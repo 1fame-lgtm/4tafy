@@ -2,8 +2,9 @@
 import threading
 from difflib import SequenceMatcher
 
-from PySide6.QtCore import Signal
-from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem,
+from fourtafy.i18n import tr
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
 PLUGIN = {
@@ -13,8 +14,8 @@ PLUGIN = {
     "category": "outil",
     "version": "1.0",
     "author": "4tafy",
-    "description": "Trouve les sons en double dans la bibliothèque (même titre écrit autrement, même lien, ou même "
-                   "audio) et garde le meilleur en un clic.",
+    "description": "Trouve les sons en double dans la bibliothèque (même titre écrit autrement ou même lien) et "
+                   "garde le meilleur. Tu choisis toi-même ce qui part.",
 }
 
 
@@ -36,28 +37,34 @@ class DoublonsPanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 4, 0, 0)
         row = QHBoxLayout()
-        self.studio = QCheckBox("Ignorer les versions Studio / plugins (ce ne sont pas des doublons)")
+        self.studio = QCheckBox("Ignorer les versions créées avec les effets et le Studio")
         self.studio.setChecked(True)
-        row.addWidget(self.studio)
-        row.addStretch()
+        lay.addWidget(self.studio)
         self.scan_btn = QPushButton("Chercher les doublons")
         self.scan_btn.setObjectName("accent")
         self.scan_btn.clicked.connect(self.scan)
         row.addWidget(self.scan_btn)
+        row.addStretch()
         lay.addLayout(row)
         self.status = QLabel("")
         self.status.setObjectName("small")
         lay.addWidget(self.status)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Son", "Durée", "Source", "Écoutes"])
-        self.tree.setColumnWidth(0, 460)
+        self.tree.setHeaderLabels([tr(x) for x in ("Son", "Durée", "Source", "Écoutes")])
+        self.tree.header().setStretchLastSection(False)
+        self.tree.header().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.tree.setFrameShape(QFrame.NoFrame)
+        self.tree.hide()                    # rien à montrer avant la recherche
+        self.tree.itemChanged.connect(lambda *_: self._count())
         self.tree.setMinimumHeight(300)
         lay.addWidget(self.tree)
         row2 = QHBoxLayout()
         row2.addStretch()
-        self.clean_btn = QPushButton("Garder le meilleur de chaque groupe, supprimer les autres")
+        self.clean_btn = QPushButton("Supprimer les sons cochés")
         self.clean_btn.setObjectName("ghost")
         self.clean_btn.clicked.connect(self.clean)
+        self.clean_btn.hide()
         self.clean_btn.setEnabled(False)
         row2.addWidget(self.clean_btn)
         lay.addLayout(row2)
@@ -101,37 +108,74 @@ class DoublonsPanel(QWidget):
         """Le « meilleur » exemplaire : liké, puis le plus écouté, puis le fichier le plus lourd (meilleure qualité)."""
         import os
         size = os.path.getsize(t["path"]) if t.get("path") and os.path.exists(t["path"]) else 0
-        return (bool(t.get("liked")), t.get("plays", 0), size)
+        return (bool(t.get("liked")), t.get("plays", 0), size, -(t.get("added") or 0))     # à égalité : le plus ancien
 
     def _show(self, groups):
         from fourtafy.widgets import fmt_time
         self.groups = groups
         self.tree.clear()
         self.scan_btn.setEnabled(True)
+        self.tree.blockSignals(True)
         for g in groups:
             g.sort(key=self._score, reverse=True)
-            top = QTreeWidgetItem([f"{len(g)} exemplaires : {g[0]['title']}", "", "", ""])
+            top = QTreeWidgetItem([tr(f"{len(g)} exemplaires : {g[0]['title']}"), "", "", ""])
+            top.setFlags(Qt.ItemIsEnabled)
             for k, t in enumerate(g):
-                QTreeWidgetItem(top, [("✔ garder  " if k == 0 else "✖ supprimer  ") + f"{t['artist']} — {t['title']}",
-                                      fmt_time(t["duration"]), t["source"], str(t.get("plays", 0))])
+                it = QTreeWidgetItem(top, [f"{t['artist']} — {t['title']}" if t["artist"] else t["title"],
+                                           fmt_time(t["duration"]), t["source"], str(t.get("plays", 0))])
+                it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable)
+                it.setCheckState(0, Qt.Checked if k else Qt.Unchecked)      # coché = à supprimer ; le meilleur reste
+                it.setData(0, Qt.UserRole, t["id"])
             self.tree.addTopLevelItem(top)
             top.setExpanded(True)
+        self.tree.blockSignals(False)
         extra = sum(len(g) - 1 for g in groups)
-        self.status.setText(f"{len(groups)} groupe(s) de doublons, {extra} son(s) en trop." if groups
-                            else "Aucun doublon trouvé 🎉")
-        self.clean_btn.setEnabled(bool(groups))
+        self.status.setText(f"{len(groups)} groupe(s) de doublons, {extra} son(s) en trop. Coché = à supprimer."
+                            if groups else "Aucun doublon trouvé.")
+        self.tree.setVisible(bool(groups))
+        self.clean_btn.setVisible(bool(groups))
+        self._count()
+
+    def _picked(self):
+        """[(sons gardés, sons à supprimer)] par groupe, selon les cases. On garde toujours au moins un exemplaire."""
+        out = []
+        for i in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(i)
+            rows = [(top.child(k).data(0, Qt.UserRole), top.child(k).checkState(0) == Qt.Checked)
+                    for k in range(top.childCount())]
+            keep, drop = [r for r, c in rows if not c], [r for r, c in rows if c]
+            if not keep and drop:
+                keep, drop = drop[:1], drop[1:]
+            out.append((keep, drop))
+        return out
+
+    def _count(self):
+        n = sum(len(d) for _k, d in self._picked())
+        self.clean_btn.setEnabled(n > 0)
+        self.clean_btn.setText(f"Supprimer les sons cochés ({n})" if n else "Supprimer les sons cochés")
 
     def clean(self):
-        victims = [t["id"] for g in self.groups for t in g[1:]]
-        if QMessageBox.question(self, "Doublons", f"Supprimer {len(victims)} son(s) en double ?\nLe meilleur exemplaire "
-                                "de chaque groupe est gardé (et reste dans tes playlists).") != QMessageBox.Yes:
+        picked = self._picked()
+        victims = [t for _k, d in picked for t in d]
+        if not victims:
+            return
+        if QMessageBox.question(self, "Doublons", f"Supprimer {len(victims)} son(s) en double ?\nL'exemplaire gardé "
+                                "prend leur place dans tes playlists.") != QMessageBox.Yes:
             return
         lib = self.api.lib
-        for g in self.groups:  # le son gardé prend la place des doublons dans les playlists
-            keep = g[0]["id"]
+        for keep, drop in picked:  # le son gardé prend la place exacte des doublons dans les playlists
+            gone = set(drop)
             for pl in lib.playlists:
-                if any(t["id"] in pl["tracks"] for t in g[1:]) and keep not in pl["tracks"]:
-                    lib.add_to_playlist(pl["id"], [keep])
+                if not gone & set(pl["tracks"]):
+                    continue
+                order, put = [], any(k in pl["tracks"] for k in keep)
+                for tid in pl["tracks"]:
+                    if tid not in gone:
+                        order.append(tid)
+                    elif not put:
+                        order.append(keep[0])
+                        put = True
+                lib.update_playlist(pl["id"], tracks=order)
         self.api.player.forget(set(victims))
         lib.remove_tracks(victims, delete_files=True)
         self.api.toast(f"{len(victims)} doublon(s) supprimé(s)")

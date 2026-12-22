@@ -11,6 +11,20 @@ from .themes import qcolor
 
 # version → [(icône, titre, détail)] ; la plus récente d'abord
 NEWS = [
+    ("1.36", [
+        ("mic", "La page Paroles, refaite",
+         "Grande pochette, fond aux couleurs du son, mots qui s'allument un par un, plein écran avec F11, taille du "
+         "texte au choix. Tu peux coller tes paroles et les caler sur la musique."),
+        ("wand", "Tous les effets revus",
+         "Mode DJ, karaoké, retour Discord, minuteur, réveil, radio… : chaque effet a été testé, réparé et amélioré. "
+         "Un seul interrupteur par effet, directement sur sa carte."),
+        ("sliders", "Un meilleur son",
+         "Vitesse et tonalité plus propres, voix mieux enlevée, vraie rotation 8D, basses plus nettes. Le Mode DJ et la "
+         "sortie haute qualité marchent maintenant avec l'égaliseur et le mode scène."),
+        ("sparkle", "Corrections",
+         "Lecteur du bas bien aligné, changement de son plus fiable, calage des paroles dans le bon sens, et mise à "
+         "jour automatique réparée sur Linux."),
+    ]),
     ("1.35", [
         ("home", "Une nouvelle fenêtre",
          "Une fine barre d'icônes à gauche, ta musique juste à côté (playlists, titres, artistes) et, sur l'Accueil, "

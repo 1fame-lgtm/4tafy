@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QLabel, QLineEdit, QPushButton, QScrollArea, QSlider, QVBoxLayout,
                                QWidget)
 
+from .audio_out import read_pcm
 from . import graphics as gfx
 from . import studio_dsp as dsp
 from .config import COVERS_DIR, MUSIC_DIR
@@ -56,7 +57,7 @@ class AudioLoader(QObject):
         self.dec.setAudioFormat(fmt)
         self.dec.setSource(QUrl.fromLocalFile(str(path)))
         dec = self.dec
-        dec.bufferReady.connect(lambda: self.chunks.append(bytes(dec.read().constData())))
+        dec.bufferReady.connect(lambda: self.chunks.append(read_pcm(dec)))
         dec.finished.connect(lambda: self._done(dec))
         dec.error.connect(lambda _e: self.failed.emit(dec.errorString()) if dec is self.dec else None)
         dec.start()
@@ -553,7 +554,7 @@ class BatchDialog(QDialog):
             "new": f"{n} son(s) traités → nouvelle playlist « {self.pl_name.text()} ». Les originaux ne changent pas.",
             "same": f"{n} son(s) traités → nouveaux titres « … ({self.suffix.text().strip() or 'Studio'}) » "
                     "rangés dans les mêmes playlists que l'original.",
-            "replace": f"⚠ {n} son(s) seront REMPLACÉS par leur version modifiée (impossible d'annuler).",
+            "replace": f"{n} son(s) seront REMPLACÉS par leur version modifiée (impossible d'annuler).",
         }[dest])
 
     def _accept(self):

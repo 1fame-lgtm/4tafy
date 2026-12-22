@@ -37,25 +37,30 @@ def process(audio, sr, params, ctx):
     start = max(0, idx[0] * hop - margin)
     end = min(len(audio), (idx[-1] + 1) * hop + margin)
     ctx.progress(0.5, "Découpe…")
-    if not params["inner"]:
-        cut = audio[start:end].copy()
-    else:
-        max_gap = int(params["max_gap"] * sr / hop)
-        keep = np.ones(n, bool)
-        run = 0
-        for i in range(idx[0], idx[-1] + 1):
-            run = run + 1 if not loud[i] else 0
-            if run > max_gap:
-                keep[i] = False
-        mask = np.repeat(keep, hop)
-        mask = np.concatenate([mask, np.ones(len(audio) - len(mask), bool)])
-        mask[:start] = False
-        mask[end:] = False
-        cut = audio[mask].copy()
-    f = min(len(cut) // 4, int(0.01 * sr))  # micro-fondus : pas de clic aux bords
-    if f > 0:
-        cut[:f] *= np.linspace(0, 1, f, dtype=np.float32)[:, None]
-        cut[-f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None]
-    removed = (len(audio) - len(cut)) / sr
-    ctx.progress(1.0, f"{removed:.1f} s de silence retirées")
+    parts = [(start, end)]
+    if params["inner"]:                       # longs silences au milieu : on n'en garde que la durée voulue
+        room = int(params["max_gap"] * sr)
+        parts, a = [], start
+        for i, j in zip(idx[:-1], idx[1:]):
+            g0, g1 = (i + 1) * hop, j * hop
+            if g1 - g0 > room:                # moitié après le son, moitié avant le suivant : ni fin ni attaque coupées
+                parts.append((a, g0 + room // 2))
+                a = g1 - (room - room // 2)
+        parts.append((a, end))
+    f = int(0.012 * sr)
+    r = (np.sin(np.linspace(0, np.pi / 2, f, dtype=np.float32)) ** 2)[:, None]
+    out = [audio[parts[0][0]: parts[0][1]].copy()]
+    for a, z in parts[1:]:                    # raccords en fondu enchaîné : pas de clic
+        seg = audio[a:z].copy()
+        k = min(f, len(seg), len(out[-1]))
+        if k == f:
+            seg[:f] = seg[:f] * r + out[-1][-f:] * (1 - r)
+            out[-1] = out[-1][:-f]
+        out.append(seg)
+    cut = np.concatenate(out)
+    k = min(len(cut) // 4, f)                 # micro-fondus aux bords
+    if k > 0:
+        cut[:k] *= np.linspace(0, 1, k, dtype=np.float32)[:, None]
+        cut[-k:] *= np.linspace(1, 0, k, dtype=np.float32)[:, None]
+    ctx.progress(1.0, f"{(len(audio) - len(cut)) / sr:.1f} s de silence retirées")
     return cut

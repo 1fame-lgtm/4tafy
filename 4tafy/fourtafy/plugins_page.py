@@ -16,20 +16,19 @@ from . import graphics as gfx
 from . import plugins as plug
 from . import studio_dsp as dsp
 from .config import COVERS_DIR, MUSIC_DIR
+from .i18n import tr
 from .studio_page import AudioLoader, ParamSlider
-from .widgets import Clickable, FlowLayout, TrackPicker, clear_layout, fmt_time
+from .widgets import Clickable, FlowLayout, Switch, TrackPicker, clear_layout, fmt_time
 
 PREVIEW_SECONDS = 30
 CATEGORY_ICON = {"style": "wand", "outil": "gear", "direct": "volume"}
 
 
-
-
 class PluginCard(Clickable):
-    def __init__(self, page, pl, enabled, selected):
+    def __init__(self, page, pl, selected):
         super().__init__("pcard")
         self.setProperty("selected", selected)
-        self.setFixedWidth(300)
+        self.setFixedWidth(272)      # 2 cartes par ligne dans une petite fenêtre, 4 dans une grande
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 14, 16, 14)
         lay.setSpacing(4)
@@ -40,7 +39,16 @@ class PluginCard(Clickable):
         top.addWidget(ic)
         name = QLabel(pl.name)
         name.setObjectName("h3")
+        name.setWordWrap(True)
         top.addWidget(name, 1)
+        live = getattr(page.panel_widgets.get(pl.id), "enabled", None)
+        if live is not None:       # tourne pendant l'écoute : l'interrupteur EST celui de la fonction (même état)
+            self.switch = Switch(lambda: page.m.settings.colors)
+            self.switch.setToolTip("Allumer ou éteindre")
+            self.switch.setChecked(live.isChecked())
+            live.toggled.connect(self.switch.setChecked)
+            self.switch.clicked.connect(lambda on: page.set_enabled(pl.id, on))
+            top.addWidget(self.switch, 0, Qt.AlignTop)
         lay.addLayout(top)
         if pl.category == "direct":
             info = QHBoxLayout()
@@ -54,16 +62,11 @@ class PluginCard(Clickable):
         desc.setWordWrap(True)
         if pl.error:
             desc.setStyleSheet("color:#ff453a;")
+        desc.setFixedWidth(236)
+        desc.setText(tr(desc.text()))
+        desc.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        desc.setMinimumHeight(desc.heightForWidth(236))      # texte entier, jamais coupé en bas de la carte
         lay.addWidget(desc)
-        if pl.category == "direct":   # tourne pendant l'écoute : on peut l'allumer / l'éteindre
-            row = QHBoxLayout()
-            self.enabled = QCheckBox("Activé")
-            self.enabled.setChecked(enabled and pl.ok)
-            self.enabled.setEnabled(pl.ok)
-            self.enabled.toggled.connect(lambda on: page.set_enabled(pl.id, on))
-            row.addWidget(self.enabled)
-            row.addStretch()
-            lay.addLayout(row)
         lay.addStretch()
         self.clicked.connect(lambda: page.select(pl.id))
 
@@ -256,12 +259,19 @@ class PluginsPage(QScrollArea):
         self.reload()
 
     # ------------------------------------------------------------------ liste des plugins
-    def disabled(self):
-        return set(self.m.settings.data.get("plugins_disabled", []))
-
     def enabled_plugins(self):
-        off = self.disabled()
-        return [p for p in self.plugins if p.ok and (p.category != "direct" or p.id not in off)]
+        return [p for p in self.plugins if p.ok]
+
+    def _migrate(self):
+        """Avant la 1.36, une fonction en direct avait DEUX interrupteurs (« Activé » sur la carte et le vrai dans son
+        panneau). Il n'en reste qu'un : ce qui était éteint sur la carte l'est maintenant dans la fonction."""
+        data = self.m.settings.data
+        off = data.get("plugins_disabled") or []
+        if off:
+            for pid in off:
+                data.setdefault("plugin_params", {}).setdefault(pid, {})["enabled"] = False
+            data["plugins_disabled"] = []
+            self.m.settings.save()
 
     def reload(self):
         for pid in list(getattr(self, "panel_widgets", {})):
@@ -270,12 +280,13 @@ class PluginsPage(QScrollArea):
         if self.current not in [p.id for p in self.plugins]:
             ok = self.enabled_plugins()
             self.current = ok[0].id if ok else None
+        self._migrate()
+        self._start_live_plugins()
         self._render_cards()
         self._build_panel()
-        self._start_live_plugins()
 
     def _start_live_plugins(self):
-        """Les fonctions « en direct » activées tournent dès le lancement (sans ouvrir cette page) ;
+        """Les fonctions « en direct » sont prêtes dès le lancement (sans ouvrir cette page) ;
         les outils ne s'ouvrent qu'à la demande."""
         for pl in self.enabled_plugins():
             if pl.category == "direct" and pl.kind == "panel" and pl.id not in self.panel_widgets:
@@ -289,7 +300,7 @@ class PluginsPage(QScrollArea):
         from . import live_tap
         live_tap.route()     # le Mode DJ (fondu enchaîné) a besoin du lecteur principal
 
-    PER_PAGE = 9
+    PER_PAGE = 12
 
     def _filtered(self):
         q = self.search.text().strip().lower()
@@ -318,9 +329,8 @@ class PluginsPage(QScrollArea):
         items = self._filtered()
         pages = max(1, -(-len(items) // self.PER_PAGE))
         self.page = max(0, min(self.page, pages - 1))
-        off = self.disabled()
         for p in items[self.page * self.PER_PAGE: (self.page + 1) * self.PER_PAGE]:
-            self.cards.addWidget(PluginCard(self, p, p.id not in off, p.id == self.current))
+            self.cards.addWidget(PluginCard(self, p, p.id == self.current))
         for i in range(pages):
             b = QPushButton(str(i + 1))
             b.setObjectName("preset")
@@ -335,14 +345,15 @@ class PluginsPage(QScrollArea):
         self.page_info.setText("" if items else "Aucun résultat.")
 
     def set_enabled(self, pid, on):
-        off = self.disabled()
-        off.discard(pid) if on else off.add(pid)
-        self.m.settings.data["plugins_disabled"] = sorted(off)
-        self.m.settings.save()
-        if not on:
-            self._stop_panel(pid)
-        if pid == self.current:
-            self._build_panel()
+        """Interrupteur d'une carte. Si la fonction refuse de démarrer (réglage à faire avant), on ouvre son
+        panneau, où elle dit pourquoi."""
+        live = getattr(self.panel_widgets.get(pid), "enabled", None)
+        if live is None:
+            return
+        live.setChecked(on)
+        if live.isChecked() != on:
+            self.select(pid)
+            self._render_cards()
 
     def _stop_panel(self, pid):
         pl = next((p for p in self.plugins if p.id == pid), None)
@@ -373,12 +384,12 @@ class PluginsPage(QScrollArea):
     # ------------------------------------------------------------------ panneau d'utilisation
     def _build_panel(self):
         pl = self.plugin()
-        usable = pl is not None and pl in self.enabled_plugins()
+        usable = pl is not None and pl.ok
         self.panel.setVisible(pl is not None)
         if pl is None:
             return
-        self.p_title.setText(f"Utiliser : {pl.name}")
-        self.p_desc.setText(pl.description if usable else "Active-le (case « Activé ») pour l'utiliser.")
+        self.p_title.setText(pl.name)
+        self.p_desc.setText(pl.description if usable else pl.error)
         is_panel = pl.kind == "panel"
         self.transform_box.setVisible(not is_panel)
         self.custom_holder.setVisible(is_panel)
@@ -642,7 +653,7 @@ class PluginsPage(QScrollArea):
 
     def _new_file(self, pl, out, y):
         fmt = out.get("format") or dsp.created_ext()[1:]   # FLAC sans perte, sauf si le plugin choisit
-        dest = MUSIC_DIR / f"Plugin_{pl.id}_{uuid.uuid4().hex[:8]}.{fmt}"
+        dest = MUSIC_DIR / f"Effet_{pl.id}_{uuid.uuid4().hex[:8]}.{fmt}"
         dsp.write_audio(dest, y, fmt, out.get("bitrate", 256))
         return dest
 
@@ -717,7 +728,7 @@ class PluginsPage(QScrollArea):
         if self._job and len(self._job["ids"]) > 1:
             self._item_failed(msg)
         else:
-            self._fail(f"Le plugin a échoué : {msg}")
+            self._fail(f"L'effet n'a pas pu être appliqué : {msg}")
 
     def _finish_job(self):
         job = self._job

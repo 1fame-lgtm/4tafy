@@ -732,7 +732,7 @@ class ImportWorker(QThread):
             override["match"] = "ok" if sure else "uncertain"
             tr = self._safe_download(best["url"], source, override)
             if tr and not sure:
-                self.log.emit(f"⚠ À vérifier : « {label} » → « {best['title']} » "
+                self.log.emit(f"À vérifier : « {label} » → « {best['title']} » "
                               "(clic droit sur le titre → Corriger le son)", "err")
             return tr
 
@@ -765,7 +765,7 @@ class ImportWorker(QThread):
             override["match"] = "ok" if sure else "uncertain"
             tr = self._safe_download(best["url"], "search", override)
             if tr and not sure:
-                self.log.emit(f"⚠ À vérifier : « {label} » → « {best['title']} » "
+                self.log.emit(f"À vérifier : « {label} » → « {best['title']} » "
                               "(clic droit sur le titre → Corriger le son)", "err")
         if not tr:
             return None

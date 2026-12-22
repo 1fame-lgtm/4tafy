@@ -852,7 +852,7 @@ class TrackTable(QTableWidget, DragReorder):
                 (t["title"], t["title"].lower()),
                 (t["album"], t["album"].lower()),
                 (tr(SOURCE_LABELS.get(t["source"], t["source"].title()))
-                 + (tr("  ⚠ à vérifier") if t.get("match") == "uncertain" else ""), t["source"]),
+                 + (tr("  à vérifier") if t.get("match") == "uncertain" else ""), t["source"]),
                 (time.strftime("%d/%m/%Y", time.localtime(t["added"])), t["added"]),
                 ("", int(t["liked"])),
                 (fmt_time(t["duration"]), t["duration"]),
@@ -1351,7 +1351,7 @@ class TrackPicker(QWidget):
             return
         ids = self.checked_ids()
         if not ids:
-            txt = "Aucun son coché : clique sur un son pour le cocher"
+            txt = "Clique sur les sons à cocher"
         elif len(ids) == 1:
             txt = f"1 son coché : « {self.lib.get(ids[0])['title']} »"
         else:

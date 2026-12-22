@@ -41,10 +41,10 @@ def process(audio, sr, params, ctx):
             best_s, best = s, b
     i0, i1 = int(best * sr), int((best + length) * sr)
     out = audio[i0:i1].copy()
-    f = int(params["fade"] * sr)
-    if f:
-        out[:f] *= np.linspace(0, 1, f, dtype=np.float32)[:, None]
-        out[-f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None]
+    f = min(int(params["fade"] * sr) or int(0.01 * sr), len(out) // 3)      # sans fondu : juste de quoi éviter un clic
+    r = (np.sin(np.linspace(0, np.pi / 2, f, dtype=np.float32)) ** 2)[:, None]
+    out[:f] *= r
+    out[-f:] *= r[::-1]
     m, s = divmod(int(best), 60)
     ctx.set_output(suffix=f"Extrait {int(length)} s")
     ctx.progress(1.0, f"Extrait pris à {m}:{s:02d}")

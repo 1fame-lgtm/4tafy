@@ -130,6 +130,7 @@ class MainWindow(QMainWindow):
         self.resize(1360, 860)
         self.setMinimumSize(1000, 660)
         self.setAcceptDrops(True)
+        self.immersive = False                    # paroles en plein écran (F11)
 
         self.bg = WindowBackground(self.settings)
         self.setCentralWidget(self.bg)
@@ -143,7 +144,8 @@ class MainWindow(QMainWindow):
         ml = QVBoxLayout(self.main_panel)
         ml.setContentsMargins(0, 0, 0, 0)
         ml.setSpacing(0)
-        ml.addWidget(self._build_toolbar())
+        self._toolbar = self._build_toolbar()
+        ml.addWidget(self._toolbar)
         self.main_panel.grid.top = 52              # le quadrillage commence sous la barre du haut
         self.stack = QStackedWidget()
         ml.addWidget(self.stack, 1)
@@ -165,11 +167,10 @@ class MainWindow(QMainWindow):
         self.plugins_page = PluginsPage(self)
         self.lyrics_page = KaraokePage(self)
         self.artist_page = ArtistPage(self)
-        # sortie haute qualité (Paramètres → Qualité audio) : tous les sons passent par la chaîne 4tafy, sauf si le
-        # fondu enchaîné (Mode DJ) tourne, qui a besoin du lecteur principal
+        # sortie haute qualité (Paramètres → Qualité audio) : tous les sons passent par la chaîne 4tafy. Le fondu
+        # enchaîné (Mode DJ) et le retour Discord vivent dans cette chaîne : ils l'allument aussi
         from . import live_tap
-        live_tap.hq_wanted = lambda: bool(self.settings["hq_output"]) and \
-            "crossfade" not in self.plugins_page.panel_widgets
+        live_tap.hq_wanted = lambda: bool(self.settings["hq_output"]) or live_tap.crossfade > 0 or bool(live_tap.taps)
         QTimer.singleShot(0, lambda: live_tap.route(self.player))
         from .wrapped import WrappedPage
         self.wrapped_page = WrappedPage(self)    # 4tafy Wrapped : bilan de l'année en image
@@ -574,7 +575,7 @@ class MainWindow(QMainWindow):
                     off = float(d.get("_offset", 0.0))
                     lines = L.parse(d.get("syncedLyrics"), t.get("duration") or 0, d.get("duration") or 0, title,
                                     rescale=bool(d.get("_rescale")))
-                    self._seek_lines = [(ln.start + off, ln.end + off, ln.text) for ln in lines
+                    self._seek_lines = [(ln.start - off, ln.end - off, ln.text) for ln in lines
                                         if ln.text.strip() and not ln.dots]
             except Exception:
                 self._seek_lines = []
@@ -624,6 +625,10 @@ class MainWindow(QMainWindow):
         bar = self.bar
         ml = self.main_panel.layout()
         sl = self._side.layout()
+        if self.immersive:                               # paroles en plein écran : le lecteur est caché
+            bar.hide()
+            ml.setContentsMargins(0, 0, 0, 0)
+            return
         if not getattr(bar, "floating", False):
             ml.setContentsMargins(0, 0, 0, 0)
             m = sl.contentsMargins()
@@ -1019,7 +1024,8 @@ class MainWindow(QMainWindow):
         sc(["Ctrl+F", "Ctrl+K"], self._focus_search)
         sc("Ctrl+B", self.toggle_sidebar)
         sc("Ctrl+Q", lambda: self.queue_panel.toggle())
-        sc("Escape", lambda: self.queue_panel.close_panel())
+        sc("Escape", self._escape)
+        sc("F11", self.toggle_immersive)
         sc("Alt+Left", self.go_back)
         sc("Alt+Right", self.go_forward)
         sc("Ctrl+I", self.show_import)
@@ -1029,6 +1035,41 @@ class MainWindow(QMainWindow):
         sc("Ctrl+R", self.restart_app)          # relancer 4tafy (la répétition passe sur Ctrl+Maj+R)
         sc("Ctrl+Shift+R", self._cycle_repeat)
         sc("Ctrl+M", self.enter_mini)
+
+    def _escape(self):
+        if self.view[0] == "lyrics" and self.lyrics_page.close_panel():
+            return
+        if self.queue_panel.isVisible():
+            return self.queue_panel.close_panel()
+        self.set_immersive(False)
+
+    # ================================================================ paroles en plein écran
+    def toggle_immersive(self):
+        self.set_immersive(not self.immersive)
+
+    def set_immersive(self, on):
+        """F11 : les paroles prennent tout l'écran (menu, barre du haut et lecteur du bas cachés)."""
+        if on == self.immersive:
+            return
+        if on:
+            self.show_lyrics(toggle=False)
+            self.queue_panel.close_panel()
+            self._was_max = self.isMaximized()
+        self.immersive = on
+        for w in (self._side, self._toolbar, self.bar_wrap):
+            w.setVisible(not on)
+        self.bar.setVisible(not on)
+        self.lyrics_page.set_immersive(on)
+        if on:
+            self.showFullScreen()
+        elif self.isFullScreen():
+            self.showMaximized() if self._was_max else self.showNormal()
+        self._sync_capsule()
+        QTimer.singleShot(0, self._fit_bar)
+
+    def _filled(self):
+        """La fenêtre touche les bords de l'écran : ni ombre ni coins ronds."""
+        return self.isMaximized() or self.isFullScreen()
 
     def restart_app(self):
         """Ctrl+R : ferme 4tafy et le rouvre tout de suite (la musique reprend en pause au même endroit)."""
@@ -1066,7 +1107,7 @@ class MainWindow(QMainWindow):
         fx.configure(s)                       # couleurs et réglages des effets (quadrillage, lueurs, animations)
         app = QApplication.instance()
         app.setFont(QFont(s["font_family"], s["font_size"]))
-        app.setStyleSheet(build_qss(s, self.isMaximized()))
+        app.setStyleSheet(build_qss(s, self._filled()))
         from . import glass                   # Liquid Glass : lecteur en capsule flottante
         self.bar_wrap.set_floating(glass.is_on(s), self.bg)
         self._sync_capsule()
@@ -1106,7 +1147,7 @@ class MainWindow(QMainWindow):
         self.toast_lbl.setStyleSheet(
             f"background:{c['text']}; color:{c['bg']}; border-radius:10px; padding:10px 18px; font-weight:700;")
         self.bg.reload()
-        self.bg.set_maximized(self.isMaximized())
+        self.bg.set_maximized(self._filled())
         fx.glow_button(self.play_btn, 0.9)               # lueur d'accent autour des boutons lecture
         fx.glow_button(self.tracks_page.play_btn, 1.0)
         self.main_panel.update()
@@ -1239,6 +1280,8 @@ class MainWindow(QMainWindow):
 
     def _remember(self, view):
         """Mémorise la page actuelle pour les boutons précédent / suivant."""
+        if view[0] != "lyrics":
+            self.set_immersive(False)
         if view != self.view:
             self._fade_out_page()
         if view[0] != "studio":
@@ -2229,14 +2272,17 @@ class MainWindow(QMainWindow):
     def changeEvent(self, e):
         super().changeEvent(e)
         if e.type() == QEvent.WindowStateChange:
+            if self.immersive and not self.isFullScreen() and not self.isMinimized():
+                QTimer.singleShot(0, lambda: None if self.isFullScreen() or self.isMinimized()
+                                  else self.set_immersive(False))      # sorti du plein écran par Windows
             if hasattr(self, "mini") and self.settings["mini_on_minimize"]:
                 if self.isMinimized():               # réduit : le mini-lecteur prend le relais
                     QTimer.singleShot(0, self._mini_for_minimize)
                 elif self.isVisible() and self.mini.isVisible():
                     self.mini.hide()
-            self.bg.set_maximized(self.isMaximized())
+            self.bg.set_maximized(self._filled())
             self.bg.set_paused(self.isMinimized())          # fond GIF / vidéo : en pause quand c'est réduit
-            QApplication.instance().setStyleSheet(build_qss(self.settings, self.isMaximized()))
+            QApplication.instance().setStyleSheet(build_qss(self.settings, self._filled()))
             self._place_outline()
         elif e.type() == QEvent.ActivationChange:
             self.lights.update()

@@ -28,6 +28,6 @@ def process(audio, sr, params, ctx):
     ctx.progress(0.1, "Ralenti + réverbe…")
     b = float(p["bass"])
     y = ctx.effects(audio, speed=p["speed"] / 100, reverb=p["reverb"], lofi=p["grain"], width=p["width"],
-                    eq=[b, b * 0.6, 0, 0, -1.5, -3], normalize=True)
-    ctx.progress(1.0, "Terminé")
-    return y
+                    eq=[b, b * 0.6, 0, 0, -1.5, -3])
+    ctx.progress(0.9, "Mise au même volume…")
+    return ctx.match(y, audio)

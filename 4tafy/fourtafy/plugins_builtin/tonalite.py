@@ -1,11 +1,12 @@
 """Plugin intégré 4tafy : DÉTECTEUR DE TONALITÉ + BPM, avec les titres compatibles pour un mashup.
 
 Analyse la note (ex. « La mineur », code Camelot 8A) et le tempo d'un son ou de toute la bibliothèque.
-Les résultats sont enregistrés dans la bibliothèque (utiles au plugin Radio et aux mashups) et le plugin
+Les résultats sont enregistrés dans la bibliothèque (utiles à la Radio et aux mashups) et l'outil
 liste les sons qui se mélangent bien avec celui analysé (tonalité voisine sur la roue Camelot, tempo proche).
 """
 import threading
 
+from fourtafy.i18n import tr
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget
 
@@ -52,7 +53,7 @@ class TonalitePanel(QWidget):
         row.addWidget(QLabel("Son"))
         self.box = QComboBox()
         self.box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.box.setMinimumContentsLength(24)
+        self.box.setMinimumContentsLength(18)
         row.addWidget(self.box, 1)
         self.one_btn = QPushButton("Analyser")
         self.one_btn.setObjectName("accent")
@@ -60,9 +61,13 @@ class TonalitePanel(QWidget):
         self.all_btn = QPushButton("Analyser toute la bibliothèque")
         self.all_btn.setObjectName("ghost")
         self.all_btn.clicked.connect(self._all)
+        self._many = False
         row.addWidget(self.one_btn)
-        row.addWidget(self.all_btn)
         lay.addLayout(row)
+        row2 = QHBoxLayout()
+        row2.addWidget(self.all_btn)
+        row2.addStretch()
+        lay.addLayout(row2)
         self.result = QLabel("Choisis un son puis clique sur « Analyser ».")
         self.result.setObjectName("h3")
         self.result.setWordWrap(True)
@@ -70,12 +75,14 @@ class TonalitePanel(QWidget):
         self.status = QLabel("")
         self.status.setObjectName("small")
         lay.addWidget(self.status)
-        lab = QLabel("Sons compatibles pour un mashup (tonalité voisine et tempo proche) :")
+        self.match_lab = lab = QLabel("Sons compatibles pour un mashup (tonalité voisine et tempo proche) :")
         lab.setObjectName("sub")
         lay.addWidget(lab)
         self.matches = QListWidget()
         self.matches.setMinimumHeight(160)
         lay.addWidget(self.matches)
+        lab.hide()
+        self.matches.hide()
         self._fill()
         self.box.currentIndexChanged.connect(lambda _i: self._show(self.box.currentData()))
 
@@ -89,6 +96,11 @@ class TonalitePanel(QWidget):
             self.box.setCurrentIndex(max(0, self.box.findData(cur)))
 
     def _all(self):
+        if self._many:                      # pendant l'analyse, le bouton sert d'« Arrêter »
+            self.total -= len(self.queue)
+            self.queue = []
+            self.all_btn.setEnabled(False)
+            return
         ids = [t["id"] for t in self.api.lib.all_tracks() if not t.get("camelot")]
         if not ids:
             return self.api.toast("Toute la bibliothèque est déjà analysée")
@@ -101,13 +113,18 @@ class TonalitePanel(QWidget):
         self.queue = list(ids)
         self.total = len(ids)
         self.one_btn.setEnabled(False)
-        self.all_btn.setEnabled(False)
+        self._many = len(ids) > 1
+        self.all_btn.setEnabled(self._many)
+        if self._many:
+            self.all_btn.setText("Arrêter")
         self._next()
 
     def _next(self):
         if not self.queue:
             self.one_btn.setEnabled(True)
             self.all_btn.setEnabled(True)
+            self._many = False
+            self.all_btn.setText("Analyser toute la bibliothèque")
             self.status.setText(f"Analyse terminée ({self.total} son(s)).")
             self._fill()
             self._show(self.box.currentData())
@@ -143,10 +160,13 @@ class TonalitePanel(QWidget):
     def _show(self, tid):
         t = self.api.lib.get(tid) if tid else None
         self.matches.clear()
+        known = bool(t and t.get("camelot"))
+        self.match_lab.setVisible(known)
+        self.matches.setVisible(known)
         if not t or not t.get("camelot"):
             self.result.setText("Pas encore analysé." if t else "")
             return
-        self.result.setText(f"{t['title']} : {t['key']}  •  Camelot {t['camelot']}  •  ≈ {t.get('bpm_est', '?')} BPM")
+        self.result.setText(f"{t['title']} : {tr(t['key'])}  •  Camelot {t['camelot']}  •  ≈ {t.get('bpm_est', '?')} BPM")
         ok = camelot_neighbors(t["camelot"])
         bpm = t.get("bpm_est") or 0
         found = []

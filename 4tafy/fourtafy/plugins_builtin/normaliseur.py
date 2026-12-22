@@ -5,8 +5,6 @@ cible choisie, puis un limiteur garantit qu'aucune crête ne dépasse le plafond
 Astuce : « Appliquer à → Tous les sons » + « Remplacer les originaux » = toute ta bibliothèque au
 même volume, une bonne fois pour toutes.
 """
-import numpy as np
-
 TARGETS = {
     "-14 LUFS (Spotify / YouTube)": -14.0,
     "-11 LUFS (fort, style radio)": -11.0,
@@ -39,10 +37,6 @@ def process(audio, sr, params, ctx):
     lu = ctx.dsp.loudness_lufs(audio)
     if lu <= -60:
         raise RuntimeError("son silencieux")
-    gain = 10 ** ((target - lu) / 20)
     ctx.set_output(suffix=f"{target:.0f} LUFS")
     ctx.progress(0.6, f"{lu:.1f} LUFS → {target:.0f} LUFS…")
-    y = (audio * gain).astype(np.float32)
-    y = ctx.limit(y, ceiling=10 ** (params["ceiling"] / 20))
-    ctx.progress(1.0, "Terminé")
-    return y
+    return ctx.to_lufs(audio, target, ceiling=10 ** (params["ceiling"] / 20))

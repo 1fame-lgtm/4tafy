@@ -1,150 +1,58 @@
-"""Plugin intégré 4tafy : MODE DJ / CROSSFADE AUTO — enchaîne les titres d'une playlist en fondu,
-comme un DJ : le titre suivant démarre pendant que le précédent s'efface."""
-import math
-import time
+"""Plugin intégré 4tafy : MODE DJ — enchaîne les titres en fondu, comme un DJ.
 
-from PySide6.QtCore import QTimer, QUrl
-from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
+Tout se passe dans la chaîne du son de 4tafy (live_tap) : le mélange passe donc aussi dans l'égaliseur, le mode scène
+et le karaoké. Avant la 1.36, un 2e lecteur jouait par-dessus, et le fondu s'arrêtait dès qu'un effet était allumé."""
 from PySide6.QtWidgets import QCheckBox, QLabel, QVBoxLayout, QWidget
+
+from fourtafy import live_tap
+from fourtafy.plugins_builtin._live import live_panel_module
 
 PLUGIN = {
     "id": "crossfade",
-    "name": "Mode DJ / Crossfade",
+    "name": "Mode DJ",
     "type": "panel",
-    "version": "1.0",
+    "version": "2.0",
     "author": "4tafy",
-    "description": "Enchaîne automatiquement les titres en fondu enchaîné, comme un DJ : le suivant démarre pendant "
-                   "que le précédent s'efface. Durée du fondu réglable.",
+    "description": "Enchaîne les titres en fondu, sans blanc entre deux sons. Les basses passent d'un titre à l'autre "
+                   "au milieu du fondu, comme le fait un DJ.",
 }
-
-_panel = None
-
-
-def panel(api):
-    global _panel
-    _panel = CrossfadePanel(api)
-    return _panel
-
-
-def stop():
-    if _panel is not None:
-        _panel.shutdown()
 
 
 class CrossfadePanel(QWidget):
     def __init__(self, api):
         super().__init__()
         self.api = api
-        self.player = api.player
-        self.b = QMediaPlayer(self)            # 2e lecteur : joue le début du titre suivant pendant le fondu
-        self.b_out = QAudioOutput(self)
-        self.b.setAudioOutput(self.b_out)
-        from fourtafy.audio_out import bind
-        bind(self.b_out)
-        self.fading = False
-        self.handover = False
-        self.next_tid = None
-        self.t0 = 0.0
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 4, 0, 0)
         lay.setSpacing(10)
-        self.enabled = QCheckBox("Enchaîner les titres en fondu (mode DJ)")
+        self.enabled = QCheckBox("Enchaîner les titres en fondu")
         self.enabled.setChecked(api.load("enabled", False))
-        self.enabled.toggled.connect(lambda v: (api.save("enabled", v), self._cancel()))
+        self.enabled.toggled.connect(lambda v: (api.save("enabled", v), self._apply()))
         lay.addWidget(self.enabled)
         self.length = api.ParamSlider("Durée du fondu", 1, 12, 0.5, lambda v: f"{v:.1f} s")
         self.length.default = 6.0
         self.length.set_value(api.load("length", 6.0))
-        self.length.changed.connect(lambda v: api.save("length", v))
+        self.length.changed.connect(lambda v: (api.save("length", v), self._apply()))
         lay.addWidget(self.length)
-        self.status = QLabel("")
-        self.status.setObjectName("small")
-        self.status.setWordWrap(True)
-        lay.addWidget(self.status)
-        note = QLabel("Fonctionne avec les playlists, la file d'attente et « Répéter tout ». Ignoré en « Répéter ce "
-                      "titre » et quand un plugin joue lui-même le son (égaliseur en direct).")
+        self.trim = QCheckBox("Sauter les blancs à la fin et au début des titres")
+        self.trim.setChecked(api.load("trim", True))
+        self.trim.toggled.connect(lambda v: (api.save("trim", v), self._apply()))
+        lay.addWidget(self.trim)
+        note = QLabel("Marche avec les playlists, la file d'attente et « Répéter tout », même avec l'égaliseur ou le mode "
+                      "scène. Si tu répètes un seul titre, il n'y a pas de fondu.")
         note.setObjectName("small")
         note.setWordWrap(True)
         lay.addWidget(note)
-        self.player.track_changed.connect(self._on_track)
-        self.player.mp.mediaStatusChanged.connect(lambda _s: self._try_handover())
-        self.timer = QTimer(self, interval=50, timeout=self._tick)
-        self.timer.start()
+        self._apply()
 
-    def _next_track(self):
-        p = self.player
-        if p.repeat == 2:
-            return None
-        if p.index + 1 < len(p.queue):
-            return p.lib.get(p.queue[p.index + 1])
-        if p.repeat == 1 and p.queue:
-            return p.lib.get(p.queue[0])
-        return None
-
-    def _tick(self):
-        p = self.player
-        if not self.enabled.isChecked() or p._redirects:
-            return
-        if self.fading:
-            f = min(1.0, (time.time() - self.t0) / self.fade_len)
-            base = p.effective_volume()
-            p.out.setVolume(base * math.cos(f * math.pi / 2))     # fondu à puissance constante
-            self.b_out.setVolume(base * math.sin(f * math.pi / 2))
-            if not p.is_playing() and not self.handover:
-                # fin du titre = le lecteur s'arrête un instant avant de passer au suivant : ce n'est pas une pause
-                ending = p.mp.mediaStatus() == QMediaPlayer.EndOfMedia or p.mp.duration() - p.mp.position() < 800
-                if not ending:
-                    self._cancel()                                  # vraie pause pendant le fondu
-            return
-        if not p.is_playing():
-            return
-        dur, pos = p.mp.duration(), p.mp.position()
-        fade = self.length.value()
-        nxt = self._next_track()
-        if dur <= 0 or not nxt or dur < fade * 3000 or not nxt.get("path"):
-            return
-        if dur - pos <= fade * 1000 and dur - pos > 300:
-            self.next_tid = nxt["id"]
-            self.fade_len = max(0.3, (dur - pos) / 1000)
-            self.b.setSource(QUrl.fromLocalFile(nxt["path"]))
-            self.b_out.setVolume(0.0)
-            self.b.play()
-            self.t0 = time.time()
-            self.fading = True
-            self.status.setText(f"Fondu vers « {nxt['title']} »…")
-
-    def _on_track(self, t):
-        if not self.fading:
-            return
-        if t and t["id"] == self.next_tid:
-            self.handover = True        # le lecteur principal passe au titre suivant : on reprend au même endroit
-            self._try_handover()
-        else:
-            self._cancel()              # saut manuel pendant le fondu
-
-    def _try_handover(self):
-        p = self.player
-        if not self.handover or p.mp.duration() <= 0:
-            return
-        if p.mp.mediaStatus() not in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia, QMediaPlayer.BufferingMedia):
-            return
-        p.mp.setPosition(self.b.position() + 80)
-        self.handover = False
-        QTimer.singleShot(120, self._finish)
-
-    def _finish(self):
-        self.b.stop()
-        self.fading = False
-        self.player._apply_output()   # volume normal du lecteur principal
-        self.status.setText("Enchaînement terminé.")
-
-    def _cancel(self):
-        if self.fading or self.handover:
-            self.b.stop()
-            self.fading = self.handover = False
-            self.player._apply_output()
-            self.status.setText("")
+    def _apply(self):
+        live_tap.crossfade = float(self.length.value()) if self.enabled.isChecked() else 0.0
+        live_tap.trim_gaps = self.trim.isChecked()
+        live_tap.route(self.api.player)
 
     def shutdown(self):
-        self.timer.stop()
-        self._cancel()
+        live_tap.crossfade = 0.0
+        live_tap.route()
+
+
+panel, stop = live_panel_module(CrossfadePanel)

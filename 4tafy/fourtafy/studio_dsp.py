@@ -3,14 +3,13 @@
 Toutes les fonctions travaillent sur des tableaux float32 de forme (échantillons, 2) à 44,1 kHz,
 avec des valeurs entre -1 et 1.
 """
-import warnings
 import wave
 from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
 from scipy import signal
-from scipy.ndimage import uniform_filter
+from scipy.ndimage import median_filter, uniform_filter
 
 SR = 44100
 
@@ -103,22 +102,21 @@ def eq_response(gains, freqs):
 # --------------------------------------------------------------------------- tempo / tonalité
 def _resample(x, ratio):
     """Change la longueur d'un facteur `ratio` (0.5 = deux fois plus court)."""
-    fr = Fraction(ratio).limit_denominator(64)
+    fr = Fraction(ratio).limit_denominator(300)
     if fr == 1:
         return x
     return signal.resample_poly(x, fr.numerator, fr.denominator, axis=0).astype(np.float32)
 
 
 def _nearest_peak(mag):
-    """Pour chaque case de fréquence, l'indice du pic spectral le plus proche (par trame)."""
+    """Pour chaque case de fréquence, l'indice du pic spectral le plus proche (cases en lignes, trames en colonnes)."""
     nb = mag.shape[0]
-    k = np.arange(nb)[:, None]
+    k = np.arange(nb, dtype=np.int32)[:, None]
     pad = np.pad(mag, ((2, 2), (0, 0)), mode="edge")
     peak = (mag >= pad[:-4]) & (mag >= pad[1:-3]) & (mag >= pad[3:-1]) & (mag >= pad[4:])
-    prev = np.maximum.accumulate(np.where(peak, k, -1), axis=0)
-    nxt = np.minimum.accumulate(np.where(peak, k, nb * 4)[::-1], axis=0)[::-1]
-    prev_ok = prev >= 0
-    use_prev = prev_ok & ((k - prev) <= (nxt - k))
+    prev = np.maximum.accumulate(np.where(peak, k, np.int32(-1)), axis=0)
+    nxt = np.minimum.accumulate(np.where(peak, k, np.int32(nb * 4))[::-1], axis=0)[::-1]
+    use_prev = (prev >= 0) & ((k - prev) <= (nxt - k))
     out = np.where(use_prev, prev, nxt)
     return np.where(out >= nb, k, out)       # trame sans pic : chaque case garde sa phase
 
@@ -126,37 +124,70 @@ def _nearest_peak(mag):
 def _time_stretch(x, factor, n_fft=2048, hop=512):
     """Allonge (factor > 1) ou raccourcit le son sans changer la tonalité.
 
-    Vocodeur de phase avec « verrouillage de phase » (Laroche & Dolson) : les cases autour d'un pic spectral
-    gardent leur écart de phase avec ce pic → son net, sans l'effet « métallique / sous l'eau » du vocodeur simple.
+    Vocodeur de phase soigné :
+    - « verrouillage de phase » (Laroche & Dolson) : les cases autour d'un pic gardent leur écart avec lui → pas
+      d'effet métallique ;
+    - une seule phase de référence pour les deux côtés, et l'écart gauche / droite d'origine est gardé tel quel →
+      l'image stéréo ne bouge pas ;
+    - sur une attaque (caisse claire, consonne), les cases qui s'allument reprennent leur phase d'origine → les
+      coups restent nets au lieu de s'étaler ;
+    - calcul par tranches : la mémoire ne grimpe pas sur un long mix.
     """
-    out = []
-    omega = (2 * np.pi * np.arange(n_fft // 2 + 1) * hop / n_fft).astype(np.float32)[:, None]
-    for ch in range(x.shape[1]):
-        _, _, Z = signal.stft(x[:, ch], nperseg=n_fft, noverlap=n_fft - hop, boundary=None, padded=True)
-        Z = Z.astype(np.complex64)
-        steps = np.arange(0, Z.shape[1] - 1, 1 / factor)
+    x = np.asarray(x, np.float32)
+    n_out = int(round(len(x) * factor))
+    half, nb, ch = n_fft // 2, n_fft // 2 + 1, x.shape[1]
+    win = signal.windows.hann(n_fft, sym=False).astype(np.float32)[:, None]
+    pad = np.concatenate([np.zeros((half, ch), np.float32), x, np.zeros((n_fft + 2 * hop, ch), np.float32)])
+    last = (len(pad) - n_fft) // hop - 1                       # dernière trame qui a une suivante
+    total = n_out // hop + 1
+    out = np.zeros((total * hop + n_fft, ch), np.float32)
+    omega = (2 * np.pi * np.arange(nb) * hop / n_fft).astype(np.float32)[:, None]
+    two_pi = np.float32(2 * np.pi)
+    ref_gain = np.array([1.0, 0.8], np.float32)[:ch]           # jamais nul, même sur un son en opposition de phase
+    acc = None
+    for j0 in range(0, total, 512):
+        steps = np.minimum(np.arange(j0, min(total, j0 + 512)) / factor, last - 1e-3)
         i = steps.astype(int)
-        frac = (steps - i).astype(np.float32)[None, :]
-        A0, A1 = Z[:, i], Z[:, i + 1]
-        mag = (1 - frac) * np.abs(A0) + frac * np.abs(A1)
-        ang0 = np.angle(A0).astype(np.float32)
-        dphi = np.angle(A1).astype(np.float32) - ang0 - omega
-        dphi = dphi - np.float32(2 * np.pi) * np.round(dphi / np.float32(2 * np.pi)) + omega
-        acc = np.angle(Z[:, :1]).astype(np.float32) + np.concatenate(
-            [np.zeros((Z.shape[0], 1), np.float32), np.cumsum(dphi[:, :-1], axis=1, dtype=np.float32)], axis=1)
-        del A1, dphi
-        pk = _nearest_peak(mag)
-        cols = np.arange(mag.shape[1])[None, :]
-        phase = acc[pk, cols] + ang0 - ang0[pk, cols]       # verrouillage sur le pic le plus proche
-        del acc, ang0, pk
-        Y = (mag * np.exp(1j * phase)).astype(np.complex64)
-        del phase, mag
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            _, y = signal.istft(Y, nperseg=n_fft, noverlap=n_fft - hop, boundary=False)
-        out.append(y.astype(np.float32))
-    n = min(len(o) for o in out)
-    return np.stack([o[:n] for o in out], axis=1)
+        frac = (steps - i).astype(np.float32)
+        a, b = i[0], i[-1] + 2
+        frames = np.stack([pad[k * hop: k * hop + n_fft] for k in range(a, b)]) * win
+        Z = np.fft.rfft(frames, axis=1).astype(np.complex64)   # (trames, cases, côtés)
+        M = (Z @ ref_gain).T                                   # référence commune (cases, trames)
+        mg, an = np.abs(M), np.angle(M).astype(np.float32)
+        q = i - a
+        ang0 = an[:, q]
+        dphi = an[:, q + 1] - ang0 - omega
+        dphi = dphi - two_pi * np.round(dphi / two_pi) + omega
+        start = ang0[:, :1] if acc is None else acc
+        run = np.concatenate([start, start + np.cumsum(dphi, axis=1, dtype=np.float32)], axis=1)
+        # attaques : trames où beaucoup d'énergie apparaît d'un coup
+        rise = np.maximum(0, mg[:, 1:] - mg[:, :-1]).sum(axis=0) / (mg[:, :-1].sum(axis=0) + 1e-6)
+        hit = np.concatenate([[False], rise > 0.55])[q]
+        hit[1:] &= i[1:] != i[:-1]
+        if hit.any():
+            prev = np.maximum(q - 1, 0)
+            reset = hit[None, :] & (mg[:, q] > 1.8 * mg[:, prev])
+            cols = np.arange(len(q), dtype=np.int32)[None, :]
+            at = np.maximum.accumulate(np.where(reset, cols, np.int32(-1)), axis=1)
+            rows = np.arange(nb)[:, None]
+            safe = np.maximum(at, 0)
+            shift = np.where(at >= 0, ang0[rows, safe] - run[rows, safe], np.float32(0))
+            run[:, :-1] += shift
+            run[:, -1] += shift[:, -1]
+        acc = np.remainder(run[:, -1:], two_pi)
+        run = run[:, :-1]
+        pk = _nearest_peak((1 - frac) * mg[:, q] + frac * mg[:, q + 1])
+        cols = np.arange(len(q))[None, :]
+        turn = (run[pk, cols] - ang0[pk, cols]).T              # de combien tourner chaque case (même pour les 2 côtés)
+        A0, A1 = Z[q], Z[q + 1]
+        f = frac[:, None, None]
+        m0 = np.abs(A0)
+        Y = A0 * ((1 - f) + f * np.abs(A1) / np.maximum(m0, 1e-9)) * np.exp(1j * turn)[:, :, None]
+        y = np.fft.irfft(Y, n=n_fft, axis=1).astype(np.float32) * win
+        for k in range(len(q)):
+            p = (j0 + k) * hop
+            out[p: p + n_fft] += y[k]
+    return out[half: half + n_out] / 1.5                        # somme des fenêtres de Hann au carré
 
 
 def pitch_shift(x, semitones):
@@ -531,22 +562,30 @@ def write_mp3(path, x, kbps=256):
 
 # --------------------------------------------------------------------------- outils pour les plugins
 def loudness_lufs(x):
-    """Volume perçu (approximation de la norme EBU R128 / LUFS : pondération K + double seuil)."""
+    """Volume perçu en LUFS (norme ITU-R BS.1770 / EBU R128 : pondération K, blocs de 400 ms, double seuil)."""
     if len(x) < SR // 2:
         return -70.0
-    hs = biquad("highshelf", 1500, 4.0, 0.7)
-    hp = signal.butter(2, 38, "hp", fs=SR, output="sos")
-    y = signal.sosfilt(np.vstack([hs[None, :], hp]), x, axis=0)
+    # les deux filtres de la norme, recalculés pour notre fréquence d'échantillonnage
+    k, q = np.tan(np.pi * 1681.974450955533 / SR), 0.7071752369554196
+    vh = 10 ** (3.999843853973347 / 20)
+    vb = vh ** 0.4996667741545416
+    shelf = np.array([vh + vb * k / q + k * k, 2 * (k * k - vh), vh - vb * k / q + k * k,
+                      1 + k / q + k * k, 2 * (k * k - 1), 1 - k / q + k * k])
+    shelf /= shelf[3]
+    k, q = np.tan(np.pi * 38.13547087602444 / SR), 0.5003270373238773
+    a0 = 1 + k / q + k * k
+    hp = np.array([1, -2, 1, 1, 2 * (k * k - 1) / a0, (1 - k / q + k * k) / a0])
+    y = signal.sosfilt(np.stack([shelf, hp]), x, axis=0)
     blk, hop = int(0.4 * SR), int(0.1 * SR)
-    n = 1 + (len(y) - blk) // hop
-    if n < 1:
+    e = np.concatenate([[0.0], np.cumsum(np.sum(y ** 2, axis=1))])
+    i = np.arange(0, len(y) - blk + 1, hop)
+    if not len(i):
         return -70.0
-    ms = np.array([np.mean(np.sum(y[i * hop: i * hop + blk] ** 2, axis=1)) for i in range(n)])
-    ms = ms[ms > 10 ** (-70 / 10)]
+    ms = (e[i + blk] - e[i]) / blk
+    ms = ms[ms > 10 ** ((-70 + 0.691) / 10)]
     if not len(ms):
         return -70.0
-    rel = 10 * np.log10(np.mean(ms)) - 10
-    gated = ms[10 * np.log10(ms) > rel]
+    gated = ms[ms > np.mean(ms) * 0.1]
     return float(10 * np.log10(np.mean(gated if len(gated) else ms)) - 0.691)
 
 
@@ -559,15 +598,30 @@ _CAMELOT_MIN = ["5A", "12A", "7A", "2A", "9A", "4A", "11A", "6A", "1A", "8A", "3
 
 
 def chroma(x):
-    """Énergie de chaque note (Do → Si), sur tout le morceau."""
-    mono = signal.resample_poly(x[: SR * 120].mean(axis=1), 1, 2)  # 22 kHz suffisent
-    sr = SR / 2
-    f, _, Z = signal.stft(mono, fs=sr, nperseg=8192, noverlap=4096)
-    mag = np.log1p(np.abs(Z)).mean(axis=1)
-    band = (f > 55) & (f < 2000)
-    pcs = np.round(12 * np.log2(f[band] / 440) + 9).astype(int) % 12
+    """Énergie de chaque note (Do → Si) sur tout le morceau : on ne garde que les pics du spectre (les vraies
+    notes, pas la batterie), on tient compte de l'accordage du morceau, et chaque instant compte autant."""
+    mono = signal.resample_poly(x[: SR * 180].mean(axis=1), 1, 4)
+    sr = SR / 4
+    n_fft = 8192
+    f, _, Z = signal.stft(mono, fs=sr, nperseg=n_fft, noverlap=n_fft // 2)
+    lo, hi = int(np.searchsorted(f, 80)), int(np.searchsorted(f, 2100))
+    mag = np.abs(Z[lo - 1: hi + 1])
+    mid = mag[1:-1]
+    pk = (mid > mag[:-2]) & (mid >= mag[2:]) & (mid > 0.02 * mag.max(axis=0, keepdims=True) + 1e-9)
+    r, c = np.nonzero(pk)
+    if not len(r):
+        return np.zeros(12)
+    a, b, d = (np.log(mag[r + k, c] + 1e-12) for k in (0, 1, 2))
+    off = np.clip(0.5 * (a - d) / (a - 2 * b + d - 1e-12), -0.5, 0.5)       # fréquence exacte du pic (parabole)
+    freq = (r + lo + off) * sr / n_fft
+    note = 12 * np.log2(freq / 440) + 9
+    w = np.sqrt(mid[r, c] / (mag.max(axis=0)[c] + 1e-9)) * np.interp(freq, [80, 130, 700, 2100], [0.6, 1, 1, 0.25])
+    tune = np.angle(np.sum(w * np.exp(2j * np.pi * note))) / (2 * np.pi)     # écart au La 440 (en demi-tons)
+    note = note - tune
+    near = np.round(note)
+    w = w * np.exp(-0.5 * ((note - near) / 0.2) ** 2)
     out = np.zeros(12)
-    np.add.at(out, pcs, mag[band])
+    np.add.at(out, near.astype(int) % 12, w)
     return out
 
 
@@ -586,33 +640,47 @@ def estimate_key(x):
     return root, mode, label, camelot
 
 
-def separate(x, keep="instrumental", strength=1.0):
-    """Sépare la voix (au centre du mixage) du reste, sans IA : masque de « centralité » stéréo.
+def voice_mask(f, pm, ps, held, hits, strength=1.0, low=130):
+    """Part de la voix (0 à 1) dans chaque case : au centre, tenue, entre `low` et 11 kHz (voir separate)."""
+    center = (pm / (pm + (3.0 * strength) * ps + 1e-12)) ** (2 * strength)
+    tonal = held ** 2 / (held ** 2 + 1.5 * hits ** 2 + 1e-12)
+    # les consonnes (s, ch, t) ressemblent à la batterie : dans l'aigu on garde donc une part de ce qui claque
+    floor = np.interp(f, [0, 3000, 6000], [0.0, 0.05, 0.25])
+    band = np.interp(f, [low * 0.7, low, 9000, 11000], [0, 1, 1, 0])
+    return np.clip(center * np.maximum(tonal, floor) * band, 0, 1).astype(np.float32)
 
-    keep = « instrumental » (karaoké) ou « voix » (a cappella). Les graves (< 150 Hz) restent dans
-    l'instrumental. Qualité correcte sur les mixages stéréo classiques, pas au niveau d'une IA.
+
+def separate(x, keep="instrumental", strength=1.0):
+    """Sépare la voix du reste, sans IA. keep = « instrumental » (karaoké) ou « voix » (a cappella).
+
+    Trois indices, pour chaque fréquence et à chaque instant :
+    1. la voix est au CENTRE : identique à gauche et à droite ;
+    2. elle est TENUE (des lignes dans le spectre), alors que la batterie, au centre elle aussi, fait des colonnes :
+       la grosse caisse et la caisse claire restent donc dans l'instrumental ;
+    3. elle vit entre 110 Hz et 11 kHz : la basse n'est pas touchée.
+    Bon résultat sur les mixages stéréo classiques, sans atteindre une IA dédiée.
     """
-    out = []
     n_fft, hop = 4096, 1024
     f, _, ZL = signal.stft(x[:, 0], fs=SR, nperseg=n_fft, noverlap=n_fft - hop)
     _, _, ZR = signal.stft(x[:, 1], fs=SR, nperseg=n_fft, noverlap=n_fft - hop)
-    num = 2 * np.abs(ZL * np.conj(ZR))
-    den = np.abs(ZL) ** 2 + np.abs(ZR) ** 2 + 1e-12
-    center = (num / den) ** (8 * strength)               # 1 = identique à gauche et à droite (= voix)
-    band = ((f > 150) & (f < 9000)).astype(float)[:, None]
-    mask = uniform_filter(center, size=(3, 5)) * band     # lissé : moins de petits artefacts « gazouillants »
+    ZL, ZR = ZL.astype(np.complex64), ZR.astype(np.complex64)
     mid = (ZL + ZR) / 2
+    pm = np.maximum(uniform_filter(np.abs(mid) ** 2, size=(3, 3)), 0)
+    ps = np.maximum(uniform_filter(np.abs(ZL - ZR) ** 2 / 4, size=(3, 3)), 0)
+    top = int(np.searchsorted(f, 11000))
+    mag = np.sqrt(pm[:top])
+    held = median_filter(mag, size=(1, 11))                  # ce qui dure (voix, accords)
+    hits = median_filter(mag, size=(25, 1))                  # ce qui claque sur tout le spectre (batterie)
+    mask = np.zeros(mid.shape, np.float32)
+    mask[:top] = voice_mask(f[:top, None], pm[:top], ps[:top], held, hits, strength)
+    mask = uniform_filter(mask, size=(3, 3))
     V = mask * mid
-    if keep == "voix":
-        for Z in (V, V):
-            _, y = signal.istft(Z, fs=SR, nperseg=n_fft, noverlap=n_fft - hop)
-            out.append(y)
-    else:
-        for Z in (ZL - V, ZR - V):
-            _, y = signal.istft(Z, fs=SR, nperseg=n_fft, noverlap=n_fft - hop)
-            out.append(y)
-    n = min(len(out[0]), len(out[1]), len(x))
-    return np.stack([out[0][:n], out[1][:n]], axis=1).astype(np.float32)
+    parts = (V, V) if keep == "voix" else (ZL - V, ZR - V)
+    out = [signal.istft(Z, fs=SR, nperseg=n_fft, noverlap=n_fft - hop)[1] for Z in parts]
+    n = min(len(out[0]), len(x))
+    y = np.zeros((len(x), 2), np.float32)
+    y[:n, 0], y[:n, 1] = out[0][:n], out[1][:n]
+    return y
 
 
 def soundfile_available():
@@ -629,13 +697,19 @@ OUTPUT_FORMATS = {"mp3": "MP3", "wav": "WAV", "flac": "FLAC (sans perte)", "ogg"
 def write_audio(path, x, fmt="mp3", bitrate=256):
     """Écrit un fichier audio dans le format demandé (mp3 / wav / flac / ogg)."""
     fmt = fmt.lower()
-    if fmt == "mp3" and mp3_available():
+    if fmt == "mp3":
+        if not mp3_available():
+            raise RuntimeError("le MP3 nécessite le composant « lameenc »")
         return write_mp3(path, x, kbps=int(bitrate))
-    if fmt == "flac" and soundfile_available():
+    if fmt in ("flac", "ogg") and not soundfile_available():
+        raise RuntimeError("le FLAC / OGG nécessite le composant « soundfile »")
+    if fmt == "flac":
         return write_flac(path, x)
-    if fmt in ("flac", "ogg") and soundfile_available():
+    if fmt == "ogg":
         import soundfile as sf
-        sf.write(str(path), np.clip(x, -1, 1), SR, format=fmt.upper(),
-                 subtype="PCM_16" if fmt == "flac" else "VORBIS")
+        # par petits paquets : en un seul bloc, l'encodeur Vorbis déborde de sa pile et ferme 4tafy (> 1 min de son)
+        with sf.SoundFile(str(path), "w", SR, 2, format="OGG", subtype="VORBIS", compression_level=0.2) as f:
+            for i in range(0, len(x), 16384):
+                f.write(np.clip(x[i: i + 16384], -1, 1))
         return
     write_wav(path, x)

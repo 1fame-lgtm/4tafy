@@ -1,6 +1,7 @@
 """Plugin intégré 4tafy : RADIO AUTO — quand la file d'attente se termine, ajoute des sons proches
 de celui qui joue (même artiste, mêmes playlists, tempo et tonalité compatibles si analysés)."""
 import collections
+import os
 import random
 
 from PySide6.QtWidgets import QCheckBox, QLabel, QVBoxLayout, QWidget
@@ -39,19 +40,21 @@ class RadioPanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 4, 0, 0)
         lay.setSpacing(8)
-        self.enabled = QCheckBox("Activer la radio auto (la musique continue après la fin de la file)")
+        self.enabled = QCheckBox("Continuer la musique après la fin de la file")
         self.enabled.setChecked(api.load("enabled", False))
         self.enabled.toggled.connect(lambda v: (api.save("enabled", v), self._check()))
         lay.addWidget(self.enabled)
         self.opts = {}
         for key, label, default in (("artist", "Privilégier le même artiste", True),
                                     ("playlists", "Privilégier les sons des mêmes playlists", True),
-                                    ("bpm", "Tempo et tonalité compatibles (sons analysés par « Détecteur de tonalité »)", True),
+                                    ("bpm", "Privilégier un tempo et une tonalité proches", True),
                                     ("liked", "Privilégier les titres likés", True),
-                                    ("studio", "Inclure les versions Studio / plugins", False)):
+                                    ("studio", "Inclure les versions créées avec les effets et le Studio", False)):
             cb = QCheckBox(label)
             cb.setChecked(api.load(key, default))
             cb.toggled.connect(lambda v, k=key: api.save(k, v))
+            if key == "bpm":
+                cb.setToolTip("Marche avec les sons analysés par le « Détecteur de tonalité »")
             self.opts[key] = cb
             lay.addWidget(cb)
         self.count = api.ParamSlider("Sons ajoutés à chaque fois", 1, 15, 1, lambda v: f"{v:.0f}")
@@ -73,7 +76,7 @@ class RadioPanel(QWidget):
 
     def _check(self):
         p = self.api.player
-        if not self.enabled.isChecked() or not p.current or p.upcoming():
+        if not self.enabled.isChecked() or not p.current or p.upcoming() or p.repeat:   # « répéter » : rien à ajouter
             return
         picks = self.suggest(p.current, int(self.count.value()))
         if picks:
@@ -83,16 +86,18 @@ class RadioPanel(QWidget):
 
     def suggest(self, cur, n):
         lib = self.api.lib
-        recent = set(self.history)
+        recent = list(self.history)
         in_pl = {pid for pid in (pl["id"] for pl in lib.playlists if cur["id"] in pl["tracks"])}
         artist = (cur["artist"] or "").split(",")[0].strip().lower()
         scored = []
         for t in lib.all_tracks():
-            if t["id"] == cur["id"] or t["id"] in recent or not t.get("path"):
+            if t["id"] == cur["id"] or not t.get("path") or not os.path.exists(t["path"]):
                 continue
             if t["source"] == "studio" and not self.opts["studio"].isChecked():
                 continue
             s = random.random() * 1.5
+            if t["id"] in recent:            # déjà entendu : seulement s'il ne reste rien d'autre, le plus ancien d'abord
+                s -= 100 + recent.index(t["id"])
             if self.opts["artist"].isChecked() and artist and artist in (t["artist"] or "").lower():
                 s += 3
             if self.opts["playlists"].isChecked() and any(t["id"] in pl["tracks"] for pl in lib.playlists
@@ -108,4 +113,12 @@ class RadioPanel(QWidget):
                 s += 1
             scored.append((s, t))
         scored.sort(key=lambda x: -x[0])
-        return [t for _s, t in scored[:n]]
+        out, names = [], {(cur["title"] or "").lower()}
+        for _s, t in scored:                 # jamais deux fois le même titre d'affilée (autre version, doublon)
+            name = (t["title"] or "").lower()
+            if name not in names:
+                names.add(name)
+                out.append(t)
+                if len(out) == n:
+                    break
+        return out

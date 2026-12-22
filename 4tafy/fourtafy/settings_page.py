@@ -465,7 +465,7 @@ class SettingsPage(QScrollArea):
         self.out_box.activated.connect(self._pick_output)
         test = ghost("Tester", self._test_output)
         self.out_info = row(c, "Appareil", "", self.out_box, test,
-                            tip="Casque, enceintes, écran HDMI, câble virtuel… Le lecteur, le Studio et les plugins "
+                            tip="Casque, enceintes, écran HDMI, câble virtuel… Le lecteur, le Studio et les effets "
                                 "en direct utilisent tous cette sortie.")
         self.pause_unplug = Switch(colors)
         self.pause_unplug.toggled.connect(lambda v: self._set("pause_unplug", v, restyle=False))
@@ -487,7 +487,7 @@ class SettingsPage(QScrollArea):
         self.created_box.addItem("FLAC sans perte", "flac")
         self.created_box.addItem("MP3 256 kbps", "mp3")
         self.created_box.activated.connect(lambda _i: self._set_created(self.created_box.currentData()))
-        row(c, "Format des sons créés", "Studio, 8D, plugins, fusions. FLAC = qualité CD, environ 3 fois plus lourd.",
+        row(c, "Format des sons créés", "Studio, effets, fusions. FLAC = qualité CD, environ 3 fois plus lourd.",
             self.created_box,
             tip="Les sons téléchargés sont gardés tels quels, dans la meilleure qualité proposée par le site "
                 "(aucun réencodage).")
@@ -676,10 +676,10 @@ class SettingsPage(QScrollArea):
         remote = vstr(c["version"]) if c.get("version") else c["label"]
         if r["up_to_date"]:
             if r.get("ahead"):
-                self.upd_status.setText(f"✔ Ta version (<b>{r['local']}</b>) est plus récente que la dernière release "
+                self.upd_status.setText(f"Ta version (<b>{r['local']}</b>) est plus récente que la dernière release "
                                         f"GitHub ({remote}) : rien à installer.")
             else:
-                self.upd_status.setText(f"✔ 4tafy est à jour : <b>{remote}</b> (« {c['label']} » du {when}).")
+                self.upd_status.setText(f"4tafy est à jour : <b>{remote}</b> (« {c['label']} » du {when}).")
             return
         n = len(r["new"]) + len(r["changed"])
         if r.get("frozen"):
@@ -688,7 +688,7 @@ class SettingsPage(QScrollArea):
             self.upd_apply.setText(f"Installer {remote}" if c.get("installer") else "Voir sur GitHub")
         elif r.get("devcopy"):
             self.upd_status.setText(
-                f"Dernière release : <b>{remote}</b> du {when}. ⚠ Ta copie a été modifiée APRÈS cette release "
+                f"Dernière release : <b>{remote}</b> du {when}. Ta copie a été modifiée APRÈS cette release "
                 f"({len(r['devcopy'])} fichier(s)) : c'est sûrement ta version de travail, plus récente. "
                 "Installer la release remplacerait ces modifications (une sauvegarde est faite).")
             self.upd_apply.setText("Installer quand même")

@@ -164,12 +164,23 @@ class DiscordPresence(QObject):
         threading.Thread(target=work, daemon=True).start()
 
     def shutdown(self):
+        """À la fermeture : retire l'activité. Discord peut mettre du temps à répondre (ou ne jamais le faire) :
+        on ne l'attend pas plus d'une seconde, sinon 4tafy restait bloqué à la fermeture."""
         self.timer.stop()
         self.seek_timer.stop()
-        if self.ipc:
+        ipc, shown = self.ipc, self._shown
+        self.ipc = None
+        if ipc is None or ipc.pipe is None:
+            return
+
+        def bye():
             try:
-                if self._shown:
-                    self.ipc.set_activity(None)
+                if shown:
+                    ipc.set_activity(None)
             except Exception:
                 pass
-            self.ipc.close()
+            ipc.close()
+
+        t = threading.Thread(target=bye, daemon=True)
+        t.start()
+        t.join(1.0)

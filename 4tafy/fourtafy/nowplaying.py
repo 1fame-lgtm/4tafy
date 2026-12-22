@@ -14,6 +14,7 @@ from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath
 from PySide6.QtMultimedia import QAudioDecoder, QAudioFormat
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from .audio_out import read_pcm
 from . import graphics as gfx
 from .config import DATA_DIR
 from .widgets import ClickSlider, fmt_time
@@ -156,7 +157,7 @@ class WaveLoader(QObject):
         fmt.setSampleFormat(QAudioFormat.Float)
         dec.setAudioFormat(fmt)
         dec.setSource(QUrl.fromLocalFile(str(track["path"])))
-        dec.bufferReady.connect(lambda: dec is self.dec and self.chunks.append(bytes(dec.read().constData())))
+        dec.bufferReady.connect(lambda: dec is self.dec and self.chunks.append(read_pcm(dec)))
         dec.finished.connect(lambda: self._done(dec))
         dec.error.connect(lambda _e: dec is self.dec and self._stop())
         dec.start()

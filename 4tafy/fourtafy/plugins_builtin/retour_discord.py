@@ -1,16 +1,17 @@
 """Plugin intégré 4tafy : RETOUR SON vers Discord (ou n'importe quelle autre sortie audio).
 
-La musique en cours est envoyée EN DIRECT vers une deuxième sortie audio — par exemple
-« CABLE Input (VB-Audio Virtual Cable) » — que Discord utilise comme micro. Tu continues
-d'entendre la musique normalement (c'est le « retour »), et ce qui part sur Discord a son
-propre volume, son propre panoramique stéréo et peut être passé en mono.
+Ce que tu entends est envoyé EN DIRECT vers une deuxième sortie audio — par exemple « CABLE Input (VB-Audio Virtual
+Cable) » — que Discord utilise comme micro, avec son propre volume, son propre panoramique et un mode mono.
 
-Le retour suit le lecteur tout seul : lecture, pause, déplacement dans le morceau, titre suivant.
+Le retour est branché sur la chaîne du son (live_tap.taps) : tes amis entendent exactement la même chose que toi
+(égaliseur, scène, karaoké, vitesse, Mode DJ). Il est joué dans le fil audio : il ne se coupe pas quand l'interface
+est occupée. Les deux cartes son n'ont pas tout à fait la même horloge : une petite réserve, lue très légèrement plus
+ou moins vite, absorbe l'écart sans saut.
 """
 import numpy as np
 from scipy import signal
-from PySide6.QtCore import QIODevice, Qt, QTimer
-from PySide6.QtMultimedia import QAudioFormat, QAudioSink, QAudioSource, QMediaDevices, QMediaPlayer
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtMultimedia import QAudioFormat, QAudioSource, QMediaDevices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout,
                                QWidget)
 
@@ -24,7 +25,10 @@ PLUGIN = {
                    "son propre volume, pan stéréo et mode mono, pendant que tu continues de l'entendre.",
 }
 
-SR = 44100
+from fourtafy import live_tap
+
+SR = live_tap.SR        # 48 kHz : la fréquence de la chaîne en direct
+TARGET = int(0.12 * SR) # réserve visée entre les deux sorties
 _panel = None
 
 
@@ -39,46 +43,23 @@ def stop():
         _panel.shutdown()
 
 
-class _Stream(QIODevice):
-    """La sortie « retour » vient lire ici : morceau décodé + volume / pan / mono, à la volée."""
-
-    def __init__(self, owner):
-        super().__init__()
-        self.o = owner
-
-    def readData(self, maxlen):
-        frames = max(0, maxlen // 4)
-        return self.o.render(frames)
-
-    def writeData(self, data):
-        return 0
-
-    def bytesAvailable(self):
-        return 1 << 20
-
-    def isSequential(self):
-        return True
-
-
 class RetourPanel(QWidget):
     def __init__(self, api):
         super().__init__()
         self.api = api
         self.player = api.player
-        self.audio = None          # morceau en cours, décodé (n, 2) float32
-        self.audio_tid = None
-        self.pos = 0               # position de lecture du retour (échantillons)
-        self.sink = None
-        self.stream = None
-        self._gains = (1.0, 1.0)   # gains G/D du bloc précédent (transitions sans clic)
-        self._lim = 1.0            # (ancien limiteur simple, gardé pour le son de test)
-        self.track_gain = 1.0      # mise à niveau automatique du titre en cours
+        self.open = False          # la 2e sortie est ouverte
+        self._float_out = True     # format de la sortie (choisi par le fil audio)
+        self._fifo = np.zeros((0, 2), np.float32)   # ce qu'on entend, en attente d'être envoyé (fil audio)
+        self._frac = 1.0
+        self._filling = True
+        self._gains = (0.0, 0.0)   # gains G/D du bloc précédent (transitions sans clic)
         self._hp_sos = signal.butter(2, 40, "hp", fs=SR, output="sos")
         self._hp_zi = np.zeros((1, 2, 2))
         self._comp_zi = np.zeros(1)
-        self._comp_gain = 1.0
+        self._level = None         # niveau moyen du titre en cours, pour la mise à niveau automatique
+        self._auto = 1.0
         from fourtafy.studio_live import Limiter
-        self._Limiter = Limiter
         self.limiter = Limiter(ceiling=0.89)  # -1 dB : marge pour le codec de Discord
         self.sent_peak = 0.0       # niveau envoyé vers le câble (pour le vumètre)
         self.recv_peak = 0.0       # niveau réellement reçu sur la sortie du câble (ce qu'entend Discord)
@@ -87,10 +68,6 @@ class RetourPanel(QWidget):
         self.monitor = None
         self.monitor_io = None
         self._silent_for = 0.0
-        self.loader = api.AudioLoader(self)
-        self.loader.loaded.connect(self._on_loaded)
-        self.loader.failed.connect(lambda msg: self._status(f"Son illisible : {msg}"))
-
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 4, 0, 0)
         lay.setSpacing(10)
@@ -118,29 +95,29 @@ class RetourPanel(QWidget):
         self.enabled.toggled.connect(self._toggle)
         lay.addWidget(self.enabled)
 
-        self.optimize = QCheckBox("Optimisé pour Discord : volume fort et constant, son plus dense (recommandé)")
+        self.optimize = QCheckBox("Optimisé pour Discord : volume fort et constant (recommandé)")
         self.optimize.setChecked(api.load("optimize", True))
-        self.optimize.toggled.connect(lambda v: (api.save("optimize", v), self._update_gain()))
+        self.optimize.toggled.connect(lambda v: (api.save("optimize", v), self._read()))
         lay.addWidget(self.optimize)
         self.volume = api.ParamSlider("Volume du retour", 0, 200, 1, lambda v: f"{v:.0f} %")
         self.volume.default = 100
         self.volume.set_value(api.load("volume", 100))
-        self.volume.changed.connect(lambda v: api.save("volume", v))
+        self.volume.changed.connect(lambda v: (api.save("volume", v), self._read()))
         lay.addWidget(self.volume)
         self.pan = api.ParamSlider("Pan stéréo du retour", -100, 100, 1, self._fmt_pan,
                                    tip="Place le son du retour à gauche ou à droite")
         self.pan.default = 0
         self.pan.set_value(api.load("pan", 0))
-        self.pan.changed.connect(lambda v: api.save("pan", v))
+        self.pan.changed.connect(lambda v: (api.save("pan", v), self._read()))
         lay.addWidget(self.pan)
-        self.pan_note = QLabel("ℹ Le vocal Discord transmet ton micro en MONO : le pan n'est pas entendu par tes amis "
+        self.pan_note = QLabel("Le vocal Discord transmet ton micro en MONO : le pan n'est pas entendu par tes amis "
                                "en vocal. Il fonctionne en partage d'écran (Go Live, stéréo) ou si tu écoutes le câble.")
         self.pan_note.setObjectName("small")
         self.pan_note.setWordWrap(True)
         lay.addWidget(self.pan_note)
         self.mono = QCheckBox("Mono (le pan est alors désactivé : tout le monde entend tout le morceau)")
         self.mono.setChecked(api.load("mono", False))
-        self.mono.toggled.connect(lambda v: (api.save("mono", v), self.pan.setEnabled(not v)))
+        self.mono.toggled.connect(lambda v: (api.save("mono", v), self.pan.setEnabled(not v), self._read()))
         lay.addWidget(self.mono)
         self.pan.setEnabled(not self.mono.isChecked())
         self.mute_local = QCheckBox("Ne plus entendre la musique chez moi (seulement sur Discord)")
@@ -170,8 +147,8 @@ class RetourPanel(QWidget):
         self.test_btn.setObjectName("ghost")
         self.test_btn.setToolTip("Envoie un bip de 2 secondes dans le retour, même sans musique")
         self.test_btn.clicked.connect(self.play_test)
-        diag.addWidget(self.test_btn)
         lay.addLayout(diag)
+        lay.addWidget(self.test_btn, 0, Qt.AlignLeft)
         self.diag = QLabel("")
         self.diag.setObjectName("small")
         self.diag.setWordWrap(True)
@@ -191,8 +168,7 @@ class RetourPanel(QWidget):
 
         self.player.track_changed.connect(self._on_track)
         self.player.playing_changed.connect(lambda _p: self._refresh_status())
-        self._sync_timer = QTimer(self, interval=300, timeout=self._sync)
-        self._sync_timer.start()
+        self._read()
         self._fill_devices()
         if api.load("enabled", False) and self.device_box.count():
             self.enabled.setChecked(True)
@@ -248,39 +224,59 @@ class RetourPanel(QWidget):
             self._start_sink()
         self._refresh_status()
 
+    def _read(self):
+        """Copie les réglages : le fil audio ne lit jamais les curseurs lui-même."""
+        theta = (self.pan.value() / 100 + 1) * np.pi / 4      # panoramique à puissance constante
+        self._mono = self.mono.isChecked()
+        if self._mono:
+            theta = np.pi / 4
+        vol = self.volume.value() / 100
+        self._goal = (min(1.0, np.sqrt(2) * np.cos(theta)) * vol, min(1.0, np.sqrt(2) * np.sin(theta)) * vol)
+        self._opt = self.optimize.isChecked()
+
+    def _same_output(self):
+        """Vrai si la sortie choisie est celle qu'on écoute déjà : on entendrait tout en double."""
+        from fourtafy.audio_out import output_device
+        dev = self._device()
+        return dev is not None and dev.id() == output_device().id()
+
     def _toggle(self, on):
+        if on and (self._device() is None or self._same_output()):
+            self.enabled.setChecked(False)
+            self._status("Choisis d'abord une autre sortie que celle que tu écoutes (par exemple un câble virtuel).")
+            self.api.toast("Retour son : choisis une autre sortie que la tienne")
+            return
         self.api.save("enabled", on)
         if on:
-            dev = self._device()
-            if dev is not None and dev.description() == QMediaDevices.defaultAudioOutput().description():
-                self.api.toast("Attention : le retour part vers ta sortie actuelle (tu entendras le son en double)")
             self._start_sink()
-            self._on_track(self.player.current)
         else:
-            self._stop_sink()
             if self.mute_local.isChecked():
                 self.mute_local.setChecked(False)
+            self._stop_sink()
         self._refresh_status()
 
     def _mute_local(self, on):
-        self.player.redirect("retour_discord_local", on and self.enabled.isChecked())
+        live_tap.local_mute = bool(on and self.enabled.isChecked())
+        if on and not self.enabled.isChecked():
+            self.mute_local.setChecked(False)
+            self.api.toast("Active d'abord le retour son")
 
     # ------------------------------------------------------------------ sortie audio
     def _start_sink(self):
-        self._stop_sink()
         dev = self._device()
         if dev is None:
+            self._stop_sink()
             self._status("Aucune sortie audio trouvée.")
             return
-        fmt = QAudioFormat()
-        fmt.setSampleRate(SR)
-        fmt.setChannelCount(2)
-        fmt.setSampleFormat(QAudioFormat.Int16)
-        self.stream = _Stream(self)
-        self.stream.open(QIODevice.ReadOnly)
-        self.sink = QAudioSink(dev, fmt, self)
-        self.sink.setBufferSize(1024 * 4 * 4)   # ≈ 90 ms
-        self.sink.start(self.stream)            # jamais suspendue : en pause elle reçoit du silence
+        if self._same_output():
+            self.enabled.setChecked(False)
+            return
+        self._filling = True
+        if self._tap not in live_tap.taps:
+            live_tap.taps.append(self._tap)
+        live_tap.route(self.player)
+        live_tap.open_sink(self, dev)
+        self.open = True
         self._start_monitor(dev)
 
     def _start_monitor(self, out_dev):
@@ -313,53 +309,90 @@ class RetourPanel(QWidget):
 
     def _stop_sink(self):
         self._stop_monitor()
-        if self.sink is not None:
-            self.sink.stop()
-            self.sink.deleteLater()
-            self.sink = None
-        if self.stream is not None:
-            self.stream.close()
-            self.stream = None
+        if self._tap in live_tap.taps:
+            live_tap.taps.remove(self._tap)
+            live_tap.route(self.player)
+        if self.open:
+            live_tap.close_sink(self)
+            self.open = False
 
-    def render(self, frames):
-        """Appelé par la carte son du retour : renvoie `frames` échantillons stéréo (int16)."""
+    # les deux méthodes suivantes tournent dans le même fil audio : pas besoin de verrou
+    def _tap(self, x):
+        """Reçoit ce qu'on entend, bloc par bloc."""
+        if len(self._fifo) > SR:                   # la 2e sortie ne lit plus : on ne garde que le plus récent
+            self._fifo = self._fifo[-TARGET:]
+        self._fifo = np.concatenate([self._fifo, x])
+
+    def _pull(self, frames):
+        """Lit la réserve à peine plus ou moins vite pour qu'elle garde la même taille."""
+        have = len(self._fifo)
+        if self._filling:
+            if have < TARGET:
+                return None
+            self._fifo, self._frac, self._filling = self._fifo[-TARGET:], 1.0, False
+            have = TARGET
+            fresh = True
+        else:
+            fresh = False
+        rate = 1.0 + float(np.clip((have - TARGET) / SR * 0.05, -0.003, 0.003))
+        if have < frames * rate + 4:               # réserve vide : on s'éteint sans clic et on la reconstitue
+            self._filling = True
+            tail = self._fifo[: frames]
+            out = np.zeros((frames, 2), np.float32)
+            out[:len(tail)] = tail * np.linspace(1, 0, len(tail), dtype=np.float32)[:, None]
+            self._fifo = np.zeros((0, 2), np.float32)
+            return out
+        from fourtafy.studio_live import _frac
+        out = _frac(self._fifo, self._frac + np.arange(frames) * rate).astype(np.float32)
+        end = self._frac + frames * rate
+        cut = max(0, int(end) - 1)
+        self._fifo, self._frac = self._fifo[cut:], end - cut
+        if fresh:
+            k = min(frames, 512)
+            out[:k] *= np.linspace(0, 1, k, dtype=np.float32)[:, None]
+        return out
+
+    def _render(self, frames):
+        """Appelé par la 2e sortie : les `frames` prochains échantillons."""
         out = np.zeros((frames, 2), np.float32)
-        a = self.audio
-        if self.test_left > 0:  # bip de test (440 Hz, avec fondu) : fonctionne même sans musique
+        x = self._pull(frames) if frames else None
+        if self.test_left > 0:  # bip de test (440 Hz, avec fondu) : marche même sans musique
             n = min(frames, self.test_left)
             t = (self._test_phase + np.arange(n)) / SR
             env = np.minimum(1, np.minimum(t * 20, self.test_left / SR * 20 - np.arange(n) / SR * 20))
             out[:n] = (0.5 * np.sin(2 * np.pi * 440 * t) * np.clip(env, 0, 1))[:, None]
             self._test_phase += n
             self.test_left -= n
-        elif a is not None and self.player.is_playing() and self.audio_tid == self.player.current_id:
-            chunk = a[self.pos: self.pos + frames]
-            n = len(chunk)
-            self.pos += n
-            if n:
-                x = chunk.astype(np.float32)
-                if self.mono.isChecked():
-                    m = x.mean(axis=1, keepdims=True)
-                    x = np.repeat(m, 2, axis=1)
-                theta = (self.pan.value() / 100 + 1) * np.pi / 4      # panoramique à puissance constante
-                vol = self.volume.value() / 100
-                gl = min(1.0, np.sqrt(2) * np.cos(theta)) * vol
-                gr = min(1.0, np.sqrt(2) * np.sin(theta)) * vol
-                if self.optimize.isChecked():
-                    gl, gr = gl * self.track_gain, gr * self.track_gain
-                ramp = np.linspace(0, 1, n, dtype=np.float32)
-                pl, pr = self._gains
-                x[:, 0] *= pl + (gl - pl) * ramp
-                x[:, 1] *= pr + (gr - pr) * ramp
-                self._gains = (gl, gr)
-                if self.optimize.isChecked():
-                    x = self._discord_chain(x)
-                out[:n] = x
-        # vrai limiteur à anticipation : jamais de saturation, sans « pompage »
-        if frames:
+        elif x is not None:
+            if self._mono:
+                x = np.repeat(x.mean(axis=1, keepdims=True), 2, axis=1)
+            gl, gr = self._goal
+            if self._opt:
+                self._follow(x)
+                gl, gr = gl * self._auto, gr * self._auto
+            ramp = np.linspace(0, 1, frames, dtype=np.float32)
+            pl, pr = self._gains
+            x = np.stack([x[:, 0] * (pl + (gl - pl) * ramp), x[:, 1] * (pr + (gr - pr) * ramp)], axis=1)
+            self._gains = (gl, gr)
+            out = self._discord_chain(x) if self._opt else x
+        if frames:              # limiteur à anticipation : jamais de saturation, sans « pompage »
             out = self.limiter.process(out.astype(np.float32))
         self.sent_peak = max(self.sent_peak * 0.7, float(np.abs(out).max()) if frames else 0.0)
+        if self._float_out:
+            return out.astype("<f4").tobytes()
         return (np.clip(out, -1, 1) * 32767).astype("<i2").tobytes()
+
+    def _follow(self, x):
+        """Mise à niveau automatique : tous les morceaux partent aussi fort, sans que le volume « respire »."""
+        p = float(np.mean(x ** 2))
+        if p > 10 ** (-4.5):
+            if self._level is None:
+                self._level, self._heard = p, 0.0
+            self._heard += len(x) / SR
+            a = np.exp(-len(x) / SR / min(12.0, 0.4 + self._heard))    # rapide au début du titre, puis très lent
+            self._level = a * self._level + (1 - a) * p
+            goal = 10 ** (float(np.clip(-14 - 10 * np.log10(self._level), -6, 12)) / 20)
+            self._auto += 0.08 * (goal - self._auto)
 
     def _discord_chain(self, x):
         """Coupe des sub-basses inaudibles sur Discord + compression douce (son dense et constant)."""
@@ -372,25 +405,11 @@ class RetourPanel(QWidget):
         gain = over ** (1 / ratio - 1) * 1.9       # + rattrapage de niveau (fort par défaut)
         return (x * gain[:, None]).astype(np.float32)
 
-    def _update_gain(self):
-        """Mise à niveau automatique du titre : tous les morceaux sortent aussi fort."""
-        a = self.audio
-        self.track_gain = 1.0
-        if a is None or not self.optimize.isChecked():
-            return
-        hop = int(SR * 0.05)
-        n = len(a) // hop
-        if n < 4:
-            return
-        rms = np.sqrt(np.mean(a[: n * hop].reshape(n, hop, 2) ** 2, axis=(1, 2)))
-        active = rms[rms > 10 ** (-45 / 20)]
-        if len(active):
-            level = 20 * np.log10(np.sqrt(np.mean(active ** 2)))
-            self.track_gain = float(10 ** (np.clip(-12 - level, -6, 12) / 20))
-
     def play_test(self):
         if not self.enabled.isChecked():
             self.enabled.setChecked(True)
+        if not self.enabled.isChecked():
+            return
         self._test_phase = 0
         self.test_left = 2 * SR
 
@@ -417,45 +436,20 @@ class RetourPanel(QWidget):
         else:
             self._silent_for = 0.0
         if self._silent_for > 2.0:
-            self.diag.setText("⚠ 4tafy envoie le son mais rien n'arrive au bout du câble : dans Windows (Paramètres → "
+            self.diag.setText("4tafy envoie le son mais rien n'arrive au bout du câble : dans Windows (Paramètres → "
                               "Son), vérifie que « CABLE Input » et « CABLE Output » sont activés, puis clique sur "
                               "Actualiser.")
         elif sending and self.recv_peak > 0.003:
-            self.diag.setText("✔ Le son arrive bien sur le câble. Si tes amis n'entendent rien, c'est un réglage de "
+            self.diag.setText("Le son arrive bien sur le câble. Si tes amis n'entendent rien, c'est un réglage de "
                               "Discord (voir ci-dessous).")
         elif not sending and not self.player.is_playing() and self.test_left <= 0:
             self.diag.setText("Lance une musique (ou clique sur « Son de test ») pour vérifier que le son arrive.")
 
-    # ------------------------------------------------------------------ suivi du lecteur
-    def _on_track(self, t):
-        if not self.enabled.isChecked():
-            return
-        if not t or not t.get("path"):
-            self.audio, self.audio_tid = None, None
-            return
-        if t["id"] != self.audio_tid:
-            self.audio, self.audio_tid = None, t["id"]
-            self._status(f"Préparation du retour : {t['title']}…")
-            self.loader.load(t["path"])
-
-    def _on_loaded(self, audio):
-        if self.audio_tid == self.player.current_id:
-            self.audio = audio
-            self._update_gain()
-            self._sync(force=True)
-            self._refresh_status()
-
-    def _sync(self, force=False):
-        """Recale le retour sur le lecteur (déplacement dans le morceau, petite dérive)."""
-        if self.audio is None or not self.enabled.isChecked():
-            return
-        target = int(self.player.mp.position() / 1000 * SR)
-        if force or abs(self.pos - target) > int(0.12 * SR) or self.player.mp.playbackState() != QMediaPlayer.PlayingState:
-            self.pos = max(0, min(target, len(self.audio)))
+    def _on_track(self, _t):
+        self._level = None          # nouveau titre : on remesure son niveau
+        self._refresh_status()
 
     def shutdown(self):
-        self._sync_timer.stop()
         self._meter_timer.stop()
+        live_tap.local_mute = False
         self._stop_sink()
-        if self.mute_local.isChecked():
-            self.player.redirect("retour_discord_local", False)

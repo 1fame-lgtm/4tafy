@@ -128,8 +128,10 @@ def crossfade_pixmap(lbl, pixmap, ms=260):
     if not _motion() or not lbl.isVisible() or old is None or old.isNull():
         return
     from PySide6.QtWidgets import QLabel
+    import shiboken6
     prev = getattr(lbl, "_xfade_lbl", None)
-    if prev is not None:
+    if prev is not None and shiboken6.isValid(prev):   # (déjà détruite par Qt si le fondu précédent est fini)
+        prev.hide()
         prev.deleteLater()
     top = QLabel(lbl)
     top.setAttribute(Qt.WA_TransparentForMouseEvents)

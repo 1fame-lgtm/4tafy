@@ -30,8 +30,6 @@ def process(audio, sr, params, ctx):
     y = audio
     if params["normalize"]:
         ctx.progress(0.3, "Mise au même volume…")
-        lu = ctx.dsp.loudness_lufs(audio)
-        if lu > -60:
-            y = ctx.limit((audio * 10 ** ((-14 - lu) / 20)).astype("float32"), ceiling=0.891)
+        y = ctx.to_lufs(audio, -14.0, ceiling=0.891)
     ctx.progress(1.0, f"Conversion en {label}")
     return y

@@ -133,6 +133,27 @@ class Context:
         from .studio_live import render_offline
         return render_offline(audio, dsp.params_with(params))[0]
 
+    def match(self, y, ref, shift=0.0, ceiling=0.94):
+        """Remet y au même volume perçu que ref (+ shift dB), crêtes adoucies : l'effet ne sonne ni plus faible ni
+        plus fort que le reste de la bibliothèque."""
+        return self.to_lufs(y, dsp.loudness_lufs(ref) + shift, ceiling)
+
+    def to_lufs(self, y, target, ceiling=0.94):
+        """Amène y au volume perçu demandé (LUFS). Le limiteur fait perdre un peu de volume : on mesure et on
+        corrige, sans jamais écraser le son (3 dB de rattrapage au plus)."""
+        lu = dsp.loudness_lufs(y)
+        if lu <= -60 or target <= -60:
+            return y.astype(np.float32)
+        gain = min(12.0, target - lu)
+        out = self.limit((y * 10 ** (gain / 20)).astype(np.float32), ceiling)
+        for _ in range(2):
+            miss = target - dsp.loudness_lufs(out)
+            if miss < 0.15:
+                break
+            gain += min(1.5, miss * 1.3)
+            out = self.limit((y * 10 ** (gain / 20)).astype(np.float32), ceiling)
+        return out
+
     def limit(self, x, ceiling=0.97):
         """Limiteur sans saturation (le même que celui du Studio)."""
         from .studio_live import Limiter
@@ -188,7 +209,7 @@ def stop_panel(plugin):
 def run(plugin, audio, params, bpm=0, progress=None):
     """Exécute un plugin et vérifie son résultat."""
     if not plugin.ok:
-        raise RuntimeError(plugin.error or "plugin indisponible")
+        raise RuntimeError(plugin.error or "effet indisponible")
     full = dict(plugin.defaults(), **(params or {}))
     ctx = Context(dsp.SR, bpm, progress)
     out = plugin.process(audio.astype(np.float32, copy=True), dsp.SR, full, ctx)
@@ -197,6 +218,6 @@ def run(plugin, audio, params, bpm=0, progress=None):
     if out.ndim == 1:
         out = np.stack([out, out], axis=1)
     if out.ndim != 2 or out.shape[1] != 2 or len(out) < dsp.SR // 10:
-        raise RuntimeError(f"le plugin a renvoyé un son invalide (forme {out.shape})")
+        raise RuntimeError(f"l'effet a renvoyé un son invalide (forme {out.shape})")
     out = np.nan_to_num(out, nan=0.0, posinf=0.0, neginf=0.0)
     return np.clip(out, -1, 1)

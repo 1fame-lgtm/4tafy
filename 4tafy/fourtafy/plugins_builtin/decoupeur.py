@@ -2,6 +2,7 @@
 séparés, sur les silences (ou à intervalles réguliers), et range le tout dans une nouvelle playlist."""
 import threading
 import uuid
+from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import Signal
@@ -26,6 +27,8 @@ def panel(api):
 class CutPanel(QWidget):
     analysed = Signal(object)
     saved = Signal(object)
+    broken = Signal(str)
+    step = Signal(int, int)
 
     def __init__(self, api):
         super().__init__()
@@ -38,6 +41,8 @@ class CutPanel(QWidget):
         self.loader.failed.connect(lambda m: self.status.setText(f"Son illisible : {m}"))
         self.analysed.connect(self._show)
         self.saved.connect(self._on_saved)
+        self.step.connect(lambda i, n: self.status.setText(f"Découpage… {i}/{n}"))
+        self.broken.connect(lambda m: (self.cut_btn.setEnabled(True), self.status.setText(f"Découpage impossible : {m}")))
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 4, 0, 0)
         row = QHBoxLayout()
@@ -70,7 +75,10 @@ class CutPanel(QWidget):
             lay.addWidget(w)
         self.list = QListWidget()
         self.list.setMinimumHeight(160)
+        self.list.hide()                    # rien à montrer avant l'analyse
         lay.addWidget(self.list)
+        self.mode.currentIndexChanged.connect(lambda _i: self._show_options())
+        self._show_options()
         r2 = QHBoxLayout()
         self.status = QLabel("")
         self.status.setObjectName("small")
@@ -82,6 +90,13 @@ class CutPanel(QWidget):
         r2.addWidget(self.cut_btn)
         lay.addLayout(r2)
         self._fill()
+
+    def _show_options(self):
+        """Seulement les réglages de la méthode choisie."""
+        fixed = self.mode.currentIndex() == 1
+        self.every.setVisible(fixed)
+        for w in (self.sil, self.thr, self.minlen):
+            w.setVisible(not fixed)
 
     def showEvent(self, e):
         super().showEvent(e)
@@ -104,7 +119,8 @@ class CutPanel(QWidget):
 
     def _on_loaded(self, audio):
         self.audio = audio
-        sr = 44100
+        self.status.setText("Recherche des coupures…")
+        sr = self.api.dsp.SR
         if self.mode.currentIndex() == 1:
             step = self.every.value() * 60
             cuts = list(np.arange(step, len(audio) / sr - 30, step))
@@ -133,7 +149,8 @@ class CutPanel(QWidget):
     def _show(self, cuts):
         self.cuts = cuts
         self.list.clear()
-        edges = [0] + cuts + [len(self.audio) / 44100]
+        self.list.setVisible(bool(cuts))
+        edges = [0] + cuts + [len(self.audio) / self.api.dsp.SR]
         for k in range(len(edges) - 1):
             self.list.addItem(f"Partie {k + 1} : {self.fmt(edges[k])} → {self.fmt(edges[k + 1])}  "
                               f"({self.fmt(edges[k + 1] - edges[k])})")
@@ -142,31 +159,43 @@ class CutPanel(QWidget):
         self.cut_btn.setEnabled(bool(cuts))
 
     def cut(self):
-        from fourtafy.config import MUSIC_DIR
+        from fourtafy.config import COVERS_DIR, MUSIC_DIR
         t, audio, cuts = self.track, self.audio, list(self.cuts)
         dsp, lib = self.api.dsp, self.api.lib
         self.cut_btn.setEnabled(False)
         self.status.setText("Découpage…")
 
         def work():
-            edges = [0] + cuts + [len(audio) / 44100]
+            edges = [0] + cuts + [len(audio) / self.api.dsp.SR]
             ids = []
             for k in range(len(edges) - 1):
-                seg = audio[int(edges[k] * 44100): int(edges[k + 1] * 44100)].copy()
+                seg = audio[int(edges[k] * self.api.dsp.SR): int(edges[k + 1] * self.api.dsp.SR)].copy()
                 f = min(len(seg) // 4, 441)
-                seg[:f] *= np.linspace(0, 1, f, dtype=np.float32)[:, None]
-                seg[-f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None]
+                if f:
+                    seg[:f] *= np.linspace(0, 1, f, dtype=np.float32)[:, None]
+                    seg[-f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None]
                 dest = MUSIC_DIR / f"Partie_{uuid.uuid4().hex[:8]}{dsp.created_ext()}"
                 dsp.write_created(dest, seg)
                 new = lib.add_track(title=f"{t['title']} — partie {k + 1}", artist=t["artist"], album=t["title"],
-                                    duration=len(seg) / 44100, path=str(dest), cover=t.get("cover", ""),
+                                    duration=len(seg) / self.api.dsp.SR, path=str(dest), cover="",
                                     source="studio")
+                if t.get("cover") and Path(t["cover"]).exists():    # sa propre copie : supprimer un morceau ne
+                    c = COVERS_DIR / f"{dest.stem}{Path(t['cover']).suffix}"          # retire pas la pochette des autres
+                    c.write_bytes(Path(t["cover"]).read_bytes())
+                    lib.update_track(new["id"], cover=str(c))
                 ids.append(new["id"])
+                self.step.emit(k + 1, len(edges) - 1)
             pl = lib.create_playlist(f"{t['title']} (découpé)")
             lib.add_to_playlist(pl["id"], ids)
             self.saved.emit((pl, len(ids)))
 
-        threading.Thread(target=work, daemon=True).start()
+        def safe():
+            try:
+                work()
+            except Exception as e:
+                self.broken.emit(str(e))
+
+        threading.Thread(target=safe, daemon=True).start()
 
     def _on_saved(self, res):
         pl, n = res

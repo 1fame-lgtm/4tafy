@@ -54,7 +54,7 @@ EN = {
     "Aucun titre pour l'instant. Va dans « Importer » pour ajouter de la musique.":
         "No songs yet. Go to “Import” to add music.",
     "Cliquer pour changer la pochette": "Click to change the cover", "Cette playlist est vide.": "This playlist is empty.",
-    "Ajouté le": "Added", "  ⚠ à vérifier": "  ⚠ to check", "YouTube": "YouTube", "Deezer": "Deezer",
+    "Ajouté le": "Added", "  à vérifier": "  to check", "YouTube": "YouTube", "Deezer": "Deezer",
     "Titre": "Title", "Album": "Album", "Source": "Source", "Ajouté": "Added", "Durée": "Duration", "#": "#",
     "Fichier local": "Local file", "Web": "Web",
     "En cours de lecture": "Now playing", "À suivre": "Up next",
@@ -103,7 +103,7 @@ EN = {
 
     # ---------------------------------------------------------------- découvertes
     "DÉCOUVERTE": "DISCOVERY", "DÉCOUVERTE · SON SIMILAIRE": "DISCOVERY · SIMILAR SONG", "Passer": "Skip",
-    "Masquer": "Hide", "+ Ajouter": "+ Add", "✔ Ajouté": "✔ Added",
+    "Masquer": "Hide", "+ Ajouter": "+ Add", "Ajouté": "Added",
     "Ajouter à la bibliothèque seulement": "Add to library only",
     "Fin de la playlist : recherche de sons similaires…": "End of playlist: looking for similar songs…",
     "Aucun son similaire trouvé (connexion internet ?)": "No similar songs found (internet connection?)",
@@ -339,8 +339,8 @@ EN = {
     "F:[{}/{}] Recherche de la bonne version : {}": "[{}/{}] Finding the right version: {}",
     "F:Recherche de la bonne version : {}": "Finding the right version: {}", "F:Recherche : {}": "Search: {}",
     "F:Recherche impossible pour {} : {}": "Search failed for {}: {}", "F:Introuvable sur YouTube : {}": "Not found on YouTube: {}",
-    "F:⚠ À vérifier : « {} » → « {} » (clic droit sur le titre → Corriger le son)":
-        "⚠ To check: “{}” → “{}” (right-click the song → Fix the song)",
+    "F:À vérifier : « {} » → « {} » (clic droit sur le titre → Corriger le son)":
+        "To check: “{}” → “{}” (right-click the song → Fix the song)",
     "F:Ajouté : {}{}": "Added: {}{}", "F:Déjà dans la bibliothèque : {}": "Already in the library: {}",
     "F:Son corrigé : {} → {}": "Song fixed: {} → {}", "F:Correction : {}": "Fixing: {}",
     "F:Échec : {} — {}": "Failed: {} — {}", "F:Échec : {}": "Failed: {}", "F:Erreur : {}": "Error: {}",
@@ -364,13 +364,13 @@ EN = {
     "F:Version installée : <b>{}</b>{}": "Installed version: <b>{}</b>{}",
     "F: (« {} » du {})": " (“{}” from {})",
     "F:Impossible de vérifier : {}": "Couldn't check: {}",
-    "F:✔ Ta version (<b>{}</b>) est plus récente que la dernière release GitHub ({}) : rien à installer.":
-        "✔ Your version (<b>{}</b>) is newer than the latest GitHub release ({}): nothing to install.",
-    "F:✔ 4tafy est à jour : <b>{}</b> (« {} » du {}).": "✔ 4tafy is up to date: <b>{}</b> (“{}” from {}).",
-    "F:Dernière release : <b>{}</b> du {}. ⚠ Ta copie a été modifiée APRÈS cette release ({} fichier(s)) : c'est "
+    "F:Ta version (<b>{}</b>) est plus récente que la dernière release GitHub ({}) : rien à installer.":
+        "Your version (<b>{}</b>) is newer than the latest GitHub release ({}): nothing to install.",
+    "F:4tafy est à jour : <b>{}</b> (« {} » du {}).": "4tafy is up to date: <b>{}</b> (“{}” from {}).",
+    "F:Dernière release : <b>{}</b> du {}. Ta copie a été modifiée APRÈS cette release ({} fichier(s)) : c'est "
     "sûrement ta version de travail, plus récente. Installer la release remplacerait ces modifications (une sauvegarde "
     "est faite).":
-        "Latest release: <b>{}</b> from {}. ⚠ Your copy was modified AFTER this release ({} file(s)): it's probably "
+        "Latest release: <b>{}</b> from {}. Your copy was modified AFTER this release ({} file(s)): it's probably "
         "your newer working copy. Installing the release would replace these changes (a backup is made).",
     "F:Nouvelle version <b>{}</b> disponible (tu as : {}) — « {} » du {}.<br>{} fichier(s) à mettre à jour.":
         "New version <b>{}</b> available (you have: {}) — “{}” from {}.<br>{} file(s) to update.",
@@ -404,8 +404,8 @@ EN = {
     "F:Calcul de la tonalité {}…": "Detecting key {}…", "F:Erreur de calcul : {}": "Processing error: {}",
     "F:Morceau complet : crête {} dB  •  niveau moyen {} dB{}": "Whole song: peak {} dB  •  average level {} dB{}",
     "F:Appliquer « {} » à {} son(s) de « {} » et {} ?": "Apply “{}” to {} song(s) of “{}” and {}?",
-    "F:⚠ {} son(s) seront REMPLACÉS par leur version modifiée (impossible d'annuler).":
-        "⚠ {} song(s) will be REPLACED by their edited version (can't be undone).",
+    "F:{} son(s) seront REMPLACÉS par leur version modifiée (impossible d'annuler).":
+        "{} song(s) will be REPLACED by their edited version (can't be undone).",
     "F:Tous les sons : {}/{} — {}": "All songs: {}/{} — {}", "F:{} : {}/{} son(s) traité(s)": "{}: {}/{} song(s) processed",
     "F:Terminé : {} son(s) ajouté(s) à ta bibliothèque": "Done: {} song(s) added to your library",
     "F:Terminé : {} son(s) dans la playlist « {} »": "Done: {} song(s) in the playlist “{}”",
@@ -839,18 +839,18 @@ EN.update({
     "partage d'écran (Go Live, stéréo) ou si tu écoutes le câble.":
         "ℹ Discord voice sends your mic in MONO: your friends in voice won't hear the pan. It works in screen share "
         "(Go Live, stereo) or if you listen to the cable.",
-    "⚠ 4tafy envoie le son mais rien n'arrive au bout du câble : dans Windows (Paramètres → Son), vérifie que « CABLE "
+    "4tafy envoie le son mais rien n'arrive au bout du câble : dans Windows (Paramètres → Son), vérifie que « CABLE "
     "Input » et « CABLE Output » sont activés, puis clique sur Actualiser.":
-        "⚠ 4tafy sends the sound but nothing reaches the end of the cable: in Windows (Settings → Sound), check that "
+        "4tafy sends the sound but nothing reaches the end of the cable: in Windows (Settings → Sound), check that "
         "“CABLE Input” and “CABLE Output” are enabled, then click Refresh.",
-    "⚠ Toute personne connectée au même Wi-Fi et qui a le lien peut écouter. Active-le seulement chez toi, et clique "
+    "Toute personne connectée au même Wi-Fi et qui a le lien peut écouter. Active-le seulement chez toi, et clique "
     "« Nouvelle clé » pour couper l'accès à un ancien lien. Windows peut demander d'autoriser 4tafy dans le pare-feu : "
     "choisis « Réseaux privés » uniquement.":
-        "⚠ Anyone on the same Wi-Fi with the link can listen. Only turn it on at home, and click “New key” to cut "
+        "Anyone on the same Wi-Fi with the link can listen. Only turn it on at home, and click “New key” to cut "
         "access to an old link. Windows may ask to allow 4tafy through the firewall: choose “Private networks” only.",
-    "✔ Le son arrive bien sur le câble. Si tes amis n'entendent rien, c'est un réglage de Discord (voir ci-dessous).":
-        "✔ The sound does reach the cable. If your friends hear nothing, it's a Discord setting (see below).",
-    "✔ bon": "✔ good", "Baisser le volume": "Volume down", "Monter le volume": "Volume up", "Lecture / pause": "Play / pause",
+    "Le son arrive bien sur le câble. Si tes amis n'entendent rien, c'est un réglage de Discord (voir ci-dessous).":
+        "The sound does reach the cable. If your friends hear nothing, it's a Discord setting (see below).",
+    "bon": "good", "Baisser le volume": "Volume down", "Monter le volume": "Volume up", "Lecture / pause": "Play / pause",
     "Cathédrale": "Cathedral", "Salle de concert": "Concert hall", "Électro / club": "Electro / club",
     "Depuis le début": "From the start",
     "Monte les basses pour plus de puissance, les aigus pour plus de clarté.":
@@ -905,7 +905,7 @@ EN.update({
     "F:{} morceaux créés dans la playlist « {} ».": "{} tracks created in the playlist “{}”.",
     "F:{} passage(s)": "{} passage(s)", "F:{} pochette(s) HD": "{} HD cover(s)",
     "F:{} pochette(s) remplacée(s) par la version HD.": "{} cover(s) replaced with the HD version.",
-    "F:{} son(s) corrigé(s)": "{} song(s) fixed", "F:✔ Statut affiché sur Discord : {}": "✔ Status shown on Discord: {}",
+    "F:{} son(s) corrigé(s)": "{} song(s) fixed", "F:Statut affiché sur Discord : {}": "Status shown on Discord: {}",
     "F:{} demi-ton(s)": "{} semitone(s)", "F:Radio : ajouté {}": "Radio: added {}",
 })
 
@@ -1323,7 +1323,7 @@ EN.update({
     "48 kHz, 32 bits flottants, pas de saturation, fondus sans clic.": "48 kHz, 32-bit float, no clipping, click-free fades.",
     "4tafy utilise alors ta session (comme quand tu regardes une vidéo). Rien n'est envoyé ailleurs qu'à YouTube. Firefox marche le mieux ; avec Chrome / Edge, ferme le navigateur pendant l'import.": "4tafy then uses your session (like when you watch a video). Nothing is sent anywhere but YouTube. Firefox works best; with Chrome / Edge, close the browser while importing.",
     "Au lancement : même son, même moment, même file d'attente.": "On launch: same song, same position, same queue.",
-    "Casque, enceintes, écran HDMI, câble virtuel… Le lecteur, le Studio et les plugins en direct utilisent tous cette sortie.": "Headphones, speakers, HDMI screen, virtual cable… The player, the Studio and live plugins all use this output.",
+    "Casque, enceintes, écran HDMI, câble virtuel… Le lecteur, le Studio et les effets en direct utilisent tous cette sortie.": "Headphones, speakers, HDMI screen, virtual cable… The player, the Studio and live plugins all use this output.",
     "Clé Spotify (gratuite)": "Spotify key (free)",
     "Dernière version depuis le dépôt GitHub (https://github.com/1fame-lgtm/4tafy). Une mise à jour ajoute ou remplace des fichiers, elle n'en supprime jamais. Tes musiques, playlists et réglages ne sont pas touchés.": "Latest version from the GitHub repository (https://github.com/1fame-lgtm/4tafy). An update adds or replaces files, it never deletes any. Your music, playlists and settings are not touched.",
     "Découvertes": "Discoveries",
@@ -1361,7 +1361,7 @@ EN.update({
     "Sans elle, Spotify ne donne que les 100 premiers titres d'une playlist. Crée une app sur developer.spotify.com puis colle son Client ID et son Client secret. Ils restent sur ce PC.": "Without it, Spotify only gives the first 100 songs of a playlist. Create an app on developer.spotify.com, then paste its Client ID and Client secret. They stay on this PC.",
     "Si YouTube demande « Sign in to confirm you're not a bot » : choisis le navigateur où tu es connecté.": "If YouTube asks “Sign in to confirm you're not a bot”: pick the browser where you're signed in.",
     "Sortie haute qualité 4tafy": "4tafy high-quality output",
-    "Studio, 8D, plugins, fusions. FLAC = qualité CD, environ 3 fois plus lourd.": "Studio, 8D, plugins, merges. FLAC = CD quality, about 3 times bigger.",
+    "Studio, effets, fusions. FLAC = qualité CD, environ 3 fois plus lourd.": "Studio, effects, merges. FLAC = CD quality, about 3 times bigger.",
     "Téléchargements en même temps": "Simultaneous downloads",
     "Version de 4tafy": "4tafy version",
     "Version précédente": "Previous version",
@@ -1390,7 +1390,7 @@ EN.update({
 # 1.16 : sélecteur de sons (Effets, Studio)
 EN.update({
     "Rechercher un son…": "Search a song…", "Brillance": "Brightness", "modifié": "edited",
-    "Aucun son coché : clique sur un son pour le cocher": "No song ticked: click a song to tick it",
+    "Clique sur les sons à cocher": "Click songs to tick them",
     "F:1 son coché : « {} »": "1 song ticked: “{}”", "F:{} sons cochés": "{} songs ticked",
     "Pour les sons cochés": "For ticked songs",
     "F:Appliquer ({} sons)": "Apply ({} songs)", "F:Remplacer ({} sons)": "Replace ({} songs)",
@@ -1831,4 +1831,177 @@ EN.update({
     "Des animations plus douces": "Smoother animations",
     "Les pages glissent, les pochettes se fondent, les menus et les messages apparaissent en douceur.":
         "Pages slide, covers cross-fade, and menus and messages fade in gently.",
+})
+
+# 1.36 : page Paroles refaite
+EN.update({
+    "Revenir à la ligne en cours": "Back to the current line", "Réglages des paroles": "Lyrics settings",
+    "Plein écran (F11)": "Fullscreen (F11)", "Quitter le plein écran (Échap)": "Exit fullscreen (Esc)",
+    "Chercher à nouveau": "Search again", "Annuler la dernière": "Undo last", "Arrêter": "Stop",
+    "Retour arrière": "Backspace", "Échap": "Esc", "Espace": "Space",
+    "Taille du texte": "Text size", "Petite": "Small", "Moyenne": "Medium", "Grande": "Large", "Décalage": "Offset",
+    "Coller des paroles": "Paste lyrics",
+    "Remplacer les paroles de ce son par les tiennes": "Replace this song's lyrics with your own",
+    "Rien en lecture": "Nothing playing",
+    "Lance une musique pour chanter avec ses paroles.": "Play a song to sing along with its lyrics.",
+    "Morceau instrumental": "Instrumental track",
+    "Pas de paroles à chanter sur ce son.": "There is nothing to sing on this one.",
+    "Connexion impossible": "Can't connect",
+    "Le service de paroles ne répond pas. Vérifie ta connexion.":
+        "The lyrics service isn't responding. Check your connection.",
+    "Pas encore de paroles": "No lyrics yet",
+    "Aucun service n'a les paroles de ce son. Colle-les, puis cale-les sur la musique.":
+        "No service has the lyrics for this song. Paste them, then sync them to the music.",
+    "Paroles mot à mot": "Word-by-word lyrics", "Paroles synchronisées": "Synced lyrics",
+    "Paroles sans minutage : elles défilent avec le son": "Untimed lyrics: they scroll with the song",
+    "Pas de paroles pour ce son": "No lyrics for this song",
+    "Calage": "Syncing", "Espace au début de chaque ligne": "Space at the start of each line",
+})
+
+# 1.36 : effets revus
+EN.update({
+    "Mode DJ": "DJ mode",
+    "Enchaîne les titres en fondu, sans blanc entre deux sons. Les basses passent d'un titre à l'autre au milieu du "
+    "fondu, comme le fait un DJ.":
+        "Blends songs together with no gap in between. The bass switches from one song to the next halfway through, "
+        "the way a DJ does it.",
+    "Trouve les sons en double dans la bibliothèque (même titre écrit autrement ou même lien) et garde le meilleur. "
+    "Tu choisis toi-même ce qui part.":
+        "Finds duplicate songs in your library (same title spelled differently, or same link) and keeps the best one. "
+        "You choose what goes.",
+    "Retrouve automatiquement le bon artiste, titre, album, année et genre de tes sons (catalogues publics iTunes et "
+    "Deezer) et corrige ceux que tu coches, pochette HD comprise.":
+        "Finds the right artist, title, album, year and genre for your songs (public iTunes and Deezer catalogs) and "
+        "fixes the ones you tick, HD cover included.",
+    "Ralenti + réverbe…": "Slowing down + reverb…", "Mise au même volume…": "Matching the volume…",
+    "Accélération…": "Speeding up…", "Découpe…": "Cutting…", "Séparation…": "Separating…",
+    "le FLAC / OGG nécessite le composant « soundfile » (pip install soundfile)":
+        "FLAC / OGG needs the “soundfile” component (pip install soundfile)",
+    "le FLAC / OGG nécessite le composant « soundfile »": "FLAC / OGG needs the “soundfile” component",
+    "le MP3 nécessite le composant « lameenc »": "MP3 needs the “lameenc” component",
+    "F:{} s de silence retirées": "{} s of silence removed",
+    "le son est entièrement silencieux à ce seuil": "the whole song is silent at this threshold",
+    "Recherche du passage le plus accrocheur…": "Looking for the catchiest part…",
+    "F:Extrait pris à {}:{}": "Clip taken at {}:{}",
+    "le son est déjà plus court que l'extrait demandé": "the song is already shorter than the clip you asked for",
+    "-9 LUFS (très fort, club)": "-9 LUFS (very loud, club)",
+    "Mesure du volume perçu…": "Measuring loudness…", "son silencieux": "silent song",
+    "ce son est en mono : la séparation a besoin d'un mixage stéréo":
+        "this song is mono: separation needs a stereo mix",
+    "≈ 160 à 192 kbit/s": "≈ 160 to 192 kbit/s", "≈ 96 kbit/s ou moins": "≈ 96 kbit/s or less",
+    "≈ 256 kbit/s ou plus": "≈ 256 kbit/s or more", "sans coupure nette": "no sharp cutoff",
+    "F:≈ 160 à 192 kbit/s  ({} kHz)": "≈ 160 to 192 kbit/s  ({} kHz)",
+    "F:≈ 96 kbit/s ou moins  ({} kHz)": "≈ 96 kbit/s or less  ({} kHz)",
+    "F:≈ 256 kbit/s ou plus  ({} kHz)": "≈ 256 kbit/s or more  ({} kHz)",
+    "F:sans coupure nette  ({} kHz)": "no sharp cutoff  ({} kHz)",
+    "F:Aigus présents jusqu'à {} kHz": "Highs present up to {} kHz",
+    "Bon": "Good", "Qualité faible": "Low quality", "Saturé": "Clipped", "Très compressé": "Very compressed",
+    "Très faible": "Very quiet", "Aucun son à analyser.": "No song to analyze.", "aucune": "none",
+    "Recherche des coupures…": "Looking for the cuts…", "F:{} (découpé)": "{} (split)",
+    "F:Découpage… {}/{}": "Splitting… {}/{}", "F:Découpage impossible : {}": "Can't split: {}",
+    "Ignorer les versions créées avec les effets et le Studio": "Ignore versions made with the effects and the Studio",
+    "Écoutes": "Plays", "Aucun doublon trouvé.": "No duplicates found.",
+    "F:{} exemplaires : {}": "{} copies: {}",
+    "F:{} groupe(s) de doublons, {} son(s) en trop. Coché = à supprimer.":
+        "{} duplicate group(s), {} extra song(s). Ticked = to delete.",
+    "Supprimer les sons cochés": "Delete ticked songs", "F:Supprimer les sons cochés ({})": "Delete ticked songs ({})",
+    "F:Supprimer {} son(s) en double ?\nL'exemplaire gardé prend leur place dans tes playlists.":
+        "Delete {} duplicate song(s)?\nThe copy you keep takes their place in your playlists.",
+    "F:{} son(s) corrigé(s).": "{} song(s) fixed.",
+    "Connexion impossible : les catalogues ne répondent pas.": "Can't connect: the catalogs aren't responding.",
+    "les catalogues ne répondent pas": "the catalogs aren't responding",
+    "Rien à corriger : tous ces sons ont déjà un album.": "Nothing to fix: all these songs already have an album.",
+    "Les pochettes viennent des catalogues publics d'iTunes et de Deezer.":
+        "Covers come from the public iTunes and Deezer catalogs.",
+    "Toutes les pochettes sont déjà en bonne qualité.": "All covers are already good quality.",
+    "Rejoindre l'écoute": "Join in",
+    "Le son suit le lecteur 4tafy. Garde cette page ouverte.": "The sound follows the 4tafy player. Keep this page open.",
+    "Connexion perdue. 4tafy est-il toujours ouvert ?": "Connection lost. Is 4tafy still open?",
+    "Ce navigateur ne sait pas lire le format de ce son.": "This browser cannot play the format of this song.",
+    "Écoute avec moi": "Listen with me", "Connexion…": "Connecting…",
+    "Karaoké en direct": "Live karaoke",
+    "Enlève la voix pendant que tu écoutes, sans toucher à la batterie ni à la basse. Tu peux garder un peu de voix "
+    "pour te guider et changer la tonalité. À utiliser avec la page Paroles.":
+        "Removes the vocals while you listen, without touching the drums or the bass. You can keep a little of the "
+        "vocals as a guide and change the key. Made to go with the Lyrics page.",
+    "Enlever la voix": "Remove the vocals", "Voix gardée pour te guider": "Vocals kept as a guide",
+    "Tonalité": "Key", "d'origine": "original", "Garder les graves sous": "Keep the bass below",
+    "Marche le mieux quand la voix est au centre du morceau, ce qui est presque toujours le cas. L'écho de la voix peut "
+    "rester un peu.":
+        "Works best when the vocals are in the center of the mix, which is almost always the case. A bit of vocal echo "
+        "may remain.",
+    "Baisse ou monte la musique pour chanter dans ta voix (le tempo ne change pas)":
+        "Lowers or raises the music to fit your voice (the tempo doesn't change)",
+    "F:{} demi-tons": "{} semitones", "F:{} demi-ton": "{} semitone",
+    "Bonne nuit. La lecture est en pause.": "Good night. Playback is paused.",
+    "Continuer la musique après la fin de la file": "Keep the music going after the queue ends",
+    "Privilégier un tempo et une tonalité proches": "Prefer a similar tempo and key",
+    "Inclure les versions créées avec les effets et le Studio": "Include versions made with the effects and the Studio",
+    "Marche avec les sons analysés par le « Détecteur de tonalité »": "Works with songs analyzed by the “Key detector”",
+    "Optimisé pour Discord : volume fort et constant (recommandé)": "Optimized for Discord: loud, steady volume (recommended)",
+    "Le vocal Discord transmet ton micro en MONO : le pan n'est pas entendu par tes amis en vocal. Il fonctionne en "
+    "partage d'écran (Go Live, stéréo) ou si tu écoutes le câble.":
+        "Discord voice sends your mic in MONO: your friends won't hear the pan in voice chat. It works with screen "
+        "sharing (Go Live, stereo) or if you listen to the cable.",
+    "Choisis d'abord une autre sortie que celle que tu écoutes (par exemple un câble virtuel).":
+        "First pick a different output from the one you're listening to (a virtual cable, for example).",
+    "Retour son : choisis une autre sortie que la tienne": "Sound return: pick a different output from yours",
+    "Active d'abord le retour son": "Turn on the sound return first",
+    "F:Prochain réveil : {} à {}. Laisse le PC allumé et 4tafy ouvert.":
+        "Next alarm: {} at {}. Leave the PC on and 4tafy open.",
+    "Réveil !": "Wake up!", "Compter mon temps d'écoute": "Count my listening time",
+    "L'écoute est comptée même sans ouvrir cette page. Elle sert aussi à ton bilan 4tafy Wrapped.":
+        "Listening is counted even without opening this page. It also feeds your 4tafy Wrapped.",
+    "Enchaîner les titres en fondu": "Blend songs together", "Durée du fondu": "Fade length",
+    "Sauter les blancs à la fin et au début des titres": "Skip silence at the end and start of songs",
+    "Marche avec les playlists, la file d'attente et « Répéter tout », même avec l'égaliseur ou le mode scène. Si tu "
+    "répètes un seul titre, il n'y a pas de fondu.":
+        "Works with playlists, the queue and “Repeat all”, even with the equalizer or stage mode on. If you repeat a "
+        "single song, there is no fade.",
+    "Allumer ou éteindre": "Turn on or off",
+    "F:L'effet n'a pas pu être appliqué : {}": "The effect couldn't be applied: {}",
+    "F:Impossible de lire le 2e son : {}": "Can't read the 2nd song: {}",
+    "F:Appliquer ({} sons)": "Apply ({} songs)", "F:Remplacer ({} sons)": "Replace ({} songs)",
+    "F:« {} » remplacé par sa version {}": "“{}” replaced by its {} version",
+    "F:« {} » ajouté (et à {} playlist(s))": "“{}” added (and to {} playlist(s))", "F:« {} » ajouté": "“{}” added",
+    "F:{} : {} son(s) créé(s)": "{}: {} song(s) created", "F:{} : {} son(s) remplacé(s)": "{}: {} song(s) replaced",
+    "F:{} : {} son(s) créé(s), {} ignoré(s)": "{}: {} song(s) created, {} skipped",
+    "F:{} — arrêté en cours de route": "{} — stopped early", "F:Qualité faible, {}": "Low quality, {}",
+    "F:Saturé, {}": "Clipped, {}", "saturé": "clipped", "très compressé": "very compressed", "très faible": "very quiet",
+    "saturé, très compressé": "clipped, very compressed", "saturé, très faible": "clipped, very quiet",
+    "lundi": "Monday", "mardi": "Tuesday", "mercredi": "Wednesday", "jeudi": "Thursday", "vendredi": "Friday",
+    "samedi": "Saturday", "dimanche": "Sunday", "aujourd'hui": "today", "demain": "tomorrow",
+    "F:Ajouté à « {} »": "Added to “{}”", "F:Version Studio ({}) de « {} »": "Studio version ({}) of “{}”",
+    "F:{} : {} son(s) remplacé(s), {} ignoré(s)": "{}: {} song(s) replaced, {} skipped",
+})
+
+_NOTES = zip(("Do", "Do#", "Ré", "Mi♭", "Mi", "Fa", "Fa#", "Sol", "La♭", "La", "Si♭", "Si"),
+             ("C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"))
+for _fr, _en in _NOTES:
+    EN[f"{_fr} majeur ({_en})"] = f"{_en} major"
+    EN[f"{_fr} mineur ({_en}m)"] = f"{_en} minor"
+EN.update({"Garder": "Keep", "illisible": "unreadable", "F:{} passage(s)": "{} spot(s)", "recherche…": "searching…",
+           "aucune correspondance sûre": "no reliable match"})
+
+EN.update({
+    "La page Paroles, refaite": "The Lyrics page, redone",
+    "Grande pochette, fond aux couleurs du son, mots qui s'allument un par un, plein écran avec F11, taille du texte au "
+    "choix. Tu peux coller tes paroles et les caler sur la musique.":
+        "Large cover, background in the song's colors, words lighting up one by one, fullscreen with F11, your choice of "
+        "text size. You can paste your own lyrics and sync them to the music.",
+    "Tous les effets revus": "Every effect reworked",
+    "Mode DJ, karaoké, retour Discord, minuteur, réveil, radio… : chaque effet a été testé, réparé et amélioré. Un seul "
+    "interrupteur par effet, directement sur sa carte.":
+        "DJ mode, karaoke, Discord return, sleep timer, alarm, radio…: every effect was tested, fixed and improved. One "
+        "switch per effect, right on its card.",
+    "Un meilleur son": "Better sound",
+    "Vitesse et tonalité plus propres, voix mieux enlevée, vraie rotation 8D, basses plus nettes. Le Mode DJ et la sortie "
+    "haute qualité marchent maintenant avec l'égaliseur et le mode scène.":
+        "Cleaner speed and key changes, better vocal removal, true 8D rotation, tighter bass. DJ mode and high-quality "
+        "output now work with the equalizer and stage mode.",
+    "Corrections": "Fixes",
+    "Lecteur du bas bien aligné, changement de son plus fiable, calage des paroles dans le bon sens, et mise à jour "
+    "automatique réparée sur Linux.":
+        "Bottom player properly aligned, more reliable song changes, lyrics offset going the right way, and automatic "
+        "updates fixed on Linux.",
 })

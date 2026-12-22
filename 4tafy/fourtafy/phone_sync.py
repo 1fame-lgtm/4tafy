@@ -20,6 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .audio_out import read_pcm
 from PySide6.QtCore import QObject, QRectF, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QPainter
 from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QLayout, QListWidget, QListWidgetItem, QPushButton,
@@ -154,7 +155,7 @@ class Converter(QObject):
             release()
             self._finish(tid, "")
 
-        dec.bufferReady.connect(lambda: chunks.append(bytes(dec.read().constData())))
+        dec.bufferReady.connect(lambda: chunks.append(read_pcm(dec)))
         dec.finished.connect(finished)
         dec.error.connect(failed)
         dec.setSource(QUrl.fromLocalFile(str(src)))

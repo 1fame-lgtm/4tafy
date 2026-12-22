@@ -1,6 +1,6 @@
-"""Plugin intégré 4tafy : NOTIFICATIONS — une notification Windows à chaque nouveau son, et une icône dans la
+"""Plugin intégré 4tafy : NOTIFICATIONS — une notification à chaque nouveau son, et une icône dans la
 zone de notification (à côté de l'horloge) pour piloter la musique."""
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QCheckBox, QLabel, QMenu, QSystemTrayIcon, QVBoxLayout, QWidget
 
@@ -55,13 +55,13 @@ class NotifPanel(QWidget):
             self.tray = QSystemTrayIcon(self.main.windowIcon(), self)
             self.tray.setToolTip("4tafy")
             menu = QMenu()
-            self.a_play = QAction("Lecture", menu, triggered=self.main.toggle_play)
+            self.a_play = QAction("Lecture", menu, triggered=lambda: self.main.toggle_play())
             menu.addAction(self.a_play)
             menu.addAction(QAction("Son suivant", menu, triggered=lambda: self.api.player.next()))
-            menu.addAction(QAction("Son précédent", menu, triggered=self.api.player.prev))
-            menu.addAction(QAction("J'aime", menu, triggered=self.main._like_current))
+            menu.addAction(QAction("Son précédent", menu, triggered=lambda: self.api.player.prev()))
+            menu.addAction(QAction("J'aime", menu, triggered=lambda: self.main._like_current()))
             menu.addSeparator()
-            menu.addAction(QAction("Ouvrir 4tafy", menu, triggered=self._show_main))
+            menu.addAction(QAction("Ouvrir 4tafy", menu, triggered=lambda: self._show_main()))
             self._menu = menu
             self.tray.setContextMenu(menu)
             self.tray.activated.connect(self._activated)
@@ -80,7 +80,9 @@ class NotifPanel(QWidget):
             self.main.toggle_play()
 
     def _show_main(self):
-        self.main.showNormal()
+        if self.main.isMinimized() or not self.main.isVisible():      # une fenêtre agrandie le reste
+            self.main.setWindowState(self.main.windowState() & ~Qt.WindowMinimized)
+            self.main.show()
         self.main.raise_()
         self.main.activateWindow()
 

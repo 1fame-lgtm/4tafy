@@ -65,6 +65,27 @@ def lighten(hex_color, factor=115):
     return QColor(hex_color).lighter(factor).name()
 
 
+def _glyph(kind, color):
+    """Petit dessin (coche, chevrons) pour les feuilles de style, qui n'acceptent que des fichiers image."""
+    import tempfile
+    from pathlib import Path
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
+    f = Path(tempfile.gettempdir()) / f"4tafy_{kind}_{QColor(color).name()[1:]}.png"
+    if not f.exists():
+        pts = {"tick": ((14, 33), (27, 46), (50, 19)), "up": ((16, 40), (32, 24), (48, 40)),
+               "down": ((16, 24), (32, 40), (48, 24))}[kind]
+        img = QImage(64, 64, QImage.Format_ARGB32_Premultiplied)
+        img.fill(Qt.transparent)
+        p = QPainter(img)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(QColor(color), 8, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPolyline(QPolygonF([QPointF(*q) for q in pts]))
+        p.end()
+        img.save(str(f))
+    return f.as_posix()
+
+
 def build_qss(settings, maximized=False):
     c = settings.colors
     op = settings["panel_opacity"] / 100
@@ -162,7 +183,7 @@ QPushButton#preset:hover {{ background: {soft2}; }}
 QPushButton#preset:checked {{ border-color: {c['accent']}; }}
 
 /* ---- champs ---- */
-QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QFontComboBox {{
+QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QTimeEdit, QFontComboBox {{
     background: {soft}; border: 1px solid {hair}; border-radius: 7px; padding: 6px 9px;
     selection-background-color: {rgba(c['accent'], 0.40)}; selection-color: {t}; }}
 QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QSpinBox:focus {{ border: 1px solid {rgba(c['accent'], 0.70)}; }}
@@ -202,6 +223,10 @@ QListWidget#trackpick::indicator {{ width: 15px; height: 15px; border-radius: 4p
     background: transparent; margin-right: 4px; }}
 QListWidget#trackpick::indicator:checked {{ background: {c['accent']}; border-color: {c['accent']}; }}
 
+QTreeWidget {{ background: transparent; border: none; color: {t}; selection-background-color: transparent;
+    selection-color: {t}; alternate-background-color: transparent; }}
+QTreeWidget::item {{ padding: 4px 2px; }}
+QTreeWidget::item:selected, QTreeWidget::item:hover {{ background: {soft}; color: {t}; }}
 QTableWidget {{ background: transparent; border: none; gridline-color: transparent;
     selection-background-color: transparent; selection-color: {t}; }}
 QTableWidget::item {{ background: transparent; border: none; }}
@@ -240,7 +265,16 @@ QRadioButton::indicator {{ width: 14px; height: 14px; border-radius: 8px; border
                            background: {soft}; }}
 QRadioButton::indicator:checked {{ border: 4px solid {c['accent']}; background: #ffffff; width: 8px; height: 8px; }}
 QCheckBox::indicator {{ width: 15px; height: 15px; border-radius: 4px; border: 1px solid {rgba(t, 0.3)}; background: {soft}; }}
-QCheckBox::indicator:checked {{ background: {c['accent']}; border-color: {c['accent']}; }}
+QCheckBox::indicator:checked, QTreeWidget::indicator:checked, QTableWidget::indicator:checked,
+QListWidget#trackpick::indicator:checked {{ background: {c['accent']}; border-color: {c['accent']};
+    image: url("{_glyph('tick', '#ffffff' if QColor(c['accent']).lightnessF() < 0.72 else '#101012')}"); }}
+QTreeWidget::indicator, QTableWidget::indicator {{ width: 15px; height: 15px; border-radius: 4px;
+    border: 1px solid {rgba(t, 0.3)}; background: {soft}; }}
+QSpinBox QLineEdit, QTimeEdit QLineEdit {{ padding: 0 0 0 8px; background: transparent; border: none; }}
+QSpinBox::up-button, QTimeEdit::up-button, QSpinBox::down-button, QTimeEdit::down-button {{ width: 20px; border: none;
+    background: transparent; }}
+QSpinBox::up-arrow, QTimeEdit::up-arrow {{ image: url("{_glyph('up', c['subtext'])}"); width: 12px; height: 12px; }}
+QSpinBox::down-arrow, QTimeEdit::down-arrow {{ image: url("{_glyph('down', c['subtext'])}"); width: 12px; height: 12px; }}
 
 /* ---- menus (popups arrondis, surbrillance accent comme sur Mac) ---- */
 QMenu {{ background: {rgba(c['panel'], 0.97)}; border: 1px solid {rgba(t, 0.13)}; border-radius: 10px; padding: 5px; }}
@@ -308,7 +342,7 @@ def style_qss(settings):
         f"padding: {pad[0]}px {pad[1]}px; }}")
     add(f"QPushButton#icon {{ border-radius: {min(br, 8) if st['buttons'] != 'pill' else 14}px; }}")
     add(f"QPushButton#nav {{ border-radius: {min(br, 10)}px; padding: {nav_pad}; }}")
-    add(f"QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QFontComboBox {{ border-radius: {fr}px; }}")
+    add(f"QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QTimeEdit, QFontComboBox {{ border-radius: {fr}px; }}")
     add(f"QLineEdit#search, QLineEdit#homesearch {{ border-radius: {fr if st['buttons'] != 'pill' else 18}px; }}")
     add(f"QMenu {{ border-radius: {min(br + 2, 12)}px; }} QMenu::item {{ border-radius: {min(br, 6)}px; }}")
     add(f"QLabel#chip {{ border-radius: {11 if st['buttons'] in ('rounded', 'pill') else br}px; }}")
@@ -320,14 +354,14 @@ def style_qss(settings):
 
     # --- contours
     if st["borders"] == "none":
-        add("QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QFontComboBox { border: 1px solid transparent; }")
+        add("QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QTimeEdit, QFontComboBox { border: 1px solid transparent; }")
         add("QFrame#side { border-right: none; } QFrame#bar { border-top: none; }")
         add("QHeaderView::section { border-bottom: none; }")
     elif st["borders"] == "neon":
         add(f"QPushButton#accent {{ border: 1px solid {lighten(acc, 135)}; }}")
         add(f"QPushButton#ghost, QPushButton#rowbtn {{ border: 1px solid {rgba(acc, 0.55)}; background: {rgba(acc, 0.08)}; }}")
         add(f"QPushButton#ghost:hover, QPushButton#rowbtn:hover {{ background: {rgba(acc, 0.20)}; border-color: {acc}; }}")
-        add(f"QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QFontComboBox {{ border: 1px solid {rgba(acc, 0.45)}; }}")
+        add(f"QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QTimeEdit, QFontComboBox {{ border: 1px solid {rgba(acc, 0.45)}; }}")
         add(f"QFrame#side {{ border-right: 1px solid {rgba(acc, 0.35)}; }} QFrame#bar {{ border-top: 1px solid {rgba(acc, 0.35)}; }}")
         add(f"QFrame#tile {{ border: 1px solid {rgba(acc, 0.30)}; }} QFrame#tile:hover {{ border-color: {acc}; }}")
         add(f"QFrame#card:hover {{ border: 1px solid {rgba(acc, 0.45)}; }}")
@@ -336,7 +370,7 @@ def style_qss(settings):
     elif st["borders"] == "bold":
         add(f"QPushButton#accent, QPushButton#ghost, QPushButton#rowbtn {{ border: 2px solid {t}; }}")
         add(f"QPushButton#accent:hover {{ background: {acc}; }}")
-        add(f"QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QFontComboBox {{ border: 2px solid {t}; }}")
+        add(f"QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QTimeEdit, QFontComboBox {{ border: 2px solid {t}; }}")
         add(f"QLineEdit:focus, QComboBox:focus {{ border: 2px solid {acc}; }}")
         add(f"QFrame#side {{ border-right: 2px solid {t}; }} QFrame#bar {{ border-top: 2px solid {t}; }}")
         add(f"QFrame#tile {{ border: 2px solid {t}; }} QFrame#card:hover {{ border: 2px solid {t}; }}")
@@ -437,7 +471,7 @@ def glass_qss(c, fs):
         f"QPushButton#viewtoggle {{ border-radius: 14px; }}",
         f"QPushButton#viewtoggle:checked {{ {glass_hi} }}",
         # champs, puces, tuiles, encadrés
-        f"QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QFontComboBox {{ {glass} border-radius: 12px; }}",
+        f"QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QTimeEdit, QFontComboBox {{ {glass} border-radius: 12px; }}",
         f"QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QSpinBox:focus {{ border: 1px solid {W(0.30)}; }}",
         "QLineEdit#search, QLineEdit#homesearch { border-radius: 14px; }",
         f"QLabel#chip {{ {glass} border-radius: 12px; }}",

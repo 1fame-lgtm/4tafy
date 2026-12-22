@@ -6,7 +6,7 @@ Qualité :
   l'interface est occupée ;
 - tous les réglages « continus » (volume, réverbe, 8D, largeur…) glissent en douceur d'un bloc à
   l'autre → pas de clics quand on bouge un curseur ;
-- vitesse lue avec une interpolation cubique (Hermite) → son net ;
+- vitesse lue avec une vraie interpolation (sinus cardinal, 24 points, anti-repliement) → aigus nets ;
 - vrai limiteur avec anticipation (lookahead) au lieu d'une saturation ;
 - micro-fondu après un saut (déplacement, Original/Modifié, changement de tonalité).
 """
@@ -92,6 +92,52 @@ class Limiter:
         return np.clip(out, -1, 1).astype(np.float32)
 
 
+def _frac(buf, pos):
+    """Lit `buf` à des positions non entières (interpolation cubique d'Hermite)."""
+    i = np.floor(pos).astype(np.int64)
+    f = (pos - i).astype(np.float32)[:, None]
+    n = len(buf) - 1
+    xm1, x0, x1, x2 = (buf[np.clip(i + k, 0, n)] for k in (-1, 0, 1, 2))
+    c1 = 0.5 * (x1 - xm1)
+    c2 = xm1 - 2.5 * x0 + 2 * x1 - 0.5 * x2
+    c3 = 0.5 * (x2 - xm1) + 1.5 * (x0 - x1)
+    return ((c3 * f + c2) * f + c1) * f + x0
+
+
+class SincReader:
+    """Lit un son à n'importe quelle vitesse sans perdre les aigus ni en créer de faux : sinus cardinal fenêtré,
+    dont la coupure descend quand on accélère (anti-repliement)."""
+    TAPS, PHASES = 24, 2048
+
+    def __init__(self):
+        self.key, self.table = None, None
+        self.off = np.arange(self.TAPS) - self.TAPS // 2 + 1
+
+    def read(self, src, pos, speed):
+        key = round(max(1.0, speed), 2)
+        if key != self.key:
+            cut = 0.965 / key
+            d = self.off[None, :] - (np.arange(self.PHASES) / self.PHASES)[:, None]
+            w = np.cos(np.pi * d / self.TAPS) ** 2
+            t = cut * np.sinc(cut * d) * w
+            self.table, self.key = (t / t.sum(axis=1, keepdims=True)).astype(np.float32), key
+        q = np.round(pos * self.PHASES).astype(np.int64)
+        i, ph = q // self.PHASES, q % self.PHASES
+        lo, hi = int(i[0]) + self.off[0], int(i[-1]) + self.off[-1] + 1
+        seg = src[max(0, lo): max(0, hi)]
+        if len(seg) < hi - lo:                       # tout début / toute fin du son : on complète par du silence
+            full = np.zeros((hi - lo, 2), np.float32)
+            a = max(0, -lo)
+            full[a: a + len(seg)] = seg
+            seg = full
+        return np.einsum("bt,btc->bc", self.table[ph], seg[(i - lo)[:, None] + self.off[None, :]])
+
+
+def reverb_tail(amount):
+    """Durée (s) pendant laquelle la réverbe sonne encore après la fin du son."""
+    return 1.2 + 2.6 * amount / 100 if amount > 0 else 0.0
+
+
 # =========================================================================== moteur
 class Engine:
     """Applique tous les réglages bloc par bloc, en gardant l'état des filtres."""
@@ -106,15 +152,35 @@ class Engine:
         self.bypass = False
         self.norm_gain = 1.0
         self.ended = False
+        self.tail = False         # enregistrement : on laisse la réverbe finir de sonner après la fin
+        self.sinc = SincReader()
         self.reset_states()
 
     # ------------------------------------------------------------------ état
     def reset_states(self):
         n = len(dsp.EQ_BANDS)
         self._eq_key, self._eq_sos, self._eq_zi = None, None, np.zeros((n, 2, 2))
-        self._zi_fast, self._zi_slow, self._zi_comp = np.zeros(1), np.zeros(1), np.zeros(1)
-        self._zi_8d, self._a8d = np.zeros(1), np.exp(-2 * np.pi * 2500 / SR)
-        self._lofi_key, self._lofi_sos, self._lofi_zi = None, None, np.zeros((2, 2, 2))
+        self._zi_comp = np.zeros(1)
+        # impact des beats : crêtes récentes et lissages
+        self._hold = int(SR * 0.028)
+        self._beat_hist = np.zeros(self._hold, np.float32)
+        self._zi_fast, self._zi_slow, self._zi_gain = np.zeros(1), np.zeros(1), np.zeros(1)
+        # 8D
+        self._angle = 0.0
+        self._buf_8d = np.zeros((64, 2), np.float32)
+        self._sos_back = signal.butter(1, 5000, fs=SR, output="sos")
+        self._sos_shade = signal.butter(1, 1100, fs=SR, output="sos")
+        self._zi_back, self._zi_shade = np.zeros((1, 2)), np.zeros((1, 2))
+        # lo-fi
+        self._lofi_key, self._lofi_sos, self._lofi_zi = None, None, np.zeros((3, 2, 2))
+        self._lofi_buf = np.zeros((256, 2), np.float32)
+        self._lofi_t = 0
+        self._hiss_sos = signal.butter(1, [400, 7000], "bandpass", fs=SR, output="sos")
+        self._hiss_zi = np.zeros((1, 2, 2))
+        self._pops = np.zeros((512, 2), np.float32)
+        # largeur
+        self._side_sos = signal.butter(2, 180, "high", fs=SR, output="sos")
+        self._side_zi = np.zeros((1, 2))
         self._rev_key, self._rev = None, None
         self._ramps = {}
         self._rng = np.random.default_rng(3)
@@ -163,30 +229,116 @@ class Engine:
         return np.linspace(prev, value, self.B, endpoint=False, dtype=np.float32)
 
     def _read(self, src, speed):
-        """Lecture à vitesse variable, interpolation cubique d'Hermite."""
+        """Lecture à vitesse variable (exacte à vitesse normale)."""
         B = self.B
-        pos = self.pos + np.arange(B) * speed
+        if speed == 1.0:
+            self.pos = float(round(self.pos))
         end = self.end_time() * SR - 2
+        pos = self.pos + np.arange(B) * speed
         valid = pos < end
-        i = np.floor(pos).astype(np.int64)
-        f = (pos - i).astype(np.float32)[:, None]
-        n = len(src)
-        xm1, x0 = src[np.clip(i - 1, 0, n - 1)], src[np.clip(i, 0, n - 1)]
-        x1, x2 = src[np.clip(i + 1, 0, n - 1)], src[np.clip(i + 2, 0, n - 1)]
-        c1 = 0.5 * (x1 - xm1)
-        c2 = xm1 - 2.5 * x0 + 2 * x1 - 0.5 * x2
-        c3 = 0.5 * (x2 - xm1) + 1.5 * (x0 - x1)
-        x = ((c3 * f + c2) * f + c1) * f + x0
+        if not valid.any():
+            x = np.zeros((B, 2), np.float32)
+        elif speed == 1.0:
+            a = int(self.pos)
+            x = np.zeros((B, 2), np.float32)
+            seg = src[a: a + B]
+            x[:len(seg)] = seg
+        else:
+            x = self.sinc.read(src, pos, speed)
         x[~valid] = 0
         self.pos += B * speed
         if not valid.any():
             self.ended = True
         return x.astype(np.float32)
 
+    # ------------------------------------------------------------------ effets
+    def _beats(self, x, amt):
+        """Fait claquer les attaques : compare les crêtes du moment au niveau moyen. Les crêtes sont tenues 28 ms
+        (plus qu'une période de basse) : le gain ne suit pas l'onde de la basse, qui reste propre."""
+        H = self._hold
+        lvl = np.concatenate([self._beat_hist, np.abs(x).max(axis=1)])
+        self._beat_hist = lvl[-H:]
+        peak = maximum_filter1d(lvl, size=H, origin=(H - 1) // 2)[H:]
+        af, aslow, ag = (np.exp(-1 / (SR * t)) for t in (0.0015, 0.140, 0.004))
+        fast, self._zi_fast = signal.lfilter([1 - af], [1, -af], peak, zi=self._zi_fast)
+        slow, self._zi_slow = signal.lfilter([1 - aslow], [1, -aslow], peak, zi=self._zi_slow)
+        push = np.clip(fast / (slow + 0.004) - 1.05, 0, 1.2)
+        db, self._zi_gain = signal.lfilter([1 - ag], [1, -ag], 7.5 * push, zi=self._zi_gain)      # +9 dB au plus
+        return x * (10 ** (amt * (db - 0.8) / 20))[:, None]
+
+    def _lofi(self, x, a):
+        """Vieille cassette / vinyle : hauteur qui flotte, bande passante réduite, saturation douce, souffle et
+        craquements du disque."""
+        B = len(x)
+        # pleurage et scintillement : la hauteur ondule très légèrement
+        t = (self._lofi_t + np.arange(B)) / SR
+        self._lofi_t += B
+        d = a * (46 * (1 + np.sin(2 * np.pi * 0.55 * t)) + 8 * (1 + np.sin(2 * np.pi * 1.7 * t + 1))
+                 + 1.3 * (1 + np.sin(2 * np.pi * 6.3 * t)))
+        buf = np.concatenate([self._lofi_buf, x])
+        self._lofi_buf = buf[-256:]
+        x = _frac(buf, 256 + np.arange(B) - d)
+        k = int(round(a * 100))
+        if k != self._lofi_key:
+            self._lofi_key = k
+            self._lofi_sos = np.vstack([signal.butter(2, 20 + 90 * a, "high", fs=SR, output="sos"),
+                                        signal.butter(4, 19000 ** (1 - a) * 2900 ** a, fs=SR, output="sos")])
+        y, self._lofi_zi = signal.sosfilt(self._lofi_sos, x, axis=0, zi=self._lofi_zi)
+        drive = 1 + 2.2 * a
+        y = np.tanh(drive * y + 0.06 * a) - np.tanh(0.06 * a)
+        y /= drive ** 0.62
+        hiss, self._hiss_zi = signal.sosfilt(self._hiss_sos, self._rng.normal(0, 0.006 * a, (B, 2)), axis=0,
+                                             zi=self._hiss_zi)
+        pops = np.zeros((B + 512, 2), np.float32)
+        pops[:512] = self._pops
+        for _ in range(self._rng.poisson((1.5 + 16 * a) * B / SR)):
+            n = int(self._rng.integers(30, 400))
+            p = np.arange(n)
+            c = np.exp(-p / (n / 5)) * np.sin(2 * np.pi * self._rng.uniform(900, 4200) / SR * p + 1)
+            amp = min(0.12, 0.008 * float(np.exp(self._rng.normal(0, 0.9)))) * a ** 0.7
+            pan = self._rng.uniform(0.35, 1, 2)
+            i = int(self._rng.integers(0, B))
+            pops[i: i + n] += (c * amp)[:, None] * pan
+        self._pops = pops[B:]
+        return y + hiss + pops[:B]
+
+    def _width(self, x, w):
+        """Largeur stéréo. En élargissant, les graves restent au centre (sinon la basse se vide)."""
+        mid = (x[:, 0] + x[:, 1]) / 2
+        side = (x[:, 0] - x[:, 1]) / 2
+        high, self._side_zi = signal.sosfilt(self._side_sos, side, zi=self._side_zi)
+        side = side * np.minimum(w, 1.0) + high * np.maximum(np.subtract(w, 1.0), 0.0)
+        return np.stack([mid + side, mid - side], axis=1)
+
+    def _turn(self, x, a, amount, speed_hz):
+        """Audio 8D : le son fait le tour de la tête, pour de vrai. Chaque oreille le reçoit avec son retard
+        (jusqu'à 0,65 ms) et l'ombre de la tête, et il est un peu plus mat quand il passe derrière."""
+        B = len(x)
+        th = self._angle + 2 * np.pi * speed_hz * np.arange(B) / SR
+        self._angle = float((th[-1] + 2 * np.pi * speed_hz / SR) % (2 * np.pi))
+        s, c = np.sin(th) * a, np.cos(th)
+        mid = (x[:, 0] + x[:, 1]) / 2
+        side = (x[:, 0] - x[:, 1]) / 2
+        dull, self._zi_back = signal.sosfilt(self._sos_back, mid, zi=self._zi_back)
+        behind = 0.55 * a * (1 - c) / 2
+        src = mid * (1 - behind) + dull * behind
+        shade, self._zi_shade = signal.sosfilt(self._sos_shade, src, zi=self._zi_shade)
+        buf = np.concatenate([self._buf_8d, np.stack([src, shade], axis=1).astype(np.float32)])
+        self._buf_8d = buf[-64:]
+        at = 64 + np.arange(B)
+        ears = []
+        for sign in (1, -1):                      # gauche puis droite ; s > 0 : le son est à droite
+            far = np.maximum(sign * s, 0)
+            near = np.maximum(-sign * s, 0)
+            y = _frac(buf, at - 0.00065 * SR * far)
+            ears.append(y[:, 0] * (1 - 0.88 * far) * (1 + 0.22 * near) + y[:, 1] * 0.38 * far)
+        keep = side * (1 - 0.7 * a)               # un peu de la stéréo d'origine : moins « mono qui bouge »
+        return np.stack([ears[0] + keep, ears[1] - keep], axis=1)
+
     # ------------------------------------------------------------------ un bloc
     def process_block(self):
         B = self.B
-        if self.orig is None or self.ended:
+        if self.orig is None or (self.ended and not self.tail):
             return np.zeros((B, 2), np.float32)
         p = self.p
         if self.bypass:
@@ -206,12 +358,7 @@ class Engine:
         # impact des beats
         amt = self._ramp("beats", p["beats"] / 100)
         if np.max(amt) > 0:
-            mono = np.abs(x.mean(axis=1))
-            af, aslow = np.exp(-1 / (SR * 0.004)), np.exp(-1 / (SR * 0.070))
-            fast, self._zi_fast = signal.lfilter([1 - af], [1, -af], mono, zi=self._zi_fast)
-            slow, self._zi_slow = signal.lfilter([1 - aslow], [1, -aslow], mono, zi=self._zi_slow)
-            attack = np.clip((fast - slow) / (slow + 1e-4), 0, 3)
-            x = x * (1 + amt * 1.6 * attack)[:, None]
+            x = self._beats(x, amt)
 
         # compression
         amt = self._ramp("punch", p["punch"] / 100)
@@ -227,44 +374,23 @@ class Engine:
             x = x * (10 ** ((gr - thr * slope * 0.5) / 20))[:, None]
 
         # lo-fi
-        amt = self._ramp("lofi", p["lofi"] / 100)
-        if np.max(amt) > 0:
-            a = float(p["lofi"]) / 100
-            k = int(p["lofi"])
-            if k != self._lofi_key:
-                self._lofi_key = k
-                self._lofi_sos = signal.butter(4, 16000 * (1 - a) + 2800 * a, fs=SR, output="sos")
-            wet, self._lofi_zi = signal.sosfilt(self._lofi_sos, x, axis=0, zi=self._lofi_zi)
-            drive = 1 + 2.5 * a                                  # saturation douce « bande / vinyle »
-            wet = np.tanh(drive * wet) / np.tanh(drive)
-            q = 2 ** (16 - 5 * a)                                # léger grain numérique, jamais criard
-            wet = np.round(wet * q) / q
-            noise = (self._rng.random(B) > 0.9997) * self._rng.normal(0, 0.08 * a, B) + self._rng.normal(0, 0.004 * a, B)
-            wet = wet + noise[:, None]
-            m = amt if np.isscalar(amt) else amt[:, None]
+        on = self._ramp("lofi", 1.0 if p["lofi"] > 0 else 0.0)
+        if np.max(on) > 0:
+            if p["lofi"] > 0:
+                self._lofi_amt = float(p["lofi"]) / 100
+            wet = self._lofi(x, self._lofi_amt)
+            m = on if np.isscalar(on) else on[:, None]
             x = (1 - m) * x + m * wet
 
         # largeur stéréo
         w = self._ramp("width", p["width"] / 100)
         if not (np.isscalar(w) and w == 1.0):
-            mid = (x[:, 0] + x[:, 1]) / 2
-            side = (x[:, 0] - x[:, 1]) / 2 * w
-            x = np.stack([mid + side, mid - side], axis=1)
+            x = self._width(x, w)
 
         # audio 8D
         a = self._ramp("pan8d", p["pan8d"] / 100)
         if np.max(a) > 0:
-            rate = 0.06 + 0.14 * float(p["pan8d"]) / 100
-            t = t_out0 + np.arange(B) / SR
-            theta = (np.sin(2 * np.pi * rate * t) + 1) * np.pi / 4
-            mid = x.mean(axis=1)
-            # oreille éloignée : un peu de son étouffé (ombre de la tête) au lieu du silence → plus naturel
-            shade, self._zi_8d = signal.lfilter([1 - self._a8d], [1, -self._a8d], mid, zi=self._zi_8d)
-            gl, gr8 = np.cos(theta), np.sin(theta)
-            moving = np.stack([gl * mid + (1 - gl) * 0.3 * shade,
-                               gr8 * mid + (1 - gr8) * 0.3 * shade], axis=1) * np.sqrt(2)
-            m = a if np.isscalar(a) else a[:, None]
-            x = (1 - m) * x + m * moving
+            x = self._turn(x, a ** 0.6, p["pan8d"], 0.06 + 0.08 * float(p["pan8d"]) / 100)
 
         # réverbération (fondu enchaîné quand on change la taille de la salle)
         a = self._ramp("reverb", p["reverb"] / 100)
@@ -323,6 +449,9 @@ def render_offline(audio, params, pitched=None, progress=None):
         pitched = pitched[:n] if len(pitched) >= n else np.pad(pitched, ((0, n - len(pitched)), (0, 0)))
     end = p["end"] or len(audio) / SR
     n_out = int((end - p["start"]) * SR / p["speed"])
+    # la réverbe finit de sonner au lieu d'être coupée net (sauf si on a demandé un fondu de fin)
+    extra = int(reverb_tail(p["reverb"]) * SR) if p["reverb"] and not p["fade_out"] else 0
+    n_all = n_out + extra
 
     def run(pp, limiter, norm_gain):
         e = Engine(block=4096, limiter=limiter)
@@ -331,16 +460,23 @@ def render_offline(audio, params, pitched=None, progress=None):
         e.set_params(pp)
         e.norm_gain = norm_gain
         e.seek(pp["start"])
-        e._declick = False
+        e._declick = p["start"] > 0
+        e.tail = extra > 0
         delay = 2 * Limiter.LOOK if limiter else 0
         chunks, total = [], 0
-        while total < n_out + delay:
+        while total < n_all + delay:
             blk = e.process_block()
             chunks.append(blk)
             total += len(blk)
             if progress:
-                progress(min(1.0, total / max(1, n_out)))
-        y = np.concatenate(chunks)[delay: delay + n_out]
+                progress(min(1.0, total / max(1, n_all)))
+        y = np.concatenate(chunks)[delay: delay + n_all]
+        if extra:                                  # on s'arrête quand on n'entend plus rien
+            loud = np.flatnonzero(np.abs(y[n_out:]).max(axis=1) > 0.0015)
+            y = y[: n_out + (int(loud[-1]) + 1 if len(loud) else 0)]
+            k = min(len(y) - n_out, int(0.3 * SR))
+            if k > 0:
+                y[-k:] *= (np.cos(np.linspace(0, np.pi / 2, k)) ** 2)[:, None]
         return y, e
 
     norm_gain = 1.0

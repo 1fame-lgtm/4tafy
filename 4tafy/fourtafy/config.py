@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "4tafy"
-VERSION = "1.35"   # affichage seulement : les mises à jour se basent sur les releases GitHub
+VERSION = "1.36"   # affichage seulement : les mises à jour se basent sur les releases GitHub
 # Application Discord « 4tafy » (discord.com/developers/applications) : identifiant public, pas un secret.
 # Vide = pas d'activité Discord.
 DISCORD_APP_ID = "1580663957780176938"
@@ -110,6 +110,7 @@ DEFAULT_SETTINGS = {
     "discord_presence": True,  # activité Discord automatique (« Écoute 4tafy » + bouton vers le GitHub)
     "library_grid": False,    # bibliothèque et playlists en grille de pochettes (au lieu de la liste)
     "side_collapsed": False,  # menu de gauche replié (icônes seules) — Ctrl+B
+    "lyrics_size": 1,         # taille du texte des paroles : 0 petite, 1 moyenne, 2 grande
     "music_background": True, # le fond respire au rythme du son en cours
     "mini_on_minimize": False, # réduire 4tafy ouvre le mini-lecteur (et le cache au retour)
     "close_to_tray": True,    # fermer la fenêtre = 4tafy reste en arrière-plan (icône près de l'horloge)

@@ -46,7 +46,9 @@ class SleepPanel(QWidget):
             b.setObjectName("ghost")
             b.clicked.connect(lambda _=False, m=m: self.start(m))
             row.addWidget(b)
-        row.addSpacing(12)
+        row.addStretch()
+        lay.addLayout(row)
+        row = QHBoxLayout()
         self.custom = QSpinBox()
         self.custom.setRange(1, 600)
         self.custom.setValue(api.load("custom", 20))
@@ -98,6 +100,7 @@ class SleepPanel(QWidget):
         remaining = max(1.0, (p.mp.duration() - p.mp.position()) / 1000)
         self.cancel(silent=True)
         self.end_of_track = True
+        p.stop_after = self._ended          # le lecteur s'arrête tout seul à la fin du titre (jamais au suivant)
         self.end_at = time.time() + remaining
         self.base = self._volume_slider()
         self.timer.start()
@@ -107,20 +110,28 @@ class SleepPanel(QWidget):
     def _tick(self):
         p = self.api.player
         if self.end_of_track:  # suit la vraie position (pause, déplacement dans le morceau)
-            self.end_at = time.time() + max(0.0, (p.mp.duration() - p.mp.position()) / 1000 - 0.3)
+            if not p.current:
+                return self.cancel()
+            left = max(0.0, (p.mp.duration() - p.mp.position()) / 1000 / (p.rate or 1.0))
+            self.end_at = time.time() + left
         left = self.end_at - time.time()
         m, s = divmod(max(0, int(left)), 60)
         self.left.setText(f"Pause dans {m}:{s:02d}")
         if self.fade.isChecked() and left < FADE and self.base is not None:
-            p.set_volume(self.base * max(0.0, left / FADE))
-        if left <= 0:
+            p.set_volume(self.base * max(0.0, left / FADE) ** 0.7)
+        if left <= 0 and not self.end_of_track:
             if p.is_playing():
                 p.toggle()
-            self.cancel(silent=True)
-            self.left.setText("Bonne nuit 🌙 — lecture mise en pause.")
+            self._ended()
+
+    def _ended(self):
+        self.timer.stop()
+        QTimer.singleShot(400, lambda: self.cancel(silent=True))   # le volume revient une fois le son éteint
+        self.left.setText("Bonne nuit. La lecture est en pause.")
 
     def cancel(self, silent=False):
         self.timer.stop()
+        self.api.player.stop_after = None
         if self.base is not None:
             self.api.player.set_volume(self.base)  # on rend le volume d'avant
         self.base = None

@@ -79,3 +79,9 @@ def watch():
             notifier.changed.emit()
 
     _devices.audioOutputsChanged.connect(on_change)
+
+
+def read_pcm(decoder):
+    """Octets du prochain bloc décodé (vides si Qt annonce un bloc puis n'en donne pas, ce qui arrive en fin de fichier)."""
+    data = decoder.read().constData()
+    return bytes(data) if data is not None else b""

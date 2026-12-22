@@ -280,7 +280,7 @@ class DiscoverCard(QWidget):
         self.raise_()
 
     def kept(self, label):
-        self.add.setText("✔ Ajouté")
+        self.add.setText("Ajouté")
         self.add.setToolTip(label)
         self.add.setEnabled(False)
         QTimer.singleShot(2500, self.hide)
@@ -376,7 +376,8 @@ class Discover(QObject):
 
     def _on_status(self, status):
         # seulement si c'était VRAIMENT le dernier son (sinon le lecteur enchaîne tout seul sur le suivant)
-        if status == QMediaPlayer.EndOfMedia and not self.player.upcoming():
+        # et si le minuteur de sommeil n'a pas demandé l'arrêt (sinon une découverte relançait la musique)
+        if status == QMediaPlayer.EndOfMedia and not self.player.upcoming() and self.player.stop_after is None:
             QTimer.singleShot(300, lambda tid=self.player.current_id: self._check_ended(tid))
 
     def _check_ended(self, tid):

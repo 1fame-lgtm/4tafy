@@ -157,7 +157,7 @@ class BoostGuard:
     def process(self, x, d):
         L, n = self.LOOK, len(x)
         y = x + d
-        with np.errstate(divide="ignore", invalid="ignore"):
+        with np.errstate(all="ignore"):
             g = (np.sign(y) * self.c - x) / d          # g tel que |x + g·d| = plafond
         g = np.where(np.abs(y) > self.c, np.clip(np.nan_to_num(g, nan=0.0), 0.0, 1.0), 1.0).min(axis=1)
         R = np.concatenate([self.r_hist, 1.0 - g])     # recul nécessaire (0 = boost entier)
