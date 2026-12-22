@@ -267,25 +267,32 @@ function parseRange(h, size) {
 }
 
 // ============================================================================================ dernière version
+// GitHub refuse parfois les demandes (limite par adresse, et celles de Cloudflare sont partagées) : la dernière
+// réponse valable est gardée dans KV et sert de secours. KV n'est écrit que si quelque chose a changé.
+const LATEST_KEY = "latest";
+
 async function latest(env, ctx) {
   const cache = caches.default;
-  const key = new Request("https://cache.4tafy.invalid/latest-v3");
+  const key = new Request("https://cache.4tafy.invalid/latest-v4");
   const hit = await cache.match(key);
   if (hit) return hit;
   const repo = env.GITHUB_REPO || "1fame-lgtm/4tafy";
   const fallback = { version: "", url: `https://github.com/${repo}/releases/latest`, setup: "", zip: "", ipa: "", date: "" };
-  let out = fallback;
+  const saved = await env.SHARES.get(LATEST_KEY).catch(() => null);
+  let out = null;
   try {
     const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
       headers: { "User-Agent": "4tafy-site", Accept: "application/vnd.github+json" },
+      signal: AbortSignal.timeout(5000),
     });
-    if (r.ok) {
-      const d = await r.json();
+    const d = r.ok ? await r.json() : null;
+    if (!r.ok) console.warn("github", r.status);
+    if (d?.tag_name) {
       const asset = (re) => (d.assets || []).find((a) => re.test(a.name));
       const find = (re) => asset(re)?.browser_download_url || "";
       let deb;
       out = {
-        version: d.tag_name || "", url: d.html_url || fallback.url, date: d.published_at || "",
+        version: d.tag_name, url: d.html_url || fallback.url, date: d.published_at || "",
         setup: find(/^4tafy-Setup-.*\.exe$/i), size: asset(/^4tafy-Setup-.*\.exe$/i)?.size || 0,
         zip: find(/\.zip$/i), ipa: find(/\.ipa$/i),
         // paquet Linux x86-64 (.deb ou .AppImage), jamais une version ARM
@@ -296,7 +303,15 @@ async function latest(env, ctx) {
   } catch (e) {
     console.error("github", e);
   }
-  const res = json(out, 200, { "Cache-Control": `public, max-age=${out.version ? 600 : 60}` });
+  const fresh = !!out;
+  if (fresh) {
+    const text = JSON.stringify(out);
+    if (text !== saved) ctx.waitUntil(env.SHARES.put(LATEST_KEY, text).catch((e) => console.error("kv", e)));
+  } else {
+    try { out = JSON.parse(saved); } catch { /* illisible : lien général */ }
+    out = out || fallback;
+  }
+  const res = json(out, 200, { "Cache-Control": `public, max-age=${fresh ? 600 : 60}` });
   ctx.waitUntil(cache.put(key, res.clone()));
   return res;
 }
