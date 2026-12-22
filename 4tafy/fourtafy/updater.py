@@ -137,7 +137,7 @@ def _latest_from_page():
         return None
     _key, tag, name, v, date = best
     page = _get(f"https://github.com/{REPO}/releases/expanded_assets/{urllib.parse.quote(tag)}").decode("utf-8", "replace")
-    files = [z for z in re.findall(r'href="([^"]+?\.(?:zip|exe))"', page) if "/releases/download/" in z]
+    files = [z for z in re.findall(r'href="([^"]+?\.(?:zip|exe|deb))"', page) if "/releases/download/" in z]
     src, setup = _source_zip(files), _installer(files)
     return {"sha": f"tag-{tag}", "label": name, "tag": tag, "version": list(v) if v else None, "date": date,
             "message": name, "zip": ("https://github.com" + src) if src else
@@ -294,11 +294,39 @@ def _launch_installer(relaunch):
     global _pending_installer
     path, _pending_installer = _pending_installer, None
     if sys.platform != "win32":
-        # Linux : le paquet .deb s'ouvre dans l'installeur de logiciels du système (qui demande le mot de passe)
-        subprocess.Popen(["xdg-open", str(path)], close_fds=True, **_DETACH)
+        _linux_install(path, relaunch)
         return
     args = [str(path), *_SILENT] + (["/relaunch=1"] if relaunch else [])
     subprocess.Popen(args, close_fds=True, **_DETACH)
+
+
+def _linux_script(deb, exe, pid, relaunch, log):
+    """Script lancé à part : attend la fermeture de 4tafy, installe le .deb (fenêtre de mot de passe du système,
+    pkexec), puis relance 4tafy (la nouvelle version, ou l'ancienne si l'installation a été annulée)."""
+    import shlex
+    q = shlex.quote
+    run = f"FOURTAFY_RESTARTED=1 nohup {q(exe)} >/dev/null 2>&1 &" if relaunch else ":"
+    return (f"#!/bin/sh\n"
+            f"exec >>{q(str(log))} 2>&1\n"
+            f"echo \"--- $(date) : mise à jour avec {q(Path(deb).name)}\"\n"
+            f"while kill -0 {int(pid)} 2>/dev/null; do sleep 0.5; done\n"
+            f"if pkexec /usr/bin/apt-get install -y --allow-downgrades {q(str(deb))}; then echo installé\n"
+            f"else echo \"apt-get a échoué ou a été annulé (code $?)\"; fi\n"
+            f"{run}\n")
+
+
+def _linux_install(path, relaunch):
+    """Linux : apt installe le .deb (avec ses dépendances) après une seule demande de mot de passe, puis 4tafy
+    redémarre. Sans pkexec (bureau minimal), on ouvre le paquet dans l'installeur de logiciels du système."""
+    import shutil
+    import tempfile
+    if not shutil.which("pkexec") or not Path("/usr/bin/apt-get").exists():
+        subprocess.Popen(["xdg-open", str(path)], close_fds=True, **_DETACH)
+        return
+    sh = Path(tempfile.gettempdir()) / "4tafy-maj.sh"
+    sh.write_text(_linux_script(path, sys.executable, os.getpid(), relaunch, DATA_DIR / "maj_linux.log"),
+                  encoding="utf-8")
+    subprocess.Popen(["/bin/sh", str(sh)], close_fds=True, **_DETACH)
 
 
 def install_on_exit():
