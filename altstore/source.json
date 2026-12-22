@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.36.0",
+          "buildVersion": "37",
+          "date": "2026-12-22T13:34:36Z",
+          "localizedDescription": "## 4tafy 1.36\n\n**La page Paroles, refaite**\n- Grande pochette, fond aux couleurs du son, mots qui s'allument un par un, plein écran avec F11 et trois tailles de texte.\n- Colle tes propres paroles, puis cale-les sur la musique avec la barre Espace. Le décalage va maintenant dans le bon sens.\n\n**Tous les effets revus**\n- Un seul interrupteur par effet, directement sur sa carte (avant, un effet pouvait être « Activé » sans rien faire).\n- **Mode DJ** : refait. Il marche avec l'égaliseur, le mode scène et la vitesse, saute les blancs et fait passer les basses d'un titre à l'autre.\n- **Karaoké en direct** : la batterie et la basse restent, tu peux garder un peu de voix pour te guider et changer la tonalité.\n- **Retour Discord** : volume régulier d'un titre à l'autre, sans coupure.\n- **Minuteur** : « à la fin du titre » s'arrête vraiment là. **Réveil** : sonne même si le PC sortait de veille, et te laisse la main dès que tu touches au volume.\n- **Studio** : vitesse et tonalité plus propres, vraie rotation 8D, basses plus nettes, voix mieux séparée. L'export OGG d'un son de durée normale ne fait plus planter 4tafy.\n- **Pochettes HD et infos** : cherche sur iTunes puis sur Deezer. **Doublons** : tu coches ce qui part. **Analyse de qualité** : repère le vrai débit.\n- La sortie haute qualité s'active enfin pour tout le monde (elle utilise un peu plus de mémoire ; elle se coupe dans Paramètres).\n\n**Corrections**\n- Erreur interne à chaque changement de son dans la 1.35.\n- Lecteur du bas :",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.36/4tafy.ipa",
+          "size": 9417302,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.35.0",
           "buildVersion": "36",
           "date": "2026-12-22T00:10:05Z",
@@ -98,25 +107,16 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.27/4tafy.ipa",
           "size": 9801994,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.26.0",
-          "buildVersion": "25",
-          "date": "2026-12-17T20:23:31Z",
-          "localizedDescription": "## 4tafy 1.26\n\n**PC : thème Liquid Glass**\n- Nouveau thème de base « Liquid Glass » (Personnaliser > Thèmes) : le menu, le contenu et la barre de lecture deviennent des plaques de verre qui flottent sur un fond liquide.\n- Verre dépoli, effet de lentille sur les bords, reflets, liserés lumineux, ombre douce ; boutons, champs, tuiles et menus en bulles de verre.\n- Choisir un autre thème remet le look d'avant.\n\n**PC : paroles vivantes**\n- Fond aux couleurs de la pochette, qui dérive doucement.\n- Lueur des paroles toujours blanche ; la ligne chantée s'avance, les mots se soulèvent, les lignes lointaines sont floutées, défilement en vague.\n- La pochette bat sur les basses et l'anneau tourne doucement.\n- Tout se coupe avec « Animations » dans Personnaliser.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.26.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.26/4tafy.ipa",
-          "size": 9801994,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.35.0",
-      "versionDate": "2026-12-22T00:10:05Z",
-      "versionDescription": "## 4tafy 1.35\n\n**Une nouvelle fenêtre**\n- Une fine barre d'icônes à gauche (pages, ta photo de profil, réglages) et, juste à côté, la colonne « Ma musique » : Playlists, Titres, Artistes. Ctrl+B la replie.\n- Sur l'Accueil, le son en cours s'affiche en grand avec trois lignes de paroles. Un clic sur la pochette ouvre le karaoké.\n- Lecteur du bas plus aéré : gros bouton lecture rond, barre de temps au-dessus des boutons.\n\n**Un profil par personne**\n- Chacun choisit son nom et sa photo (ou son initiale), et garde ses likes, ses playlists, son historique, son bilan et ses réglages.\n- Clique sur ta photo en bas à gauche pour ajouter un profil ou en changer. Avec deux profils ou plus, 4tafy demande « Qui écoute ? » au démarrage (désactivable).\n- Bibliothèque partagée par défaut : tout le monde voit les sons importés. Désactive-la pour que chacun ne voie que ses propres sons.\n- Ton profil actuel garde toutes ses données telles quelles.\n\n**Animations**\n- Les pages glissent, les pochettes se fondent, les menus et les messages apparaissent en douceur.\n\n**Logos officiels** : nouvelle icône et nouveau logo partout (application, raccourcis, site).\n\n**Installation Windows** : télécharge `4tafy-Setup-1.35.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.\n**Linux** : `4tafy_1.35_amd64.deb` (Debian 12+, Ubuntu 22.04+) est ajouté à cette page quelques minutes après la publication.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.35/4tafy.ipa",
+      "version": "1.36.0",
+      "versionDate": "2026-12-22T13:34:36Z",
+      "versionDescription": "## 4tafy 1.36\n\n**La page Paroles, refaite**\n- Grande pochette, fond aux couleurs du son, mots qui s'allument un par un, plein écran avec F11 et trois tailles de texte.\n- Colle tes propres paroles, puis cale-les sur la musique avec la barre Espace. Le décalage va maintenant dans le bon sens.\n\n**Tous les effets revus**\n- Un seul interrupteur par effet, directement sur sa carte (avant, un effet pouvait être « Activé » sans rien faire).\n- **Mode DJ** : refait. Il marche avec l'égaliseur, le mode scène et la vitesse, saute les blancs et fait passer les basses d'un titre à l'autre.\n- **Karaoké en direct** : la batterie et la basse restent, tu peux garder un peu de voix pour te guider et changer la tonalité.\n- **Retour Discord** : volume régulier d'un titre à l'autre, sans coupure.\n- **Minuteur** : « à la fin du titre » s'arrête vraiment là. **Réveil** : sonne même si le PC sortait de veille, et te laisse la main dès que tu touches au volume.\n- **Studio** : vitesse et tonalité plus propres, vraie rotation 8D, basses plus nettes, voix mieux séparée. L'export OGG d'un son de durée normale ne fait plus planter 4tafy.\n- **Pochettes HD et infos** : cherche sur iTunes puis sur Deezer. **Doublons** : tu coches ce qui part. **Analyse de qualité** : repère le vrai débit.\n- La sortie haute qualité s'active enfin pour tout le monde (elle utilise un peu plus de mémoire ; elle se coupe dans Paramètres).\n\n**Corrections**\n- Erreur interne à chaque changement de son dans la 1.35.\n- Lecteur du bas :",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.36/4tafy.ipa",
       "size": 9417302
     }
   ],
