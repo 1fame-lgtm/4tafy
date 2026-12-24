@@ -717,8 +717,11 @@ class SettingsPage(QScrollArea):
         self.upd_status.setText(res["msg"])
         if res["ok"]:
             from .updater import restart
-            self.m.toast("Mise à jour installée : redémarrage…")
-            restart(self.m)
+            if res.get("frozen") and sys.platform != "win32":
+                self.upd_status.setText("Entre ton mot de passe Linux pour installer la mise à jour.")
+            else:
+                self.m.toast("Mise à jour installée : redémarrage…")
+            restart(self.m, failed=lambda: self.upd_status.setText("Mise à jour pas encore installée."))
 
     def _restore_update(self):
         from .updater import restart, restore

@@ -11,6 +11,14 @@ from .themes import qcolor
 
 # version → [(icône, titre, détail)] ; la plus récente d'abord
 NEWS = [
+    ("1.37", [
+        ("phone", "Partage depuis l'iPhone",
+         "Dans l'app iPhone, le menu d'une playlist a maintenant « Partager » : tes sons partent sur le site 4tafy et "
+         "tu envoies le lien à qui tu veux."),
+        ("sparkle", "Mise à jour sur Linux",
+         "Le mot de passe est demandé pendant que 4tafy est ouvert. Si tu annules, 4tafy reste ouvert et te donne la "
+         "commande à lancer, au lieu de redémarrer en boucle."),
+    ]),
     ("1.36", [
         ("mic", "La page Paroles, refaite",
          "Grande pochette, fond aux couleurs du son, mots qui s'allument un par un, plein écran avec F11, taille du "

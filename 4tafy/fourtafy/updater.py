@@ -173,7 +173,25 @@ def latest_release():
             "version": list(v) if v else None, "date": r.get("published_at") or r.get("created_at"),
             "message": (r.get("body") or r.get("name") or "").strip().split("\n")[0][:160],
             "zip": urls[src] if src else f"https://codeload.github.com/{REPO}/zip/refs/tags/{r['tag_name']}",
-            "installer": urls[setup] if setup else ""}
+            "installer": urls[setup] if setup else "",
+            "check": next(({"size": a.get("size"), "digest": a.get("digest")} for a in r.get("assets", [])
+                           if a["name"] == setup), None)}
+
+
+def file_ok(path, check):
+    """Le fichier téléchargé est-il complet et identique à celui de la release (taille, SHA-256) ?"""
+    if not check or not Path(path).is_file():
+        return False
+    if check.get("size") and Path(path).stat().st_size != check["size"]:
+        return False
+    algo, _, want = (check.get("digest") or "").partition(":")
+    if algo != "sha256":
+        return bool(check.get("size"))
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest() == want
 
 
 def download_tree(url=None):
@@ -294,39 +312,95 @@ def _launch_installer(relaunch):
     global _pending_installer
     path, _pending_installer = _pending_installer, None
     if sys.platform != "win32":
-        _linux_install(path, relaunch)
+        _linux_install(path, relaunch)     # à la fermeture ; en cours d'utilisation : _linux_update()
         return
     args = [str(path), *_SILENT] + (["/relaunch=1"] if relaunch else [])
     subprocess.Popen(args, close_fds=True, **_DETACH)
 
 
-def _linux_script(deb, exe, pid, relaunch, log):
-    """Script lancé à part : attend la fermeture de 4tafy, installe le .deb (fenêtre de mot de passe du système,
-    pkexec), puis relance 4tafy (la nouvelle version, ou l'ancienne si l'installation a été annulée)."""
+# Linux : l'aide installée avec le paquet, lancée en administrateur par pkexec (voir packaging/linux/installer-maj)
+LINUX_HELPER = "/usr/lib/4tafy/installer-maj"
+LINUX_LOG = DATA_DIR / "maj_linux.log"
+_linux_running = False
+
+
+def _clean_env():
+    """Environnement du système pour les programmes lancés par 4tafy : sans les bibliothèques embarquées."""
+    env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+    old = env.pop("LD_LIBRARY_PATH_ORIG", None)
+    env.pop("LD_LIBRARY_PATH", None)
+    if old:
+        env["LD_LIBRARY_PATH"] = old
+    return env
+
+
+def _linux_script(deb, exe, pid, relaunch, log, helper=LINUX_HELPER):
+    """Script lancé à part. pkexec demande le mot de passe ; une fois accepté, l'aide écrit « 4TAFY-AUTORISE »,
+    attend la fermeture de 4tafy puis installe le paquet. Si 4tafy tourne encore à la fin (mot de passe refusé),
+    rien n'est relancé."""
     import shlex
     q = shlex.quote
-    run = f"FOURTAFY_RESTARTED=1 nohup {q(exe)} >/dev/null 2>&1 &" if relaunch else ":"
-    return (f"#!/bin/sh\n"
-            f"exec >>{q(str(log))} 2>&1\n"
-            f"echo \"--- $(date) : mise à jour avec {q(Path(deb).name)}\"\n"
-            f"while kill -0 {int(pid)} 2>/dev/null; do sleep 0.5; done\n"
-            f"if pkexec /usr/bin/apt-get install -y --allow-downgrades {q(str(deb))}; then echo installé\n"
-            f"else echo \"apt-get a échoué ou a été annulé (code $?)\"; fi\n"
+    run = (f"kill -0 {int(pid)} 2>/dev/null || FOURTAFY_RESTARTED=1 nohup {q(exe)} >/dev/null 2>&1 &"
+           if relaunch else ":")
+    return (f"exec >{q(str(log))} 2>&1 </dev/null\n"
+            f"echo \"$(date) : mise à jour avec {Path(deb).name}\"\n"
+            f"pkexec {q(helper)} {q(str(deb))} {int(pid)}\n"
+            f"echo \"4TAFY-FIN $?\"\n"
             f"{run}\n")
 
 
 def _linux_install(path, relaunch):
-    """Linux : apt installe le .deb (avec ses dépendances) après une seule demande de mot de passe, puis 4tafy
-    redémarre. Sans pkexec (bureau minimal), on ouvre le paquet dans l'installeur de logiciels du système."""
+    """Lance l'installation du .deb. Renvoie le processus, ou None si le système ne sait pas demander le mot de
+    passe (pas de pkexec)."""
     import shutil
-    import tempfile
-    if not shutil.which("pkexec") or not Path("/usr/bin/apt-get").exists():
-        subprocess.Popen(["xdg-open", str(path)], close_fds=True, **_DETACH)
+    if not shutil.which("pkexec") or not Path(LINUX_HELPER).exists():
+        return None
+    LINUX_LOG.unlink(missing_ok=True)
+    script = _linux_script(path, sys.executable, os.getpid(), relaunch, LINUX_LOG)
+    return subprocess.Popen(["/bin/sh", "-c", script], close_fds=True, env=_clean_env(), stdin=subprocess.DEVNULL,
+                            **_DETACH)
+
+
+def linux_command(path):
+    """Commande à copier dans un terminal quand la demande de mot de passe n'a pas marché."""
+    import shlex
+    return f"sudo apt install {shlex.quote(str(path))}"
+
+
+def _linux_update(window, accepted, failed):
+    """Demande le mot de passe pendant que 4tafy est ouvert. accepted() : on peut fermer, l'installation attend ;
+    failed(chemin du paquet) : refusé ou impossible, 4tafy reste ouvert."""
+    global _pending_installer, _linux_running
+    from PySide6.QtCore import QTimer
+    if _linux_running:
         return
-    sh = Path(tempfile.gettempdir()) / "4tafy-maj.sh"
-    sh.write_text(_linux_script(path, sys.executable, os.getpid(), relaunch, DATA_DIR / "maj_linux.log"),
-                  encoding="utf-8")
-    subprocess.Popen(["/bin/sh", str(sh)], close_fds=True, **_DETACH)
+    path, _pending_installer = _pending_installer, None      # refusé : ne pas redemander à la fermeture
+    try:
+        proc = _linux_install(path, True)
+    except OSError:
+        proc = None
+    if proc is None:
+        return failed(path)
+    _linux_running = True
+    timer = QTimer(window, interval=250)
+
+    def poll():
+        global _linux_running
+        ended = proc.poll() is not None
+        try:
+            text = LINUX_LOG.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = ""
+        if "4TAFY-AUTORISE" in text:
+            timer.stop()
+            accepted()
+        elif ended:
+            timer.stop()
+            _linux_running = False
+            failed(path)
+
+    timer.timeout.connect(poll)
+    timer.start()
 
 
 def install_on_exit():
@@ -338,9 +412,32 @@ def install_on_exit():
             pass
 
 
-def restart(window):
+def tried_recently(settings, commit):
+    """Cette version a déjà été tentée il y a moins d'un jour, et elle n'est pas installée : on ne recommence pas
+    tout seul (sinon 4tafy se fermerait et se relancerait en boucle)."""
+    t = settings["update_tried"] or {}
+    return t.get("tag") == commit.get("tag") and time.time() - (t.get("at") or 0) < 86400
+
+
+def remember_try(settings, commit):
+    settings["update_tried"] = {"tag": commit.get("tag"), "at": int(time.time())}
+    settings.save()
+
+
+def restart(window, failed=None):
     """Relance 4tafy (même Python, même script) puis ferme celui-ci.
     Version .exe : lance l'installateur de la nouvelle version (qui relance 4tafy à la fin), ou 4tafy.exe."""
+    from .frozen import FROZEN
+    if FROZEN and _pending_installer and sys.platform != "win32":
+        def refused(path):
+            window.update_refused(path)
+            if failed:
+                failed()
+        return _linux_update(window, lambda: _quit_for_restart(window), refused)
+    _quit_for_restart(window)
+
+
+def _quit_for_restart(window):
     from .frozen import FROZEN
     from PySide6.QtWidgets import QApplication
     from .app import release_instance_lock
@@ -351,7 +448,9 @@ def restart(window):
     env = dict(os.environ, FOURTAFY_RESTARTED="1")   # le nouveau attend que celui-ci soit fermé
     close = getattr(window, "quit_app", window.close)   # vraiment quitter (pas juste cacher près de l'horloge)
     if FROZEN:
-        if _pending_installer:
+        if _linux_running:
+            pass                    # l'installation attend cette fermeture, puis relance 4tafy
+        elif _pending_installer:
             _launch_installer(relaunch=True)
         else:
             subprocess.Popen([sys.executable], close_fds=True, env=env, **_DETACH)
@@ -471,8 +570,20 @@ class Updater(QObject):
             try:
                 import tempfile
                 from .frozen import download_file
-                dest = Path(tempfile.gettempdir()) / Path(urllib.parse.urlparse(url).path).name
-                download_file(url, dest)
+                check = r["commit"].get("check")
+                folder = Path(tempfile.gettempdir())
+                if sys.platform != "win32":     # dossier à soi : gardé si le mot de passe est refusé
+                    folder = DATA_DIR / "maj"
+                    folder.mkdir(parents=True, exist_ok=True)
+                dest = folder / Path(urllib.parse.urlparse(url).path).name
+                if not file_ok(dest, check):
+                    if sys.platform != "win32":
+                        for old in folder.glob("4tafy_*.deb*"):
+                            old.unlink(missing_ok=True)
+                    download_file(url, dest)
+                    if check and not file_ok(dest, check):
+                        dest.unlink(missing_ok=True)
+                        raise OSError("fichier incomplet")
                 _pending_installer = dest
                 self.applied.emit({"ok": True, "backup": "", "frozen": True,
                                    "msg": "Nouvelle version téléchargée : installation…"})

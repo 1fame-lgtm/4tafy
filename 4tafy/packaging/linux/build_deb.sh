@@ -33,6 +33,12 @@ app = QApplication([])
 from fourtafy import graphics
 graphics.app_icon().pixmap(256, 256).save(sys.argv[1], "PNG")
 PY
+# mise à jour automatique : l'aide lancée en administrateur, et le texte de la fenêtre de mot de passe
+mkdir -p "$PKG/usr/lib/4tafy" "$PKG/usr/share/polkit-1/actions"
+tr -d '\r' < packaging/linux/installer-maj > "$PKG/usr/lib/4tafy/installer-maj"
+chmod 755 "$PKG/usr/lib/4tafy/installer-maj"
+tr -d '\r' < packaging/linux/app.fourtafy.maj.policy > "$PKG/usr/share/polkit-1/actions/app.fourtafy.maj.policy"
+chmod 644 "$PKG/usr/share/polkit-1/actions/app.fourtafy.maj.policy"
 cat > "$PKG/usr/share/applications/4tafy.desktop" <<DESK
 [Desktop Entry]
 Type=Application
@@ -52,6 +58,7 @@ Architecture: amd64
 Maintainer: 4tafy <1fame-lgtm@users.noreply.github.com>
 Installed-Size: $SIZE
 Depends: libc6 (>= 2.35), libegl1, libgl1, libxkbcommon-x11-0, libxcb-cursor0, libpulse0, libfontconfig1, libdbus-1-3, libva2, libva-drm2, libva-x11-2, libvdpau1, libasound2 | libasound2t64, libxrandr2
+Recommends: pkexec | policykit-1
 Section: sound
 Priority: optional
 Homepage: https://4tafy.1fame.workers.dev

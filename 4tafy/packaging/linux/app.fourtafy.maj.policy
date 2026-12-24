@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>4tafy</vendor>
+  <vendor_url>https://4tafy.1fame.workers.dev</vendor_url>
+  <action id="app.fourtafy.maj">
+    <description>Install a 4tafy update</description>
+    <description xml:lang="fr">Installer une mise à jour de 4tafy</description>
+    <message>Enter your password to install the new version of 4tafy</message>
+    <message xml:lang="fr">Entre ton mot de passe pour installer la nouvelle version de 4tafy</message>
+    <icon_name>4tafy</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/4tafy/installer-maj</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,21 @@
+#!/bin/sh
+# Installe la mise à jour de 4tafy. Lancé en administrateur par pkexec (fourtafy/updater.py) :
+#   installer-maj <paquet .deb> <numéro du 4tafy ouvert>
+deb=$1
+pid=$2
+case "$pid" in ''|*[!0-9]*) echo "numéro de processus invalide"; exit 2;; esac
+if [ "$(dpkg-deb -f "$deb" Package 2>/dev/null)" != 4tafy ]; then
+  echo "ce fichier n'est pas un paquet 4tafy"
+  exit 3
+fi
+echo 4TAFY-AUTORISE
+
+# 4tafy se ferme dès qu'il lit cette ligne ; bloqué plus de 30 s, il est arrêté
+ouvert() { [ "$(readlink "/proc/$pid/exe" 2>/dev/null)" = /opt/4tafy/4tafy ]; }
+n=0
+while ouvert && [ $n -lt 60 ]; do sleep 0.5; n=$((n + 1)); done
+ouvert && kill -9 "$pid"
+
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
+# une autre installation en cours (mises à jour du système) : on attend son tour
+exec apt-get install -y --allow-downgrades -o DPkg::Lock::Timeout=300 -o Dpkg::Use-Pty=0 "$deb"

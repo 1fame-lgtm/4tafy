@@ -1611,6 +1611,12 @@ class MainWindow(QMainWindow):
             self._apply_on_exit = True
             self.toast(f"4tafy {self._update_label} est prêt : il s'installera quand tu fermeras l'appli")
             return
+        if r.get("frozen"):
+            from .updater import remember_try, tried_recently
+            if tried_recently(self.settings, c):    # refusée ou ratée : pas de nouvel essai tout seul avant demain
+                self.toast(f"4tafy {self._update_label} est disponible : Paramètres → Mises à jour")
+                return
+            remember_try(self.settings, c)
         self.toast(f"Mise à jour de 4tafy vers la version {self._update_label}…")
         self._updater.update()
 
@@ -1628,8 +1634,52 @@ class MainWindow(QMainWindow):
                        else f"4tafy {label} installé : les nouveautés seront là au prochain lancement")
             return
         from .updater import restart
-        self.toast(f"4tafy {label} installé : redémarrage…")
+        if res.get("frozen") and sys.platform != "win32":
+            self.toast(f"Entre ton mot de passe Linux pour installer 4tafy {label}")
+        else:
+            self.toast(f"4tafy {label} installé : redémarrage…")
         QTimer.singleShot(1500, lambda: restart(self))
+
+    def update_refused(self, path):
+        """Linux : mot de passe annulé, ou système qui ne sait pas le demander. 4tafy reste ouvert et donne la
+        commande à lancer soi-même."""
+        from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QLayout, QLineEdit, QPushButton, QVBoxLayout
+        from .updater import linux_command
+        d = QDialog(self)
+        d.setAttribute(Qt.WA_DeleteOnClose)
+        d.setWindowTitle("Mise à jour de 4tafy")
+        root = QVBoxLayout(d)
+        root.setSizeConstraint(QLayout.SetMinimumSize)
+        root.setContentsMargins(24, 22, 24, 18)
+        root.setSpacing(12)
+        h = QLabel("Mise à jour pas encore installée")
+        h.setObjectName("h2")
+        root.addWidget(h)
+        sub = QLabel("Linux n'a pas reçu ton mot de passe. Tu peux réessayer dans Paramètres → Mises à jour, ou "
+                     "fermer 4tafy et lancer cette commande dans un terminal :")
+        sub.setObjectName("sub")
+        sub.setWordWrap(True)
+        sub.setFixedWidth(512)
+        root.addWidget(sub)
+        row = QHBoxLayout()
+        field = QLineEdit(linux_command(path))
+        field.setReadOnly(True)
+        field.setCursorPosition(0)
+        row.addWidget(field, 1)
+        copy = QPushButton("Copier")
+        copy.setObjectName("accent")
+        copy.setCursor(Qt.PointingHandCursor)
+        copy.clicked.connect(lambda: (QApplication.clipboard().setText(field.text()), copy.setText("Copié")))
+        row.addWidget(copy)
+        root.addLayout(row)
+        foot = QHBoxLayout()
+        foot.addStretch()
+        ok = QPushButton("Fermer")
+        ok.setObjectName("dlg")
+        ok.clicked.connect(d.accept)
+        foot.addWidget(ok)
+        root.addLayout(foot)
+        d.open()
 
     def _resume_session(self):
         """Au lancement : reprendre où on s'était arrêté (Paramètres → Lecture), en pause."""

@@ -355,6 +355,15 @@ EN = {
     "F:4tafy {} installé : les nouveautés seront là au prochain lancement": "4tafy {} installed: the new features will be there next launch",
     "F:4tafy {} installé : redémarrage…": "4tafy {} installed: restarting…",
     "F:Version {} téléchargée : elle s'installera quand tu fermeras 4tafy": "Version {} downloaded: it will install when you close 4tafy",
+    "F:4tafy {} est disponible : Paramètres → Mises à jour": "4tafy {} is available: Settings → Updates",
+    "F:Entre ton mot de passe Linux pour installer 4tafy {}": "Enter your Linux password to install 4tafy {}",
+    "Entre ton mot de passe Linux pour installer la mise à jour.": "Enter your Linux password to install the update.",
+    "Mise à jour pas encore installée.": "Update not installed yet.",
+    "Mise à jour pas encore installée": "Update not installed yet", "Mise à jour de 4tafy": "4tafy update", "Copier": "Copy", "Copié": "Copied",
+    "Linux n'a pas reçu ton mot de passe. Tu peux réessayer dans Paramètres → Mises à jour, ou fermer 4tafy et "
+    "lancer cette commande dans un terminal :":
+        "Linux didn't get your password. You can try again in Settings → Updates, or close 4tafy and run this "
+        "command in a terminal:",
     "F:Mise à jour de 4tafy vers la version {}…": "Updating 4tafy to version {}…",
     "F:Thème « {} » appliqué": "Theme “{}” applied", "F:{} thème(s) ajouté(s) à « Mes thèmes »": "{} theme(s) added to “My themes”",
     "F:Thème invalide : {}": "Invalid theme: {}", "F:\nPack : {}": "\nPack: {}",
@@ -1984,6 +1993,16 @@ EN.update({"Garder": "Keep", "illisible": "unreadable", "F:{} passage(s)": "{} s
            "aucune correspondance sûre": "no reliable match"})
 
 EN.update({
+    "Partage depuis l'iPhone": "Share from the iPhone",
+    "Dans l'app iPhone, le menu d'une playlist a maintenant « Partager » : tes sons partent sur le site 4tafy et "
+    "tu envoies le lien à qui tu veux.":
+        "In the iPhone app, a playlist's menu now has \"Share\": your songs go to the 4tafy website and you send the "
+        "link to anyone you like.",
+    "Mise à jour sur Linux": "Updates on Linux",
+    "Le mot de passe est demandé pendant que 4tafy est ouvert. Si tu annules, 4tafy reste ouvert et te donne la "
+    "commande à lancer, au lieu de redémarrer en boucle.":
+        "The password is asked while 4tafy is open. If you cancel, 4tafy stays open and gives you the command to run, "
+        "instead of restarting over and over.",
     "La page Paroles, refaite": "The Lyrics page, redone",
     "Grande pochette, fond aux couleurs du son, mots qui s'allument un par un, plein écran avec F11, taille du texte au "
     "choix. Tu peux coller tes paroles et les caler sur la musique.":

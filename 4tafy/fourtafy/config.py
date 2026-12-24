@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "4tafy"
-VERSION = "1.36"   # affichage seulement : les mises à jour se basent sur les releases GitHub
+VERSION = "1.37"   # affichage seulement : les mises à jour se basent sur les releases GitHub
 # Application Discord « 4tafy » (discord.com/developers/applications) : identifiant public, pas un secret.
 # Vide = pas d'activité Discord.
 DISCORD_APP_ID = "1580663957780176938"
@@ -98,6 +98,7 @@ DEFAULT_SETTINGS = {
     "news_seen": "",          # dernière version dont on a ouvert les Nouveautés (sinon : point sur le bouton)
     "audio_device": "",       # sortie du son ("" = sortie par défaut de Windows)
     "pause_unplug": True,     # pause quand la sortie utilisée est débranchée (casque…)
+    "update_tried": {},       # dernière mise à jour tentée {tag, at} : jamais deux fois de suite toute seule
     "check_updates": True,    # chercher une mise à jour de 4tafy (GitHub) au démarrage
     "skip_update": "",        # version (commit) que l'utilisateur a choisi d'ignorer
     "discover": True,         # fin de playlist → sons similaires qu'on n'a pas encore (Découvertes)
