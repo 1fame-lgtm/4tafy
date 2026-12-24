@@ -177,6 +177,9 @@ final class FourtafyAudioPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       applyEffects(a); result(nil)
     case "nowPlaying":
       setNowPlaying(a); result(nil)
+    case "keepAwake":   // l'écran ne se verrouille pas pendant l'envoi d'une playlist
+      UIApplication.shared.isIdleTimerDisabled = a["on"] as? Bool ?? false
+      result(nil)
     case "position":
       result(position())
     default:

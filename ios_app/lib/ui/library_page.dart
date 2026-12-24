@@ -10,6 +10,7 @@ import '../core/library.dart';
 import '../core/norm.dart';
 import 'add_menu.dart';
 import 'artist.dart';
+import 'share_playlist.dart';
 import 'widgets.dart';
 
 class LibraryPage extends StatelessWidget {
@@ -274,6 +275,9 @@ class PlaylistPage extends StatelessWidget {
       }),
       SheetAction(Icons.file_download_outlined, tr('Importer des fichiers ici'), () => importFiles(playlistId: p.id)),
       SheetAction(Icons.queue_music_rounded, tr('Ajouter à la file d\'attente'), () => player.enqueue(p.trackIds)),
+      if (p.trackIds.isNotEmpty) SheetAction(Icons.ios_share_rounded, tr('Partager'), () => sharePlaylist(context, p)),
+      if (sharedLinkOf(p) != null)
+        SheetAction(Icons.link_off_rounded, tr('Supprimer le lien de partage'), () => deleteSharedLink(p)),
       SheetAction(Icons.delete_outline_rounded, tr('Supprimer la playlist'), () {
         final saved = Map<String, dynamic>.from(p.data)..['tracks'] = List<String>.from(p.trackIds);
         final at = library.playlists.indexOf(p);

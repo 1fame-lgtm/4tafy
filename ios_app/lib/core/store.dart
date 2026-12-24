@@ -44,6 +44,7 @@ class Settings extends ChangeNotifier {
     'clean_titles': true,
     'sleep_fade': true,
     'last_update_check': 0,
+    'online_shares': <String, dynamic>{},   // liens de partage créés ici : id de la playlist -> lien
     'spotify_id': '',       // clé Spotify de l'utilisateur (playlists de plus de 100 titres)
     'spotify_secret': '',
   };

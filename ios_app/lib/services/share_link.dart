@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../core/i18n.dart';
+import '../core/library.dart';
 
 /// Lien de partage d'une playlist (créé par 4tafy sur PC) : toute la playlist tient dans le lien.
 /// https://1fame-lgtm.github.io/4tafy/p/?s=(données) ou fourtafy://playlist?s=(données)
@@ -10,6 +11,20 @@ class SharedPlaylist {
   final String name;
   final List<SharedTrack> tracks;
   const SharedPlaylist(this.name, this.tracks);
+
+  /// Lien léger créé sur l'iPhone : mêmes données que share_link.py sur PC.
+  static String encode(String name, List<Track> tracks) {
+    String cut(String s, int n) => String.fromCharCodes(s.runes.take(n));
+    final rows = [
+      for (final t in tracks) [videoId(t), cut(t.title, 80), cut(t.artist, 60), t.duration.round()],
+    ];
+    final data = zlib.encode(utf8.encode(jsonEncode({'v': 1, 'n': cut(name, 80), 't': rows})));
+    return 'https://1fame-lgtm.github.io/4tafy/p/?s=${base64Url.encode(data).replaceAll('=', '')}';
+  }
+
+  static String videoId(Track t) =>
+      RegExp(r'(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{11})').firstMatch(t.url)?.group(1) ??
+      RegExp(r'^Youtube:([A-Za-z0-9_-]{11})$').firstMatch('${t.data['source_id'] ?? ''}')?.group(1) ?? '';
 
   static bool isShare(String text) {
     final t = text.trim();

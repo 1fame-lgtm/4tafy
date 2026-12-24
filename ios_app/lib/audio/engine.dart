@@ -16,6 +16,14 @@ class EngineEvent {
   const EngineEvent(this.type, {this.pos = 0, this.playing = false, this.cmd = '', this.msg = ''});
 }
 
+/// iPhone : garde l'écran allumé (pendant un envoi : iOS met l'app en pause quand l'écran se verrouille).
+Future<void> keepAwake(bool on) async {
+  if (!Platform.isIOS) return;
+  try {
+    await const MethodChannel('fourtafy/audio').invokeMethod<void>('keepAwake', {'on': on});
+  } catch (_) {}
+}
+
 abstract class AudioEngine {
   Stream<EngineEvent> get events;
   /// Ouvre un fichier ; renvoie sa durée (s).

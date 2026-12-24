@@ -295,6 +295,24 @@ const Map<String, String> en = {
   "Le site 4tafy a répondu une erreur (HTTP {})": "The 4tafy website returned an error (HTTP {})",
   "Site 4tafy injoignable : vérifie ta connexion internet.": "Can't reach the 4tafy website: check your internet connection.",
 
+  // 1.37 : partager une playlist depuis l'iPhone
+  "Partager": "Share",
+  "Supprimer le lien de partage": "Delete the share link",
+  "Lien supprimé": "Link deleted",
+  "Envoi annulé": "Upload cancelled",
+  "Aucun son de cette playlist n'a de fichier à envoyer.": "No song in this playlist has a file to upload.",
+  "Création du lien…": "Creating the link…",
+  "Partager « {} »": "Share \"{}\"",
+  "{} son envoyé sur {}": "{} song uploaded of {}",
+  "{} sons envoyés sur {}": "{} songs uploaded of {}",
+  "Garde 4tafy ouvert pendant l'envoi. Le lien marche 7 jours.":
+      "Keep 4tafy open during the upload. The link works for 7 days.",
+  "Playlist trop grosse pour envoyer les sons ({} Mo, 300 au plus). Le lien contiendra la liste : 4tafy retrouvera les sons.":
+      "This playlist is too big to upload the songs ({} MB, 300 at most). The link will contain the list: 4tafy will find the songs again.",
+  "Envoyer la liste": "Send the list",
+  "Fermer": "Close",
+  "Trop de partages d'un coup, réessaie dans une heure.": "Too many shares at once, try again in an hour.",
+
   // 1.13 : ajouter de la musique, recevoir du PC, clé Spotify
   "Le PC a refusé le fichier (HTTP {})": "The PC refused the file (HTTP {})",
   "{} sons Spotify en cours d'ajout. Spotify ne montre que les 100 premiers : ajoute ta clé Spotify dans les Réglages pour avoir toute la playlist.":
