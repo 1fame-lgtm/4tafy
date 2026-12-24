@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.37.0",
+          "buildVersion": "39",
+          "date": "2026-12-24T17:44:05Z",
+          "localizedDescription": "## 4tafy 1.37\n\n**Partager une playlist depuis l'iPhone**\n- Dans l'app iPhone, le menu « ... » d'une playlist a maintenant « Partager » : tes sons partent sur le site 4tafy, et tu envoies le lien à qui tu veux.\n- Le lien marche 7 jours, et tu peux le supprimer avant. Au-delà de 300 Mo, il contient la liste des sons et 4tafy les retrouve.\n- Garde 4tafy ouvert pendant l'envoi.\n\n**Mise à jour sur Linux**\n- Le mot de passe est demandé pendant que 4tafy est ouvert. Si tu annules, 4tafy reste ouvert et te donne la commande à lancer, au lieu de redémarrer en boucle.\n- Si une autre installation est en cours sur le système, la mise à jour attend son tour.\n\n**Installation Windows** : télécharge `4tafy-Setup-1.37.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.\n**Linux** : `4tafy_1.37_amd64.deb` (Debian 12+, Ubuntu 22.04+) est ajouté à cette page quelques minutes après la publication. Depuis la 1.34 ou la 1.35, installe-le une fois à la main : `sudo apt install ./4tafy_1.37_amd64.deb`.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.37/4tafy.ipa",
+          "size": 9438629,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.36.0",
           "buildVersion": "37",
           "date": "2026-12-22T13:34:36Z",
@@ -98,26 +107,17 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.28/4tafy.ipa",
           "size": 9804324,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.27.0",
-          "buildVersion": "26",
-          "date": "2026-12-17T22:18:09Z",
-          "localizedDescription": "## 4tafy 1.27\n\n**PC : Liquid Glass refait**\n- Le thème « Liquid Glass » (Personnaliser > Thèmes) suit maintenant le modèle : fond sombre uni, petits boutons ronds en verre, recherche en pilule.\n- Le lecteur devient une capsule de verre qui flotte en bas de la fenêtre, avec une ombre douce. Le contenu garde une marge : rien n'est caché.\n- Si tu avais déjà le Liquid Glass de la 1.26, reclique dessus pour avoir le nouveau. Choisir un autre thème remet la barre normale.\n\n**PC : paroles corrigées**\n- Plus de rectangles plus clairs ou plus foncés dans le fond quand la pochette change.\n- Plus de boîte grise autour des mots chantés quand une ligne tient sur deux rangées.\n- Plus de contour de couleur autour de la pochette : seulement des barres blanches quand le son joue.\n\n**iPhone** : rien ne change.\n\n**Installation** : télécharge `4tafy-Setup-1.27.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.27/4tafy.ipa",
-          "size": 9801994,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.36.0",
-      "versionDate": "2026-12-22T13:34:36Z",
-      "versionDescription": "## 4tafy 1.36\n\n**La page Paroles, refaite**\n- Grande pochette, fond aux couleurs du son, mots qui s'allument un par un, plein écran avec F11 et trois tailles de texte.\n- Colle tes propres paroles, puis cale-les sur la musique avec la barre Espace. Le décalage va maintenant dans le bon sens.\n\n**Tous les effets revus**\n- Un seul interrupteur par effet, directement sur sa carte (avant, un effet pouvait être « Activé » sans rien faire).\n- **Mode DJ** : refait. Il marche avec l'égaliseur, le mode scène et la vitesse, saute les blancs et fait passer les basses d'un titre à l'autre.\n- **Karaoké en direct** : la batterie et la basse restent, tu peux garder un peu de voix pour te guider et changer la tonalité.\n- **Retour Discord** : volume régulier d'un titre à l'autre, sans coupure.\n- **Minuteur** : « à la fin du titre » s'arrête vraiment là. **Réveil** : sonne même si le PC sortait de veille, et te laisse la main dès que tu touches au volume.\n- **Studio** : vitesse et tonalité plus propres, vraie rotation 8D, basses plus nettes, voix mieux séparée. L'export OGG d'un son de durée normale ne fait plus planter 4tafy.\n- **Pochettes HD et infos** : cherche sur iTunes puis sur Deezer. **Doublons** : tu coches ce qui part. **Analyse de qualité** : repère le vrai débit.\n- La sortie haute qualité s'active enfin pour tout le monde (elle utilise un peu plus de mémoire ; elle se coupe dans Paramètres).\n\n**Corrections**\n- Erreur interne à chaque changement de son dans la 1.35.\n- Lecteur du bas :",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.36/4tafy.ipa",
-      "size": 9417302
+      "version": "1.37.0",
+      "versionDate": "2026-12-24T17:44:05Z",
+      "versionDescription": "## 4tafy 1.37\n\n**Partager une playlist depuis l'iPhone**\n- Dans l'app iPhone, le menu « ... » d'une playlist a maintenant « Partager » : tes sons partent sur le site 4tafy, et tu envoies le lien à qui tu veux.\n- Le lien marche 7 jours, et tu peux le supprimer avant. Au-delà de 300 Mo, il contient la liste des sons et 4tafy les retrouve.\n- Garde 4tafy ouvert pendant l'envoi.\n\n**Mise à jour sur Linux**\n- Le mot de passe est demandé pendant que 4tafy est ouvert. Si tu annules, 4tafy reste ouvert et te donne la commande à lancer, au lieu de redémarrer en boucle.\n- Si une autre installation est en cours sur le système, la mise à jour attend son tour.\n\n**Installation Windows** : télécharge `4tafy-Setup-1.37.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.\n**Linux** : `4tafy_1.37_amd64.deb` (Debian 12+, Ubuntu 22.04+) est ajouté à cette page quelques minutes après la publication. Depuis la 1.34 ou la 1.35, installe-le une fois à la main : `sudo apt install ./4tafy_1.37_amd64.deb`.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.37/4tafy.ipa",
+      "size": 9438629
     }
   ],
   "news": []
