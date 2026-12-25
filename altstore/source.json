@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.39.0",
+          "buildVersion": "42",
+          "date": "2026-12-25T20:10:51Z",
+          "localizedDescription": "## 4tafy 1.39\n\n**L'accueil prend les couleurs du son (PC)**\n- Le son en cours en grand, avec ses paroles et la suite ; un vinyle sort de la pochette et tourne pendant la lecture. « Reprendre » relance le son là où tu l'avais laissé.\n- Mur de pochettes : ta bibliothèque rangée par couleur, par écoutes ou par date.\n- Mode ambiance après deux minutes sans rien toucher, ou tout de suite avec Ctrl+Maj+A.\n- File d'attente en carrousel, vraie page artiste avec ses albums, playlists qui s'ouvrent en éventail, cartes qui se penchent sous la souris, barre de lecture qui ondule.\n- Ctrl+K : titres, artistes, playlists et paroles au même endroit.\n- Pastille en haut de l'écran quand 4tafy est réduit, avec pause et suivant.\n- Tout se coupe un par un dans Paramètres, « Animations et raccourcis ».\n- Le choix du profil s'enchaîne avec l'ouverture de 4tafy, sans fermer de fenêtre.\n\n**L'app iPhone refaite**\n- Lecteur et mini-lecteur aux couleurs de la pochette ; glisse les pochettes pour changer de son.\n- Nouvel accueil, playlists en grille, mur de pochettes, pages playlist et artiste avec un en-tête qui se replie, recherche par genre.\n- Barre du bas flottante, paroles plus grandes, animations coupées si l'iPhone demande de les réduire.\n\n**Imports**\n- Environ 30 % de demandes en moins à YouTube par titre. Si YouTube demande de ralentir, 4tafy cherche sur SoundCloud, seulement si le titre, l'artiste et la durée correspondent.\n\n**Installation Windows** : télécharge `4tafy-Setup-1.39.exe`. Si 4tafy",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.39/4tafy.ipa",
+          "size": 9507077,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.38.0",
           "buildVersion": "40",
           "date": "2026-12-25T02:27:41Z",
@@ -98,26 +107,17 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.30/4tafy.ipa",
           "size": 9804327,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.29.0",
-          "buildVersion": "29",
-          "date": "2026-12-19T15:53:39Z",
-          "localizedDescription": "## 4tafy 1.29\n\n**Plus de thèmes**\n- Dans Personnaliser → Mes thèmes, « Découvrir plus de thèmes » ouvre la page des packs sur le site : https://4tafy.1fame.workers.dev/themes (34 thèmes, un aperçu de chacun).\n- « Importer un thème… » prend maintenant le .zip d'un pack tel quel, sans le décompresser.\n\n**Besoin d'aide ?**\n- Nouveau dans le menu de l'engrenage : il ouvre la page d'aide du site (https://4tafy.1fame.workers.dev/support), avec les questions les plus courantes.\n\n**Installation** : télécharge `4tafy-Setup-1.29.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.29/4tafy.ipa",
-          "size": 9804325,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.38.0",
-      "versionDate": "2026-12-25T02:27:41Z",
-      "versionDescription": "## 4tafy 1.38\n\n**4tafy web : écouter une playlist sans rien installer**\n- Les liens de partage ouvrent maintenant un vrai lecteur dans le navigateur : https://4tafy-web.1fame.workers.dev\n- Playlist, aléatoire, répétition, recherche, paroles et téléchargement, sur téléphone comme sur PC, en français et en anglais.\n- Le lien marche toujours 7 jours.\n\n**« Qui écoute ? »**\n- À l'ouverture, 4tafy demande qui écoute, avec une petite animation : choisis ton profil, ou ajoutes-en un.\n- Pour ne plus le voir, ouvre ton profil et coupe « Demander qui écoute au démarrage ».\n\n**Installation Windows** : télécharge `4tafy-Setup-1.38.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.\n**Linux** : `4tafy_1.38_amd64.deb` (Debian 12+, Ubuntu 22.04+) est ajouté à cette page quelques minutes après la publication. Depuis la 1.34 ou la 1.35, installe-le une fois à la main : `sudo apt install ./4tafy_1.38_amd64.deb`.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.38/4tafy.ipa",
-      "size": 9438629
+      "version": "1.39.0",
+      "versionDate": "2026-12-25T20:10:51Z",
+      "versionDescription": "## 4tafy 1.39\n\n**L'accueil prend les couleurs du son (PC)**\n- Le son en cours en grand, avec ses paroles et la suite ; un vinyle sort de la pochette et tourne pendant la lecture. « Reprendre » relance le son là où tu l'avais laissé.\n- Mur de pochettes : ta bibliothèque rangée par couleur, par écoutes ou par date.\n- Mode ambiance après deux minutes sans rien toucher, ou tout de suite avec Ctrl+Maj+A.\n- File d'attente en carrousel, vraie page artiste avec ses albums, playlists qui s'ouvrent en éventail, cartes qui se penchent sous la souris, barre de lecture qui ondule.\n- Ctrl+K : titres, artistes, playlists et paroles au même endroit.\n- Pastille en haut de l'écran quand 4tafy est réduit, avec pause et suivant.\n- Tout se coupe un par un dans Paramètres, « Animations et raccourcis ».\n- Le choix du profil s'enchaîne avec l'ouverture de 4tafy, sans fermer de fenêtre.\n\n**L'app iPhone refaite**\n- Lecteur et mini-lecteur aux couleurs de la pochette ; glisse les pochettes pour changer de son.\n- Nouvel accueil, playlists en grille, mur de pochettes, pages playlist et artiste avec un en-tête qui se replie, recherche par genre.\n- Barre du bas flottante, paroles plus grandes, animations coupées si l'iPhone demande de les réduire.\n\n**Imports**\n- Environ 30 % de demandes en moins à YouTube par titre. Si YouTube demande de ralentir, 4tafy cherche sur SoundCloud, seulement si le titre, l'artiste et la durée correspondent.\n\n**Installation Windows** : télécharge `4tafy-Setup-1.39.exe`. Si 4tafy",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.39/4tafy.ipa",
+      "size": 9507077
     }
   ],
   "news": []
