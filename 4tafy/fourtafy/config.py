@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "4tafy"
-VERSION = "1.37"   # affichage seulement : les mises à jour se basent sur les releases GitHub
+VERSION = "1.38"   # affichage seulement : les mises à jour se basent sur les releases GitHub
 # Application Discord « 4tafy » (discord.com/developers/applications) : identifiant public, pas un secret.
 # Vide = pas d'activité Discord.
 DISCORD_APP_ID = "1580663957780176938"

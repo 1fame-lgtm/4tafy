@@ -1,4 +1,6 @@
-// Site 4tafy : page d'accueil (fichiers statiques de public/) + partage de sons en ligne.
+// Site 4tafy : le même code sert deux adresses, avec le même stockage :
+//   - 4tafy (wrangler.jsonc)          page d'accueil (public/) + envoi des partages depuis les applis
+//   - 4tafy-web (wrangler.web.jsonc)  version web (web/) : écouter les playlists partagées dans le navigateur
 //
 // Partage (4tafy sur PC -> n'importe qui, sans être sur le même Wi-Fi) :
 //   POST   /api/shares                         crée un partage  -> { code, token, url, app, expires }
@@ -8,7 +10,7 @@
 //   DELETE /api/shares/<code>                  supprime le partage tout de suite
 //   (écriture : en-tête « Authorization: Bearer <token> », jeton donné à la création, gardé haché)
 // Lecture (navigateur ou 4tafy iPhone, mêmes adresses que le serveur du PC) :
-//   GET /s/<code>                 page du partage (écouter, télécharger, ouvrir dans 4tafy)
+//   GET /s/<code>                 version web, ouverte sur ce partage (l'adresse du site principal y renvoie)
 //   GET /s/<code>/manifest        playlists et sons
 //   GET /s/<code>/<kind>/<id>     fichier (Range accepté : lecture et avance rapide dans le navigateur)
 // Divers : GET /api/latest -> dernière version publiée sur GitHub (pour les boutons de téléchargement).
@@ -61,12 +63,8 @@ async function route(request, env, ctx) {
     const code = parts[1] || "";
     if (!CODE_RE.test(code)) return notFound(request, env);
     if (parts.length === 2) {
-      // la page est la même pour tous les partages : elle lit le manifeste elle-même
-      const page = await env.ASSETS.fetch(new Request(new URL("/share", url), request));
-      const h = new Headers(page.headers);
-      h.set("Cache-Control", "no-store");
-      h.set("X-Robots-Tag", "noindex");
-      return new Response(page.body, { status: page.status, headers: h });
+      if (env.WEB) return webPage(request, env, url, code);
+      return Response.redirect(`${env.WEB_ORIGIN}/s/${code}${url.search}`, 302);     // liens d'avant la version web
     }
     if (parts.length === 3 && parts[2] === "manifest") return getManifest(env, code);
     if (parts.length === 4 && KINDS.has(parts[2]) && ID_RE.test(parts[3]))
@@ -97,7 +95,7 @@ async function createShare(request, env, url) {
     expires: now + days * 86400000, bytes, done: false,
   };
   await env.SHARES.put(`s:${code}`, JSON.stringify(meta), { expirationTtl: days * 86400 + 3600 });
-  const base = `${url.origin}/s/${code}`;
+  const base = `${env.WEB_ORIGIN || url.origin}/s/${code}`;      // le lien ouvre la version web
   return json({
     code, token, expires: meta.expires, url: base, chunk: CHUNK,
     app: `fourtafy://recevoir?u=${encodeURIComponent(base)}&k=${code}`,
@@ -177,6 +175,45 @@ async function allowCreate(request) {
   await cache.put(key, new Response(String(n + 1), { headers: { "Cache-Control": "max-age=3600" } }));
   return true;
 }
+
+// ============================================================================================ version web
+// Même page pour tous les partages ; le worker y écrit seulement le titre et la pochette, pour que l'aperçu du lien
+// (WhatsApp, Discord, Messages…) montre la playlist.
+async function webPage(request, env, url, code) {
+  const [page, raw] = await Promise.all([
+    env.ASSETS.fetch(new Request(new URL("/", url))), env.SHARES.get(`m:${code}`).catch(() => null),
+  ]);
+  let html = await page.text();
+  let m = null;
+  try { m = JSON.parse(raw); } catch { /* sans aperçu */ }
+  const pls = m?.playlists || [];
+  const pl = pls[clampInt(url.searchParams.get("p"), 0, Math.max(0, pls.length - 1), 0)];
+  if (pl) {
+    const ids = (pl.tracks || []).filter((id) => m.tracks[id]);
+    const first = ids.find((id) => m.tracks[id].cover);
+    const cover = pl.cover ? `plcover/${encodeURIComponent(pl.id)}` : first ? `cover/${encodeURIComponent(first)}` : "";
+    const name = escHtml(String(pl.name || "Playlist").slice(0, 120));
+    const text = `${ids.length} ${ids.length > 1 ? "sons" : "son"} à écouter dans le navigateur, avec 4tafy.`;
+    const head = `<title>${name} · 4tafy</title>
+<meta name="description" content="${text}">
+<meta property="og:site_name" content="4tafy">
+<meta property="og:type" content="music.playlist">
+<meta property="og:title" content="${name}">
+<meta property="og:description" content="${text}">
+<meta property="og:url" content="${url.origin}/s/${code}">
+<meta name="twitter:card" content="summary">${cover ? `
+<meta property="og:image" content="${url.origin}/s/${code}/${cover}">` : ""}`;
+    html = html.replace(/<!--tete-->[\s\S]*<!--\/tete-->/, () => head);
+  }
+  const h = new Headers(page.headers);
+  for (const k of ["ETag", "Last-Modified", "Content-Length"]) h.delete(k);
+  h.set("Content-Type", "text/html; charset=utf-8");
+  h.set("Cache-Control", "no-store");
+  h.set("X-Robots-Tag", "noindex");
+  return new Response(request.method === "HEAD" ? null : html, { status: 200, headers: h });
+}
+
+const escHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // ============================================================================================ partage : lecture
 async function getManifest(env, code) {
@@ -318,6 +355,7 @@ async function latest(env, ctx) {
 
 // ============================================================================================ outils
 async function notFound(request, env) {
+  if (env.WEB) return Response.redirect(new URL("/", request.url).href, 302);
   const r = await env.ASSETS.fetch(new Request(new URL("/404", request.url), request));
   return new Response(r.body, { status: 404, headers: r.headers });
 }

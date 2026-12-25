@@ -11,6 +11,14 @@ from .themes import qcolor
 
 # version → [(icône, titre, détail)] ; la plus récente d'abord
 NEWS = [
+    ("1.38", [
+        ("phone", "4tafy web",
+         "Les liens de partage ouvrent maintenant un vrai lecteur dans le navigateur, avec les paroles : celui qui "
+         "reçoit ta playlist l'écoute tout de suite, sans rien installer."),
+        ("person", "Qui écoute ?",
+         "À l'ouverture, 4tafy demande qui écoute : choisis ton profil ou ajoutes-en un. Pour ne plus le voir, ouvre "
+         "ton profil et coupe « Demander qui écoute au démarrage »."),
+    ]),
     ("1.37", [
         ("phone", "Partage depuis l'iPhone",
          "Dans l'app iPhone, le menu d'une playlist a maintenant « Partager » : tes sons partent sur le site 4tafy et "

@@ -1,0 +1,19 @@
+// 4tafy web : écouter les playlists partagées dans le navigateur. Même code et même stockage que le site (wrangler.jsonc),
+// autres pages (web/). Mise en ligne : npx wrangler deploy -c wrangler.web.jsonc
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "4tafy-web",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+  "assets": { "directory": "./web", "binding": "ASSETS", "run_worker_first": ["/api/*", "/s/*"] },
+  "kv_namespaces": [{ "binding": "SHARES", "id": "c0289987e9964e51a08f004d135cb5ad" }],
+  "vars": {
+    "WEB": "1",
+    "WEB_ORIGIN": "https://4tafy-web.1fame.workers.dev",
+    "SHARE_DAYS": "7",
+    "MAX_SHARE_MB": "300",
+    "GITHUB_REPO": "1fame-lgtm/4tafy"
+  },
+  "observability": { "enabled": true }
+}

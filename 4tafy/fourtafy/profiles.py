@@ -5,7 +5,7 @@ bilan et ses réglages. Les fichiers de musique et les pochettes restent communs
 - profil « main » (le premier, celui d'avant les profils) : ses fichiers restent à la racine de DATA_DIR, rien ne bouge
 - autres profils : DATA_DIR/profiles/<id>/ (settings.json, me.json, stats.json, mixes.json, releases.json, photo.png)
 - « shared » : les sons importés sont visibles par tous les profils (sinon chacun ne voit que les siens)
-- « ask » : l'écran « Qui écoute ? » s'ouvre au démarrage quand il y a au moins deux profils
+- « ask » : l'écran « Qui écoute ? » s'ouvre à chaque démarrage (même avec un seul profil : on peut en ajouter un)
 """
 import json
 import os
@@ -78,11 +78,10 @@ def startup_profile():
 
 
 def should_ask():
-    """« Qui écoute ? » au démarrage : au moins deux profils, l'option active, et pas une relance de 4tafy."""
+    """« Qui écoute ? » au démarrage : option active, et pas une relance de 4tafy."""
     if os.environ.get("FOURTAFY_SELFTEST") or os.environ.get("FOURTAFY_RESTARTED"):
         return False
-    d = load()
-    return d["ask"] and len(d["profiles"]) >= 2
+    return bool(load()["ask"])
 
 
 def set_current(pid):

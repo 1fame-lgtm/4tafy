@@ -1993,6 +1993,15 @@ EN.update({"Garder": "Keep", "illisible": "unreadable", "F:{} passage(s)": "{} s
            "aucune correspondance sûre": "no reliable match"})
 
 EN.update({
+    "4tafy web": "4tafy web",
+    "Les liens de partage ouvrent maintenant un vrai lecteur dans le navigateur, avec les paroles : celui qui "
+    "reçoit ta playlist l'écoute tout de suite, sans rien installer.":
+        "Share links now open a real player in the browser, with lyrics: whoever gets your playlist can listen right "
+        "away, with nothing to install.",
+    "À l'ouverture, 4tafy demande qui écoute : choisis ton profil ou ajoutes-en un. Pour ne plus le voir, ouvre "
+    "ton profil et coupe « Demander qui écoute au démarrage ».":
+        "When it opens, 4tafy asks who's listening: pick your profile or add one. To stop seeing it, open your profile "
+        "and turn off “Ask who's listening at startup”.",
     "Partage depuis l'iPhone": "Share from the iPhone",
     "Dans l'app iPhone, le menu d'une playlist a maintenant « Partager » : tes sons partent sur le site 4tafy et "
     "tu envoies le lien à qui tu veux.":

@@ -1,8 +1,11 @@
 """Écrans des profils d'écoute : « Qui écoute ? » (au démarrage), fiche d'un profil (nom, photo, options) et menu
 du rond de profil (barre d'icônes de gauche)."""
-from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QVariantAnimation, Signal
+import math
+import time
+
+from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QRadialGradient
-from PySide6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
+from PySide6.QtWidgets import (QDialog, QFileDialog, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
                                QVBoxLayout, QWidget)
 
 from . import profiles
@@ -78,6 +81,40 @@ class _Backdrop(QWidget):
         p.end()
 
 
+class _Bars(QWidget):
+    """Les cinq barres du logo, qui bougent comme si un son passait."""
+    BARS = ((69, 382, 131), (169, 277, 236), (269, 171, 342), (369, 68, 570), (469, 382, 131))    # x, y, hauteur (sur 82)
+
+    def __init__(self, color, parent):
+        super().__init__(parent)
+        self.color = QColor(color)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self._t0 = time.monotonic()
+        self._timer = QTimer(self, interval=33)
+        self._timer.timeout.connect(self.update)
+
+    def showEvent(self, e):
+        self._timer.start()
+
+    def hideEvent(self, e):
+        self._timer.stop()
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        k = self.height() / 640
+        p.translate((self.width() - 500 * k) / 2, (self.height() - 586 * k) / 2)
+        p.scale(k, k)
+        p.setPen(Qt.NoPen)
+        p.setBrush(self.color)
+        t = time.monotonic() - self._t0
+        for i, (x, y, h) in enumerate(self.BARS):
+            f = 0.76 + 0.17 * math.sin(t * 6.3 + i * 1.9) + 0.11 * math.sin(t * 10.1 + i * 2.7)
+            hh = max(82.0, h * f)
+            p.drawRoundedRect(QRectF(x - 60, y - 60 + (h - hh) / 2, 82, hh), 41, 41)
+        p.end()
+
+
 class ProfileTile(QWidget):
     """Une photo ronde + le nom + une ligne grise. Survol : anneau blanc et léger grossissement."""
     clicked = Signal()
@@ -86,6 +123,8 @@ class ProfileTile(QWidget):
         super().__init__()
         self.p, self.sub, self.add, self.c, self.size_ = profile, sub, add, c, size
         self.edit = False
+        self.seen = 1.0            # entrée en scène : 0 (invisible, plus bas) → 1
+        self.grow = 0.0            # profil choisi : grossit un instant
         self._h = 0.0
         self.setCursor(Qt.PointingHandCursor)
         self.setFixedSize(size + 24, size + 64)
@@ -112,7 +151,10 @@ class ProfileTile(QWidget):
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        s = self.size_ * (1 + 0.04 * self._h)
+        if self.seen < 1:
+            p.setOpacity(max(0.0, self.seen))
+            p.translate(0, 26 * (1 - self.seen))
+        s = self.size_ * (1 + 0.04 * self._h + 0.1 * self.grow)
         x = (self.width() - s) / 2
         y = 12 + (self.size_ - s) / 2
         r = QRectF(x, y, s, s)
@@ -163,7 +205,7 @@ def _likes_text(pid):
 
 
 class WhoIsListening(QDialog):
-    """« Qui écoute ? » : un clic sur une photo ouvre 4tafy avec ce profil."""
+    """« Qui écoute ? » : le logo bat au milieu, monte, puis les profils apparaissent ; un clic ouvre 4tafy avec ce profil."""
 
     def __init__(self, colors=None, parent=None):
         super().__init__(parent)
@@ -193,6 +235,10 @@ class WhoIsListening(QDialog):
         top.addWidget(logo)
         v.addLayout(top)
         v.addStretch(2)
+        self.slot = QWidget()                   # place du logo animé, au-dessus du titre
+        self.slot.setFixedHeight(64)
+        v.addWidget(self.slot)
+        v.addSpacing(12)
         t = QLabel(tr("Qui écoute ?"))
         t.setObjectName("ptitle")
         t.setAlignment(Qt.AlignCenter)
@@ -218,7 +264,63 @@ class WhoIsListening(QDialog):
         v.addLayout(mb)
         v.addStretch(3)
         self.manage = False
+        self.texts = (t, s, self.manage_btn)
+        self.bg, self.bars = bg, _Bars(self.c["accent"], bg)
+        self._t = 1.0
+        self._intro = QVariantAnimation(self, duration=1700, startValue=0.0, endValue=1.0)
+        self._intro.valueChanged.connect(self._step)
         self._fill()
+
+    # ------------------------------------------------------------------ animation d'ouverture
+    def showEvent(self, e):
+        super().showEvent(e)
+        if self._intro.state() == QVariantAnimation.Stopped and not getattr(self, "_shown", False):
+            self._shown = True
+            from .config import Settings
+            if Settings()["fx_motion"]:         # réglage « animations » coupé : l'écran s'affiche directement
+                self._step(0.0)
+                self._intro.start()
+            else:
+                self._step(1.0)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        QTimer.singleShot(0, lambda: self._step(self._t))      # une fois les places recalculées
+
+    def _step(self, t):
+        """0 → 0,45 : le logo bat, seul, en grand au milieu ; ensuite il monte et le reste apparaît, un par un."""
+        self._t = t = float(t)
+        out = QEasingCurve(QEasingCurve.OutCubic).valueForProgress
+        go = QEasingCurve(QEasingCurve.InOutCubic).valueForProgress(min(1.0, max(0.0, (t - 0.42) / 0.33)))
+        end = self.slot.geometry()
+        h = 64 + 86 * (1 - go)
+        cx = end.center().x()
+        cy = self.bg.height() / 2 + (end.center().y() - self.bg.height() / 2) * go
+        self.bars.setGeometry(round(cx - h / 2), round(cy - h / 2), round(h), round(h))
+        for i, w in enumerate(self.texts):
+            self._fade(w, out(min(1.0, max(0.0, (t - 0.60 - (0.22 if w is self.manage_btn else 0.03 * i)) / 0.18))))
+        for i, w in enumerate(self.tiles + ([self.add_tile] if self.add_tile else [])):
+            w.seen = out(min(1.0, max(0.0, (t - 0.64 - 0.035 * min(i, 5)) / 0.18)))
+            w.update()
+
+    @staticmethod
+    def _fade(w, v):
+        if v >= 1:
+            w.setGraphicsEffect(None)
+            return
+        if w.graphicsEffect() is None:
+            w.setGraphicsEffect(QGraphicsOpacityEffect(w))
+        w.graphicsEffect().setOpacity(v)
+
+    def mousePressEvent(self, e):
+        self._skip()
+        super().mousePressEvent(e)
+
+    def _skip(self):
+        """Un clic pendant l'animation la termine tout de suite."""
+        if self._intro.state() == QVariantAnimation.Running:
+            self._intro.stop()
+            self._step(1.0)
 
     def _fill(self):
         while self.row.count():
@@ -226,7 +328,7 @@ class WhoIsListening(QDialog):
             if it.widget():
                 it.widget().deleteLater()
         self.row.addStretch()
-        self.tiles = []
+        self.tiles, self.add_tile = [], None
         for p in profiles.load()["profiles"][:8]:
             tile = ProfileTile(p, _likes_text(p["id"]), c=self.c)
             tile.edit = self.manage
@@ -237,6 +339,7 @@ class WhoIsListening(QDialog):
             add = ProfileTile({}, " ", add=True, c=self.c)
             add.clicked.connect(self._add)
             self.row.addWidget(add)
+            self.add_tile = add
         self.row.addStretch()
 
     def _toggle_manage(self):
@@ -251,8 +354,23 @@ class WhoIsListening(QDialog):
             ProfileDialog(pid, self.c, self, can_delete=pid != profiles.MAIN).exec()
             self._fill()
             return
+        if self.choice is not None:
+            return
+        self._skip()
         self.choice = pid
-        self.accept()
+        tile = next((t for t in self.tiles if t.p.get("id") == pid), None)
+        self._out = QVariantAnimation(self, duration=260, startValue=0.0, endValue=1.0, easingCurve=QEasingCurve.OutCubic)
+
+        def step(v):                             # le profil choisi grossit, les autres s'effacent
+            for t in self.tiles + ([self.add_tile] if self.add_tile else []):
+                if t is tile:
+                    t.grow = float(v)
+                else:
+                    t.seen = 1 - 0.85 * float(v)
+                t.update()
+        self._out.valueChanged.connect(step)
+        self._out.finished.connect(self.accept)
+        self._out.start()
 
     def _add(self):
         d = ProfileDialog(None, self.c, self)

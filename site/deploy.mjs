@@ -47,6 +47,8 @@ if (cfg.includes("REMPLACE_PAR_ID_KV")) {
 }
 
 say("Envoi du site");
+const web = spawnSync("npx wrangler deploy -c wrangler.web.jsonc", { shell: true, stdio: "inherit" });   // version web
+if (web.status !== 0) process.exit(web.status || 1);
 const r = spawnSync("npx wrangler deploy", { shell: true, encoding: "utf8" });
 process.stdout.write(r.stdout || "");
 process.stderr.write(r.stderr || "");
