@@ -5,6 +5,7 @@ import '../app.dart';
 import '../core/i18n.dart';
 import '../core/norm.dart';
 import '../services/deezer.dart';
+import 'look.dart';
 import 'widgets.dart';
 
 final _pictures = <String, Future<ArtistInfo?>>{};
@@ -63,7 +64,6 @@ class _ArtistPageState extends State<ArtistPage> {
   Widget build(BuildContext context) {
     final k = norm(widget.name);
     return Scaffold(
-      appBar: AppBar(),
       body: ListenableBuilder(
         listenable: Listenable.merge([library, settings]),
         builder: (context, _) {
@@ -74,29 +74,38 @@ class _ArtistPageState extends State<ArtistPage> {
             future: info,
             builder: (context, s) {
               final a = s.data;
-              return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-                Column(children: [
-                  Cover(url: a?.picture ?? '', size: 170, round: true, icon: Icons.person_rounded),
-                  const SizedBox(height: 14),
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: gap),
-                      child: Text(a?.name ?? widget.name, textAlign: TextAlign.center, maxLines: 2,
-                          overflow: TextOverflow.ellipsis, style: titleStyle(26))),
-                  if (a != null && a.fans > 0) ...[
-                    const SizedBox(height: 4),
-                    Text(trf('{} fans', [_compact(a.fans)]), style: subStyle(13.5)),
-                  ],
-                  const SizedBox(height: 14),
-                  Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
-                    PillButton(on ? tr('Suivi') : tr('Suivre'), icon: on ? Icons.check_rounded : Icons.person_add_alt_rounded,
-                        filled: !on, onTap: () {
-                          final now = follow.toggle(a?.name ?? widget.name);
-                          toast(now ? trf('Tu suis {} : ses nouvelles sorties seront signalées', [a?.name ?? widget.name])
-                              : trf('Tu ne suis plus {}', [a?.name ?? widget.name]));
-                        }),
-                    if (ids.isNotEmpty)
-                      PillButton(tr('Aléatoire'), icon: Icons.shuffle_rounded, onTap: () => player.playShuffled(ids)),
+              final name = a?.name ?? widget.name;
+              final loved = List.of(mine)..sort((x, y) => y.plays.compareTo(x.plays));
+              final plays = mine.fold<int>(0, (n, t) => n + t.plays);
+              final info = [if (a != null && a.fans > 0) trf('{} fans', [_compact(a.fans)]),
+                if (plays > 0) plural(plays, '{} écoute', '{} écoutes')].join(' · ');
+              final pic = a?.picture ?? '', first = loved.isEmpty ? '' : loved.first.cover;
+              return CustomScrollView(slivers: [
+                SliverPersistentHeader(pinned: true, delegate: heroHeader(context, title: name, height: 330,
+                  photo: pic.isEmpty ? _NoPhoto(first) : Image.network(pic, fit: BoxFit.cover,
+                      alignment: const Alignment(0, -0.4), errorBuilder: (_, _, _) => _NoPhoto(first)),
+                )),
+                SliverList.list(children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(gap, 4, gap, 4),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (info.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 14),
+                        child: Text(info, maxLines: 2, overflow: TextOverflow.ellipsis, style: subStyle(14))),
+                    Row(children: [
+                      if (ids.isNotEmpty) ...[
+                        Expanded(child: BigButton(tr('Aléatoire'), Icons.shuffle_rounded, filled: true,
+                            onTap: () => player.playShuffled(ids))),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(child: BigButton(on ? tr('Suivi') : tr('Suivre'),
+                          on ? Icons.check_rounded : Icons.person_add_alt_rounded, filled: ids.isEmpty && !on, onTap: () {
+                            final now = follow.toggle(name);
+                            toast(now ? trf('Tu suis {} : ses nouvelles sorties seront signalées', [name])
+                                : trf('Tu ne suis plus {}', [name]));
+                          })),
+                    ]),
                   ]),
-                ]),
+                ),
                 if (mine.isNotEmpty) ...[
                   SectionTitle(tr('Dans ta bibliothèque')),
                   for (var i = 0; i < mine.length; i++) TrackTile(mine[i], ids: ids, index: i),
@@ -123,6 +132,8 @@ class _ArtistPageState extends State<ArtistPage> {
                 ),
                 if (s.connectionState == ConnectionState.done && a == null && mine.isEmpty)
                   EmptyNote(Icons.wifi_off_rounded, tr('Artiste introuvable en ligne.')),
+                SizedBox(height: endPad(context)),
+                ]),
               ]);
             },
           );
@@ -130,6 +141,18 @@ class _ArtistPageState extends State<ArtistPage> {
       ),
     );
   }
+}
+
+/// Sans photo en ligne : les couleurs de sa pochette la plus écoutée, et cette pochette.
+class _NoPhoto extends StatelessWidget {
+  final String cover;
+  const _NoPhoto(this.cover);
+
+  @override
+  Widget build(BuildContext context) => CoverMesh(cover, child: Align(
+    alignment: const Alignment(0, -0.12),
+    child: Cover(path: cover, size: 150, radius: 20, icon: Icons.person_rounded),
+  ));
 }
 
 String _compact(int n) => n >= 1000000

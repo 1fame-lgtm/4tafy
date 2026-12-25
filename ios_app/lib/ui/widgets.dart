@@ -11,6 +11,7 @@ import '../core/norm.dart';
 import '../services/deezer.dart';
 import '../services/extras.dart';
 import 'artist.dart';
+import 'look.dart';
 import 'studio.dart';
 
 const gap = 16.0;
@@ -110,7 +111,7 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(gap, 22, gap - 4, 10),
+    padding: const EdgeInsets.fromLTRB(gap, 26, gap - 4, 10),
     child: Row(children: [
       Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle(20))),
       if (action != null)
@@ -124,7 +125,7 @@ class Shelf extends StatelessWidget {
   final int count;
   final double height;
   final Widget Function(BuildContext, int) builder;
-  const Shelf({super.key, required this.count, required this.builder, this.height = 196});
+  const Shelf({super.key, required this.count, required this.builder, this.height = 210});
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -147,15 +148,14 @@ class CoverCard extends StatelessWidget {
   final double width;
   final Widget? badge;
   const CoverCard({super.key, required this.cover, required this.title, required this.subtitle, this.onTap, this.onLong,
-      this.width = 140, this.badge});
+      this.width = 152, this.badge});
 
   @override
   Widget build(BuildContext context) => SizedBox(
     width: width,
-    child: GestureDetector(
+    child: Press(
       onTap: onTap,
-      onLongPress: onLong,
-      behavior: HitTestBehavior.opaque,
+      onLong: onLong,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Stack(children: [cover, if (badge != null) Positioned(right: 6, bottom: 6, child: badge!)]),
         const SizedBox(height: 8),
@@ -192,7 +192,7 @@ class TrackTile extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(gap, 6, 4, 6),
           child: Row(children: [
-            Opacity(opacity: missing ? 0.4 : 1, child: trackCover(track, 48)),
+            Opacity(opacity: missing ? 0.4 : 1, child: trackCover(track, 50, radius: 9)),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -255,7 +255,7 @@ class OnlineTile extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(gap, 6, 4, 6),
           child: Row(children: [
-            Cover(url: item.thumb.isNotEmpty ? item.thumb : item.cover, size: 48),
+            Cover(url: item.thumb.isNotEmpty ? item.thumb : item.cover, size: 50, radius: 9),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -436,35 +436,62 @@ Future<void> editTrack(BuildContext context, Track t) async {
   if (ok == true) library.update(t.id, {'title': title.text.trim(), 'artist': artist.text.trim()});
 }
 
-/// En-tête d'une liste de sons : pochette, nom, nombre de sons, Lecture / Aléatoire.
-class ListHeader extends StatelessWidget {
-  final Widget cover;
+/// Sous l'en-tête d'une liste de sons : nom, nombre de sons, Lecture / Aléatoire.
+class ListIntro extends StatelessWidget {
   final String title, subtitle;
   final List<String> ids;
   final String? playContext;
-  final List<Widget> extra;
-  const ListHeader({super.key, required this.cover, required this.title, required this.subtitle, required this.ids,
-      this.playContext, this.extra = const []});
+  const ListIntro({super.key, required this.title, required this.subtitle, required this.ids, this.playContext});
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(gap, 8, gap, 8),
+    padding: const EdgeInsets.fromLTRB(gap, 14, gap, 12),
     child: Column(children: [
-      cover,
-      const SizedBox(height: 14),
-      Text(title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: titleStyle(22)),
-      const SizedBox(height: 4),
-      Text(subtitle, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: subStyle(13.5)),
-      const SizedBox(height: 14),
-      Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
-        PillButton(tr('Lecture'), icon: Icons.play_arrow_rounded, filled: true,
-            onTap: ids.isEmpty ? null : () => player.playIds(ids, 0, context: playContext)),
-        PillButton(tr('Aléatoire'), icon: Icons.shuffle_rounded,
-            onTap: ids.isEmpty ? null : () => player.playShuffled(ids, context: playContext)),
-        ...extra,
+      Text(title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+          style: titleStyle(26, w: FontWeight.w800)),
+      const SizedBox(height: 5),
+      Text(subtitle, textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: subStyle(13.5)),
+      const SizedBox(height: 16),
+      Row(children: [
+        Expanded(child: BigButton(tr('Lecture'), Icons.play_arrow_rounded, filled: true,
+            onTap: ids.isEmpty ? null : () => player.playIds(ids, 0, context: playContext))),
+        const SizedBox(width: 10),
+        Expanded(child: BigButton(tr('Aléatoire'), Icons.shuffle_rounded,
+            onTap: ids.isEmpty ? null : () => player.playShuffled(ids, context: playContext))),
       ]),
     ]),
   );
+}
+
+/// Grand bouton de page : plein (couleur du texte) ou discret.
+class BigButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool filled;
+  final VoidCallback? onTap;
+  const BigButton(this.label, this.icon, {super.key, this.filled = false, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = filled ? pal.bg : pal.text;
+    return Press(
+      onTap: onTap,
+      child: Opacity(
+        opacity: onTap == null ? 0.4 : 1,
+        child: Container(
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(color: filled ? pal.text : pal.text.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(24)),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon, size: 22, color: fg),
+            const SizedBox(width: 6),
+            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w700))),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 String countLine(List<Track> tracks) {

@@ -11,6 +11,36 @@ from .themes import qcolor
 
 # version → [(icône, titre, détail)] ; la plus récente d'abord
 NEWS = [
+    ("1.39", [
+        ("home", "Un accueil aux couleurs du son",
+         "Le son en cours prend toute la largeur, avec ses paroles qui défilent et la suite à droite. À l'ouverture de "
+         "4tafy, « Reprendre » relance le son là où tu l'avais laissé."),
+        ("grid", "Le mur de pochettes",
+         "Ta bibliothèque rangée par couleur, par écoutes ou par date. Plus tu écoutes un son, plus sa pochette est "
+         "grande. La liste est toujours là, dernier bouton à droite."),
+        ("mic", "Mode ambiance",
+         "Deux minutes sans rien toucher : il ne reste que la pochette, les paroles et l'heure. Bouge la souris pour "
+         "revenir. Pour l'ouvrir tout de suite : Ctrl+Maj+A."),
+        ("person", "De ton profil à ta musique",
+         "Quand tu choisis qui écoute, la fenêtre ne se ferme plus : ta photo passe au centre pendant le chargement, "
+         "puis se range dans le menu pendant que 4tafy apparaît autour."),
+        ("download", "Moins d'attente pendant les imports",
+         "Pour chaque titre, 4tafy envoie environ 30 % de demandes en moins à YouTube. Et si YouTube demande quand même "
+         "de ralentir, il cherche sur SoundCloud, seulement si le titre, l'artiste et la durée correspondent. Pour le "
+         "couper : Paramètres, « Autres sources »."),
+        ("note", "Des pochettes vivantes",
+         "Un vinyle sort de la pochette et tourne pendant la lecture, les cartes se penchent sous la souris, la barre de lecture ondule et les playlists s'ouvrent en éventail. Chaque animation se coupe dans Paramètres, « Animations et raccourcis »."),
+        ("search", "Tout chercher avec Ctrl+K",
+         "Titres, artistes, playlists et phrases des paroles au même endroit. Entrée lance le premier résultat."),
+        ("queue", "La file en carrousel",
+         "La page File montre les pochettes en relief : clique sur une pochette, fais-la glisser ou utilise les flèches. La liste est toujours là, en haut à droite."),
+        ("person", "Une vraie page artiste",
+         "Sa photo en grand, ses titres que tu écoutes le plus et ses albums, que tu peux ouvrir et importer."),
+        ("mini", "Une pastille en haut de l'écran",
+         "Quand 4tafy est réduit, le son en cours reste visible en haut de l'écran, avec pause et suivant. Clic droit pour ne plus l'afficher."),
+        ("phone", "L'app iPhone refaite",
+         "Lecteur aux couleurs de la pochette, pochettes à faire glisser pour changer de son, mur de pochettes et nouvelle barre du bas."),
+    ]),
     ("1.38", [
         ("phone", "4tafy web",
          "Les liens de partage ouvrent maintenant un vrai lecteur dans le navigateur, avec les paroles : celui qui "

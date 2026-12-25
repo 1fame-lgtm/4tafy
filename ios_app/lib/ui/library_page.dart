@@ -10,6 +10,7 @@ import '../core/library.dart';
 import '../core/norm.dart';
 import 'add_menu.dart';
 import 'artist.dart';
+import 'look.dart';
 import 'share_playlist.dart';
 import 'widgets.dart';
 
@@ -21,38 +22,68 @@ class LibraryPage extends StatelessWidget {
     body: SafeArea(
       bottom: false,
       child: ListenableBuilder(
-        listenable: library,
+        listenable: Listenable.merge([library, settings]),
         builder: (context, _) {
           final liked = library.likedTracks().length, all = library.allTracks().length;
-          final rows = <Widget>[
-            _Row(Container(width: 56, height: 56, decoration: BoxDecoration(color: pal.accent.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(6)), child: Icon(Icons.favorite_rounded, color: pal.accent)),
-                tr('Titres likés'), plural(liked, '{} titre', '{} titres'),
-                () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LikedPage()))),
-            _Row(Container(width: 56, height: 56, decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(6)),
-                child: Icon(Icons.music_note_rounded, color: pal.text)),
-                tr('Tous les titres'), plural(all, '{} titre', '{} titres'),
-                () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AllTracksPage()))),
-            _Row(Container(width: 56, height: 56, decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(28)),
-                child: Icon(Icons.person_rounded, color: pal.text)),
-                tr('Artistes'), '',
-                () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ArtistsPage()))),
-          ];
+          void open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+          final tracks = library.allTracks();
+          final grid = settings['playlist_grid'] == true;
           return CustomScrollView(slivers: [
             SliverToBoxAdapter(child: Padding(
-              padding: const EdgeInsets.fromLTRB(gap, 12, 6, 8),
+              padding: const EdgeInsets.fromLTRB(gap, 12, 6, 10),
               child: Row(children: [
-                Expanded(child: Text(tr('Bibliothèque'), maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle(28))),
+                Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                    child: Text(tr('Bibliothèque'), maxLines: 1, style: titleStyle(32, w: FontWeight.w800)))),
+                const SizedBox(width: 10),
                 RoundIcon(Icons.computer_rounded, tooltip: tr('Recevoir des playlists du PC'), onTap: () => openReceive(null)),
                 RoundIcon(Icons.file_download_outlined, tooltip: tr('Importer des fichiers'), onTap: () => importFiles()),
                 RoundIcon(Icons.add_rounded, tooltip: tr('Nouvelle playlist'), onTap: () => newPlaylist(context)),
               ]),
             )),
-            SliverList.list(children: rows),
-            SliverToBoxAdapter(child: SectionTitle(tr('Playlists'))),
+            // tous les titres : un aperçu du mur de pochettes ; à droite, likés et artistes
+            SliverToBoxAdapter(child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: gap),
+              child: SizedBox(height: 176, child: Row(children: [
+                Expanded(flex: 11, child: _Block(tr('Tous les titres'), plural(all, '{} titre', '{} titres'),
+                    back: _MiniWall(tracks.take(9).toList()), onTap: () => open(const AllTracksPage()))),
+                const SizedBox(width: 10),
+                Expanded(flex: 10, child: Column(children: [
+                  Expanded(child: _Block(tr('Titres likés'), plural(liked, '{} titre', '{} titres'),
+                      icon: Icons.favorite_rounded, onTap: () => open(const LikedPage()))),
+                  const SizedBox(height: 10),
+                  Expanded(child: _Block(tr('Artistes'), '', icon: Icons.person_rounded, onTap: () => open(const ArtistsPage()))),
+                ])),
+              ])),
+            )),
+            SliverToBoxAdapter(child: Row(children: [
+              Expanded(child: SectionTitle(tr('Playlists'))),
+              if (library.playlists.isNotEmpty)
+                Padding(padding: const EdgeInsets.fromLTRB(0, 18, 8, 0), child: RoundIcon(
+                    grid ? Icons.view_list_rounded : Icons.grid_view_rounded, size: 22, color: pal.subtext,
+                    tooltip: grid ? tr('Afficher en liste (pour changer l\'ordre)') : tr('Afficher en grille'),
+                    onTap: () => settings['playlist_grid'] = !grid)),
+            ])),
             if (library.playlists.isEmpty)
               SliverToBoxAdapter(child: EmptyNote(Icons.queue_music_rounded, tr('Aucune playlist pour l\'instant.'),
                   action: PillButton(tr('Créer une playlist'), icon: Icons.add_rounded, onTap: () => newPlaylist(context))))
+            else if (grid)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: gap),
+                sliver: SliverLayoutBuilder(builder: (context, c) {
+                  final n = c.crossAxisExtent >= 560 ? 3 : 2, w = (c.crossAxisExtent - 14 * (n - 1)) / n;
+                  final text = 48 * MediaQuery.textScalerOf(context).scale(1);
+                  return SliverGrid.builder(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: n, crossAxisSpacing: 14,
+                        mainAxisSpacing: 12, mainAxisExtent: w + 8 + text),
+                    itemCount: library.playlists.length,
+                    itemBuilder: (context, i) {
+                      final p = library.playlists[i];
+                      return CoverCard(cover: playlistCover(p, w, radius: 18), width: w, title: p.name,
+                          subtitle: plural(p.trackIds.length, '{} titre', '{} titres'), onTap: () => open(PlaylistPage(p.id)));
+                    },
+                  );
+                }),
+              )
             else
               SliverReorderableList(
                 itemCount: library.playlists.length,
@@ -64,18 +95,67 @@ class LibraryPage extends StatelessWidget {
                     index: i,
                     child: Material(
                       color: Colors.transparent,
-                      child: _Row(playlistCover(p, 56), p.name, plural(p.trackIds.length, '{} titre', '{} titres'),
+                      child: _Row(playlistCover(p, 56, radius: 12), p.name, plural(p.trackIds.length, '{} titre', '{} titres'),
                           () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PlaylistPage(p.id)))),
                     ),
                   );
                 },
               ),
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            SliverToBoxAdapter(child: SizedBox(height: endPad(context))),
           ]);
         },
       ),
     ),
   );
+}
+
+/// Grande case de la bibliothèque : une icône ou un mur de pochettes, le nom en bas.
+class _Block extends StatelessWidget {
+  final String title, subtitle;
+  final IconData? icon;
+  final Widget? back;
+  final VoidCallback onTap;
+  const _Block(this.title, this.subtitle, {this.icon, this.back, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Press(
+    onTap: onTap,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: ColoredBox(color: pal.card, child: Stack(fit: StackFit.expand, children: [
+        ?back,
+        if (back != null)
+          DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+              colors: [pal.bg.withValues(alpha: 0.05), pal.bg.withValues(alpha: 0.92)], stops: const [0.25, 0.92]))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          child: Row(crossAxisAlignment: back != null ? CrossAxisAlignment.end : CrossAxisAlignment.center, children: [
+            if (icon != null) ...[Icon(icon, color: pal.accent, size: 24), const SizedBox(width: 11)],
+            Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle(back != null ? 18 : 15.5)),
+              if (subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, height: 1.25, color: pal.text.withValues(alpha: 0.7))),
+            ])),
+          ]),
+        ),
+      ])),
+    ),
+  );
+}
+
+/// Neuf pochettes en damier, sur toute la case.
+class _MiniWall extends StatelessWidget {
+  final List<Track> tracks;
+  const _MiniWall(this.tracks);
+
+  @override
+  Widget build(BuildContext context) => tracks.length < 4 ? const SizedBox.shrink() : LayoutBuilder(builder: (context, c) {
+    final n = tracks.length >= 9 ? 3 : 2, s = c.biggest.longestSide / n;
+    return ClipRect(child: OverflowBox(
+      alignment: Alignment.topCenter, maxWidth: s * n, maxHeight: s * n, minWidth: s * n, minHeight: s * n,
+      child: Wrap(children: [for (final t in tracks.take(n * n)) trackCover(t, s, radius: 0)]),
+    ));
+  });
 }
 
 class _Row extends StatelessWidget {
@@ -123,23 +203,25 @@ class LikedPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(),
     body: ListenableBuilder(
       listenable: library,
       builder: (context, _) {
         final tracks = library.likedTracks();
         final ids = [for (final t in tracks) t.id];
-        return ListView.builder(
-          padding: const EdgeInsets.only(bottom: 24),
-          itemCount: tracks.length + 1,
-          itemBuilder: (context, i) => i == 0
-              ? ListHeader(
-                  cover: Container(width: 160, height: 160, decoration: BoxDecoration(
-                      color: pal.accent.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10)),
-                      child: Icon(Icons.favorite_rounded, color: pal.accent, size: 64)),
-                  title: tr('Titres likés'), subtitle: countLine(tracks), ids: ids, playContext: 'liked')
-              : TrackTile(tracks[i - 1], ids: ids, index: i - 1, playContext: 'liked'),
-        );
+        return CustomScrollView(slivers: [
+          SliverPersistentHeader(pinned: true, delegate: heroHeader(context,
+            title: tr('Titres likés'),
+            colorsOf: tracks.isEmpty ? '' : tracks.first.cover,
+            cover: (s) => Container(width: s, height: s, decoration: BoxDecoration(
+                color: Color.alphaBlend(pal.accent.withValues(alpha: 0.22), pal.card), borderRadius: BorderRadius.circular(16)),
+                child: Icon(Icons.favorite_rounded, color: pal.accent, size: s * 0.42)),
+          )),
+          SliverToBoxAdapter(child: ListIntro(title: tr('Titres likés'), subtitle: countLine(tracks), ids: ids,
+              playContext: 'liked')),
+          SliverList.builder(itemCount: tracks.length,
+              itemBuilder: (context, i) => TrackTile(tracks[i], ids: ids, index: i, playContext: 'liked')),
+          SliverToBoxAdapter(child: SizedBox(height: endPad(context))),
+        ]);
       },
     ),
   );
@@ -156,10 +238,14 @@ class AllTracksPage extends StatefulWidget {
 class _AllTracksPageState extends State<AllTracksPage> {
   _Sort sort = _Sort.added;
   String filter = '';
+  bool wall = settings['track_wall'] == true;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(tr('Tous les titres'), style: titleStyle(18)), actions: [
+      RoundIcon(wall ? Icons.view_list_rounded : Icons.grid_view_rounded, size: 22,
+          tooltip: wall ? tr('Afficher en liste') : tr('Mur de pochettes'),
+          onTap: () => setState(() => settings['track_wall'] = wall = !wall)),
       PopupMenuButton<_Sort>(
         icon: Icon(Icons.sort_rounded, color: pal.text),
         color: pal.panel,
@@ -188,32 +274,80 @@ class _AllTracksPageState extends State<AllTracksPage> {
             break;
         }
         final ids = [for (final t in tracks) t.id];
-        return ListView.builder(
-          padding: const EdgeInsets.only(bottom: 24),
-          itemCount: tracks.length + 1,
-          itemBuilder: (context, i) {
-            if (i == 0) {
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(gap, 4, gap, 8),
-                child: Column(children: [
-                  TextField(
-                    onChanged: (v) => setState(() => filter = v),
-                    decoration: InputDecoration(hintText: tr('Filtrer'), prefixIcon: Icon(Icons.search_rounded, color: pal.subtext)),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(children: [
-                    Expanded(child: Text(countLine(tracks), maxLines: 1, overflow: TextOverflow.ellipsis, style: subStyle())),
-                    PillButton(tr('Aléatoire'), icon: Icons.shuffle_rounded,
-                        onTap: ids.isEmpty ? null : () => player.playShuffled(ids, context: 'all')),
-                  ]),
-                ]),
-              );
-            }
-            return TrackTile(tracks[i - 1], ids: ids, index: i - 1, playContext: 'all');
-          },
-        );
+        return CustomScrollView(slivers: [
+          SliverToBoxAdapter(child: Padding(
+            padding: const EdgeInsets.fromLTRB(gap, 4, gap, 8),
+            child: Column(children: [
+              TextField(
+                onChanged: (v) => setState(() => filter = v),
+                decoration: InputDecoration(hintText: tr('Filtrer'), prefixIcon: Icon(Icons.search_rounded, color: pal.subtext)),
+              ),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(child: Text(countLine(tracks), maxLines: 1, overflow: TextOverflow.ellipsis, style: subStyle())),
+                PillButton(tr('Aléatoire'), icon: Icons.shuffle_rounded,
+                    onTap: ids.isEmpty ? null : () => player.playShuffled(ids, context: 'all')),
+              ]),
+            ]),
+          )),
+          if (wall)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              sliver: SliverLayoutBuilder(builder: (context, c) {
+                final n = (c.crossAxisExtent / 118).ceil(), w = (c.crossAxisExtent - 6 * (n - 1)) / n;
+                return SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: n, crossAxisSpacing: 6,
+                      mainAxisSpacing: 6),
+                  itemCount: tracks.length,
+                  itemBuilder: (context, i) => WallCover(tracks[i], w, () => player.playIds(ids, i, context: 'all')),
+                );
+              }),
+            )
+          else
+            SliverList.builder(itemCount: tracks.length,
+                itemBuilder: (context, i) => TrackTile(tracks[i], ids: ids, index: i, playContext: 'all')),
+          SliverToBoxAdapter(child: SizedBox(height: endPad(context))),
+        ]);
       },
     ),
+  );
+}
+
+/// Une pochette du mur : toucher la lance, appui long ouvre le menu. Le son en cours a son titre dessus.
+class WallCover extends StatelessWidget {
+  final Track t;
+  final double size;
+  final VoidCallback onTap;
+  const WallCover(this.t, this.size, this.onTap, {super.key});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: player,
+    builder: (context, _) {
+      final on = player.currentId == t.id;
+      return Press(
+        label: '${t.title}, ${t.artist}',
+        onTap: on ? player.toggle : onTap,
+        onLong: () => showTrackMenu(context, t),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Stack(children: [
+            trackCover(t, size, radius: 0),
+            if (on)
+              Positioned.fill(child: DecoratedBox(
+                decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter, colors: [Color(0x33000000), Color(0xD9000000)])),
+                child: Padding(padding: const EdgeInsets.all(8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Spacer(),
+                  Icon(player.playing ? Icons.graphic_eq_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 20),
+                  Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                ])),
+              )),
+          ]),
+        ),
+      );
+    },
   );
 }
 
@@ -238,7 +372,7 @@ class ArtistsPage extends StatelessWidget {
       body: keys.isEmpty
           ? EmptyNote(Icons.person_rounded, tr('Aucun artiste pour l\'instant.'))
           : ListView.builder(
-              padding: const EdgeInsets.only(bottom: 24),
+              padding: EdgeInsets.only(bottom: endPad(context)),
               itemCount: keys.length,
               itemBuilder: (context, i) => _Row(ArtistAvatar(shown[keys[i]]!, size: 56), shown[keys[i]]!,
                   plural(count[keys[i]]!, '{} titre', '{} titres'),
@@ -300,10 +434,14 @@ class PlaylistPage extends StatelessWidget {
       final tracks = library.playlistTracks(id);
       final ids = [for (final t in tracks) t.id];
       return Scaffold(
-        appBar: AppBar(actions: [RoundIcon(Icons.more_horiz_rounded, onTap: () => _menu(context, p))]),
         body: CustomScrollView(slivers: [
-          SliverToBoxAdapter(child: ListHeader(
-            cover: playlistCover(p, 180, radius: 10),
+          SliverPersistentHeader(pinned: true, delegate: heroHeader(context,
+            title: p.name,
+            colorsOf: p.cover.isNotEmpty ? p.cover : (tracks.isEmpty ? '' : tracks.first.cover),
+            cover: (s) => playlistCover(p, s, radius: 16),
+            actions: [SizedBox(width: 44, child: RoundIcon(Icons.more_horiz_rounded, onTap: () => _menu(context, p)))],
+          )),
+          SliverToBoxAdapter(child: ListIntro(
             title: p.name,
             subtitle: [if (p.description.isNotEmpty) p.description, countLine(tracks)].join('\n'),
             ids: ids,
@@ -325,7 +463,7 @@ class PlaylistPage extends StatelessWidget {
                             child: Icon(Icons.drag_handle_rounded, color: pal.subtext)))),
               ),
             ),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+          SliverToBoxAdapter(child: SizedBox(height: endPad(context))),
         ]),
       );
     },

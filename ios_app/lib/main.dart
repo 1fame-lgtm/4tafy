@@ -2,6 +2,8 @@
 // égaliseur, mode scène, Studio, Wrapped), mis à jour depuis GitHub.
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +25,7 @@ import 'services/spotify.dart';
 import 'ui/add_menu.dart';
 import 'ui/home.dart';
 import 'ui/library_page.dart';
+import 'ui/look.dart';
 import 'ui/now_playing.dart';
 import 'ui/search.dart';
 import 'ui/widgets.dart';
@@ -100,6 +103,8 @@ class FourtafyApp extends StatelessWidget {
         title: '4tafy',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(p),
+        // textes agrandis dans les réglages de l'iPhone : suivis jusqu'à +35 %, au-delà rien ne tiendrait
+        builder: (_, child) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.35, child: child!),
         navigatorKey: rootNav,
         scaffoldMessengerKey: messengerKey,
         // l'app peut être ouverte par un lien (QR code du PC) : on démarre toujours sur l'écran principal
@@ -155,24 +160,42 @@ class _ShellState extends State<Shell> {
           for (var i = 0; i < 3; i++)
             Navigator(key: _navs[i], onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => _tabRoot(i))),
         ]),
-        bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
-          const MiniPlayer(),
-          const ImportBar(),
-          DecoratedBox(
-            decoration: BoxDecoration(color: p.panel.withValues(alpha: 0.97)),
-            child: SafeArea(
-              top: false,
-              child: SizedBox(
-                height: 54,
-                child: Row(children: [
-                  _TabButton(Icons.home_rounded, tr('Accueil'), tab == 0, () => _select(0)),
-                  _TabButton(Icons.search_rounded, tr('Rechercher'), tab == 1, () => _select(1)),
-                  _TabButton(Icons.library_music_rounded, tr('Bibliothèque'), tab == 2, () => _select(2)),
-                ]),
+        extendBody: true,
+        bottomNavigationBar: Container(
+          // la page s'efface sous la barre : rien ne dépasse autour
+          decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+              colors: [p.bg.withValues(alpha: 0), p.bg.withValues(alpha: 0.9), p.bg], stops: const [0, 0.55, 1])),
+          padding: EdgeInsets.fromLTRB(10, 14, 10, math.max(10, MediaQuery.paddingOf(context).bottom - 14)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const ImportBar(),
+            // une seule plaque de verre : le son en cours, puis les onglets
+            DecoratedBox(
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), boxShadow: [
+                BoxShadow(color: Colors.black.withValues(alpha: p.dark ? 0.35 : 0.14), blurRadius: 24, offset: const Offset(0, 8)),
+              ]),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                  child: ColoredBox(
+                    color: p.panel.withValues(alpha: 0.80),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const MiniPlayer(),
+                      SizedBox(
+                        height: 56,
+                        child: Row(children: [
+                          _TabButton(Icons.home_rounded, tr('Accueil'), tab == 0, () => _select(0)),
+                          _TabButton(Icons.search_rounded, tr('Rechercher'), tab == 1, () => _select(1)),
+                          _TabButton(Icons.library_music_rounded, tr('Bibliothèque'), tab == 2, () => _select(2)),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                ),
               ),
             ),
-          ),
-        ]),
+          ]),
+        ),
       ),
     );
   }
@@ -191,7 +214,8 @@ class _TabButton extends StatelessWidget {
       onTap: onTap,
       radius: 40,
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(icon, size: 25, color: on ? pal.accent : pal.subtext),
+        AnimatedScale(scale: on ? 1.08 : 1, duration: const Duration(milliseconds: 220), curve: Curves.easeOutBack,
+            child: Icon(icon, size: 25, color: on ? pal.accent : pal.subtext)),
         const SizedBox(height: 2),
         Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: on ? pal.accent : pal.subtext)),
@@ -200,7 +224,7 @@ class _TabButton extends StatelessWidget {
   );
 }
 
-/// Mini-lecteur : pochette, titre, lecture / suivant, fine barre de progression. Toucher = plein écran.
+/// Mini-lecteur aux couleurs de la pochette. Toucher ou glisser vers le haut = plein écran, glisser de côté = changer.
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({super.key});
 
@@ -211,41 +235,46 @@ class MiniPlayer extends StatelessWidget {
       final t = player.current;
       if (t == null) return const SizedBox.shrink();
       final p = pal;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-        child: Material(
-          color: p.card,
-          borderRadius: BorderRadius.circular(12),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => openNowPlaying(context),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 7, 4, 6),
-                child: Row(children: [
-                  trackCover(t, 42, radius: 6),
-                  const SizedBox(width: 10),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: p.text)),
-                    Text(player.error ?? t.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: subStyle(12.5)),
-                  ])),
-                  RoundIcon(t.liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                      color: t.liked ? p.accent : p.text, size: 22, onTap: () => library.toggleLike(t.id)),
-                  RoundIcon(player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 30,
-                      onTap: player.toggle),
-                  RoundIcon(Icons.skip_next_rounded, size: 28, onTap: player.next),
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => openNowPlaying(context),
+        onVerticalDragEnd: (d) {
+          if ((d.primaryVelocity ?? 0) < -200) openNowPlaying(context);
+        },
+        onHorizontalDragEnd: (d) {
+          final v = d.primaryVelocity ?? 0;
+          if (v < -250) player.next();
+          if (v > 250) player.prev();
+        },
+        child: CoverMesh(t.cover, live: true, strength: 0.9, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 9, 6, 7),
+            child: Row(children: [
+              Hero(tag: 'now-cover', child: trackCover(t, 42, radius: 10)),
+              const SizedBox(width: 11),
+              Expanded(child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                layoutBuilder: (cur, old) => Stack(alignment: Alignment.centerLeft, children: [...old, ?cur]),
+                child: Column(key: ValueKey(t.id), crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: p.text)),
+                  Text(player.error ?? t.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12.5, height: 1.25, color: p.text.withValues(alpha: 0.72))),
                 ]),
-              ),
-              ValueListenableBuilder<double>(
-                valueListenable: player.position,
-                builder: (_, pos, _) => LinearProgressIndicator(
-                  value: player.duration > 0 ? (pos / player.duration).clamp(0, 1) : 0,
-                  minHeight: 2, backgroundColor: p.text.withValues(alpha: 0.1), color: p.accent),
-              ),
+              )),
+              RoundIcon(t.liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  color: t.liked ? p.accent : p.text, size: 22, onTap: () => library.toggleLike(t.id)),
+              RoundIcon(player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 30, onTap: player.toggle),
+              RoundIcon(Icons.skip_next_rounded, size: 28, onTap: player.next),
             ]),
           ),
-        ),
+          ValueListenableBuilder<double>(
+            valueListenable: player.position,
+            builder: (_, pos, _) => LinearProgressIndicator(
+              value: player.duration > 0 ? (pos / player.duration).clamp(0, 1) : 0,
+              minHeight: 2, backgroundColor: p.text.withValues(alpha: 0.12), color: p.text.withValues(alpha: 0.85)),
+          ),
+        ])),
       );
     },
   );
@@ -262,9 +291,9 @@ class ImportBar extends StatelessWidget {
       if (!importer.busy) return const SizedBox.shrink();
       final p = pal;
       return Container(
-        margin: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+        margin: const EdgeInsets.fromLTRB(4, 0, 4, 8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(color: p.card.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(16)),
         child: Row(children: [
           SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent)),
           const SizedBox(width: 10),

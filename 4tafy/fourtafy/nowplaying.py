@@ -6,11 +6,13 @@
 - WaveSeek      : barre de progression fine, qui se transforme en forme d'onde au survol de la souris ;
 - MiniPlayer    : petite fenêtre toujours au premier plan (pochette, titre, boutons, forme d'onde).
 """
+import math
+import time
 
 import numpy as np
 from PySide6.QtCore import (QPointF, QEasingCurve, QObject, QPoint, QRectF, QSize, Qt, QTimer, QUrl,
                             QVariantAnimation, Signal)
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtMultimedia import QAudioDecoder, QAudioFormat
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -219,6 +221,8 @@ class WaveSeek(ClickSlider, _Tinted):
         self._morph.setEasingCurve(QEasingCurve.OutCubic)
         self._morph.valueChanged.connect(self._set_show)
         self.sliderReleased.connect(lambda: None if self.underMouse() else self._go(0.0))
+        self._live, self._amp, self._phase, self._last = False, 0.0, 0.0, 0.0      # onde : lecture, hauteur, avance
+        self._flow = QTimer(self, interval=33, timeout=self._flow_tick)
         self.info = None          # fonction(fraction 0-1) → (temps, ligne de paroles) pour la bulle au survol
         self._bubble = None
 
@@ -229,6 +233,60 @@ class WaveSeek(ClickSlider, _Tinted):
     def _set_show(self, v):
         self._show = float(v)
         self.update()
+
+    # ------------------------------------------------------------------ onde liquide
+    def set_live(self, on):
+        """Un son joue : la partie écoutée ondule ; en pause, elle s'aplatit."""
+        self._live = bool(on)
+        self.sync_flow()
+
+    def _wavy(self):
+        from .fx import STATE
+        return STATE.get("wave", True) and STATE["motion"]
+
+    def sync_flow(self):
+        if self.isVisible() and (self._amp > 0 or (self._live and self._wavy())):
+            if not self._flow.isActive():
+                self._last = time.perf_counter()
+                self._flow.start()
+        else:
+            self._flow.stop()
+
+    def _flow_tick(self):
+        now = time.perf_counter()
+        dt = min(0.1, now - self._last)
+        self._last = now
+        if self.window().isMinimized():
+            return
+        goal = 1.0 if self._live and self._wavy() else 0.0
+        self._amp += (goal - self._amp) * min(1.0, dt * 6)
+        if abs(goal - self._amp) < 0.01:
+            self._amp = goal
+        self._phase += dt * 3.4
+        if self._show < 1.0 or self.wave is None:
+            self.update()
+        if goal == self._amp == 0.0:
+            self._flow.stop()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.sync_flow()
+
+    def hideEvent(self, e):
+        self._flow.stop()
+        super().hideEvent(e)
+
+    def _wave_path(self, px, h):
+        """Trait de la partie écoutée : une vague douce, plate aux deux bouts pour rejoindre la barre."""
+        path = QPainterPath(QPointF(2, h / 2))
+        top = min(4.0, h / 2 - 3.5) * self._amp
+        x = 2.0
+        while x < px:
+            x = min(px, x + 2.0)
+            ends = min(1.0, (x - 2) / 26, (px - x) / 26)
+            ends = ends * ends * (3 - 2 * ends)
+            path.lineTo(x, h / 2 + top * ends * math.sin(x * 0.19 - self._phase))
+        return path
 
     def _go(self, target):
         self._morph.stop()
@@ -301,7 +359,8 @@ class WaveSeek(ClickSlider, _Tinted):
             rest = QColor(c["text"])
             rest.setAlphaF(0.16)
             p.setBrush(rest)
-            p.drawRoundedRect(QRectF(0, h / 2 - 2, w, 4), 2, 2)
+            liquid = self._amp > 0.01 and px > 8
+            p.drawRoundedRect(QRectF(px if liquid else 0, h / 2 - 2, w - (px if liquid else 0), 4), 2, 2)
             from .fx import STATE
             if STATE["hover"] and px > 2:
                 # partie écoutée en dégradé (plus claire vers la tête de lecture) + petit point lumineux au bout
@@ -311,8 +370,14 @@ class WaveSeek(ClickSlider, _Tinted):
                 dim.setAlphaF(0.55)
                 g.setColorAt(0, dim)
                 g.setColorAt(1, acc.lighter(125))
-                p.setBrush(g)
-                p.drawRoundedRect(QRectF(0, h / 2 - 2, px, 4), 2, 2)
+                if liquid:
+                    p.setBrush(Qt.NoBrush)
+                    p.setPen(QPen(g, 3.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+                    p.drawPath(self._wave_path(px, h))
+                    p.setPen(Qt.NoPen)
+                else:
+                    p.setBrush(g)
+                    p.drawRoundedRect(QRectF(0, h / 2 - 2, px, 4), 2, 2)
                 glow = QRadialGradient(QPointF(px, h / 2), 9)
                 c0 = QColor(acc.lighter(140))
                 c0.setAlphaF(0.75)
@@ -322,8 +387,14 @@ class WaveSeek(ClickSlider, _Tinted):
                 p.setBrush(glow)
                 p.drawEllipse(QPointF(px, h / 2), 9, 9)
             else:
-                p.setBrush(acc)
-                p.drawRoundedRect(QRectF(0, h / 2 - 2, px, 4), 2, 2)
+                if liquid:
+                    p.setBrush(Qt.NoBrush)
+                    p.setPen(QPen(acc, 3.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+                    p.drawPath(self._wave_path(px, h))
+                    p.setPen(Qt.NoPen)
+                else:
+                    p.setBrush(acc)
+                    p.drawRoundedRect(QRectF(0, h / 2 - 2, px, 4), 2, 2)
             if self.wave is None and (self._hover is not None or self.isSliderDown()):   # poignée au survol
                 p.setBrush(QColor("#ffffff"))
                 p.drawEllipse(QRectF(max(0.0, min(w - 12.0, px - 6)), h / 2 - 6, 12, 12))

@@ -445,6 +445,39 @@ EN = {
     "F:Utiliser : {}": "Use: {}", "F:Choisis « {} »": "Choose “{}”", "F:Playlist : {}": "Playlist: {}",
     "F:  Écouter un aperçu ({} s)": "  Listen to a preview ({} s)", "F:{} — 4tafy": "{} — 4tafy",
     "F:{} • {} — 4tafy": "{} • {} — 4tafy", "F:{}Corriger le son (mauvaise musique)…": "{}Fix the song (wrong music)…",
+    # 1.39 : idées 6 à 17
+    'Animations et raccourcis': 'Animations and shortcuts',
+    'Vinyle': 'Vinyl',
+    "Sur l'accueil, le disque sort de la pochette et tourne pendant la lecture.": 'On Home, the record slides out of the cover and spins while playing.',
+    'Onde liquide': 'Liquid wave',
+    "La barre de lecture ondule pendant qu'un son joue, et s'aplatit en pause.": 'The progress bar ripples while a song plays and flattens on pause.',
+    'Cartes en relief': 'Tilting cards',
+    "Les pochettes s'inclinent sous la souris, avec un reflet.": 'Covers tilt under the mouse, with a soft reflection.',
+    'Playlists en éventail': 'Fanned playlists',
+    "Au survol d'une playlist, ses pochettes se déplient. Un clic sur l'une d'elles la lance.": 'Hover a playlist and its covers fan out. Click one to play it.',
+    "File d'attente en carrousel": 'Queue carousel',
+    'Les pochettes de la file en perspective, au-dessus de la liste.': 'Queue covers in perspective, above the list.',
+    'Recherche au centre': 'Center search',
+    'Ctrl+K ouvre un champ au milieu de la fenêtre : titres, artistes, paroles et playlists.': 'Ctrl+K opens a field in the middle of the window: songs, artists, lyrics and playlists.',
+    "Pastille en haut de l'écran": 'Pill at the top of the screen',
+    "Quand 4tafy est réduit ou fermé près de l'horloge : le son en cours et ses boutons. Elle s'efface devant un jeu en plein écran.": 'When 4tafy is minimized or closed to the tray: the current song and its buttons. It hides behind full-screen games.',
+    'Carrousel': 'Carousel',
+    'Dans les paroles': 'In the lyrics',
+    'En ligne': 'Online',
+    'Chercher un titre, un artiste, des paroles…': 'Search a song, an artist, lyrics…',
+    'F:Chercher « {} » en ligne': 'Search “{}” online',
+    'Entrée : écouter': 'Enter: play',
+    "Entrée : voir l'artiste": 'Enter: see artist',
+    'Entrée : ouvrir': 'Enter: open',
+    'Entrée : chercher': 'Enter: search',
+    '4tafy : son en cours': '4tafy: now playing',
+    'Ne plus afficher cette pastille': 'Stop showing this pill',
+    '  Écouter': '  Play',
+    "  Importer l'album": '  Import album',
+    'F:Album « {} »': 'Album “{}”',
+    "Chargement des sons de l'album…": "Loading the album's songs…",
+    'F:Import de « {} » lancé': 'Importing “{}”',
+    'Albums': 'Albums',
 }
 
 # ---------------------------------------------------------------- Studio, thèmes intégrés, notes, divers
@@ -2032,4 +2065,66 @@ EN.update({
     "automatique réparée sur Linux.":
         "Bottom player properly aligned, more reliable song changes, lyrics offset going the right way, and automatic "
         "updates fixed on Linux.",
-})
+
+    # ---------------------------------------------------------------- 1.39 : autres sources, passage du profil à 4tafy
+    "Autres sources": "Other sources", "Cookies YouTube": "YouTube cookies",
+    "Si YouTube demande de ralentir, ou n'a rien de sûr, 4tafy cherche le titre sur SoundCloud.":
+        "If YouTube asks to slow down, or has no sure match, 4tafy looks for the song on SoundCloud.",
+    "Seulement si le titre, l'artiste et la durée correspondent. Dans un gros import, un titre sur trois est cherché là en "
+    "premier.":
+        "Only if the title, artist and length match. In a big import, one song in three is looked up there first.",
+    "F:Pris sur {} : {} - {}": "Taken from {}: {} - {}",
+    "De ton profil à ta musique": "From your profile to your music",
+    "Quand tu choisis qui écoute, la fenêtre ne se ferme plus : ta photo passe au centre pendant le chargement, puis se "
+    "range dans le menu pendant que 4tafy apparaît autour.":
+        "When you pick who's listening, the window no longer closes: your photo moves to the center while 4tafy loads, then "
+        "settles into the menu as the app appears around it.",
+    "Des pochettes vivantes": "Living covers",
+    "Un vinyle sort de la pochette et tourne pendant la lecture, les cartes se penchent sous la souris, la barre de lecture ondule et les playlists s'ouvrent en éventail. Chaque animation se coupe dans Paramètres, « Animations et raccourcis ».":
+        "A vinyl slides out of the cover and spins while playing, cards tilt under the mouse, the progress bar ripples and playlists fan out. Each animation can be turned off in Settings, \"Animations and shortcuts\".",
+    "Tout chercher avec Ctrl+K": "Search everything with Ctrl+K",
+    "Titres, artistes, playlists et phrases des paroles au même endroit. Entrée lance le premier résultat.":
+        "Songs, artists, playlists and lyrics in one place. Enter plays the first result.",
+    "La file en carrousel": "The queue as a carousel",
+    "La page File montre les pochettes en relief : clique sur une pochette, fais-la glisser ou utilise les flèches. La liste est toujours là, en haut à droite.":
+        "The Queue page shows covers in perspective: click a cover, drag it or use the arrow keys. The list is still there, at the top right.",
+    "Une vraie page artiste": "A real artist page",
+    "Sa photo en grand, ses titres que tu écoutes le plus et ses albums, que tu peux ouvrir et importer.":
+        "Their photo in large, the songs you play most and their albums, which you can open and import.",
+    "Une pastille en haut de l'écran": "A pill at the top of the screen",
+    "Quand 4tafy est réduit, le son en cours reste visible en haut de l'écran, avec pause et suivant. Clic droit pour ne plus l'afficher.":
+        "When 4tafy is minimized, the current song stays visible at the top of the screen, with pause and next. Right-click to hide it for good.",
+    "L'app iPhone refaite": "The iPhone app, redone",
+    "Lecteur aux couleurs de la pochette, pochettes à faire glisser pour changer de son, mur de pochettes et nouvelle barre du bas.":
+        "A player in the colors of the cover, covers you swipe to change song, a cover wall and a new bottom bar.",
+    "Importer des fichiers audio": "Import audio files",
+    "Moins d'attente pendant les imports": "Less waiting during imports",
+    "Pour chaque titre, 4tafy envoie environ 30 % de demandes en moins à YouTube. Et si YouTube demande quand même de "
+    "ralentir, il cherche sur SoundCloud, seulement si le titre, l'artiste et la durée correspondent. Pour le couper : "
+    "Paramètres, « Autres sources ».":
+        "For each song, 4tafy sends about 30% fewer requests to YouTube. And if YouTube still asks to slow down, it looks on "
+        "SoundCloud, only if the title, artist and length match. To turn it off: Settings, “Other sources”.",
+    # accueil, mur de pochettes, mode ambiance (1.39)
+    "Aucun son ne correspond.": "No song matches.",
+    "Couleur": "Color", "Récents": "Recent", "Liste": "List", "Reprendre": "Resume", "Essayer": "Try it",
+    "F:{} écoute{}": "{} play{}", "Mode ambiance": "Ambient mode", "Lance d'abord un son.": "Play a song first.",
+    "Deux minutes sans rien toucher : il reste la pochette, les paroles et l'heure. Bouge la souris pour revenir. "
+    "Raccourci : Ctrl+Maj+A.":
+        "After two minutes without touching anything, only the cover, the lyrics and the time remain. Move the mouse to "
+        "come back. Shortcut: Ctrl+Shift+A.",
+    "Un accueil aux couleurs du son": "A home page in the song's colors",
+    "Le son en cours prend toute la largeur, avec ses paroles qui défilent et la suite à droite. À l'ouverture de 4tafy, "
+    "« Reprendre » relance le son là où tu l'avais laissé.":
+        "The song playing takes the full width, with its lyrics scrolling and what's next on the right. When 4tafy opens, "
+        "“Resume” picks the song up where you left it.",
+    "Le mur de pochettes": "The cover wall",
+    "Ta bibliothèque rangée par couleur, par écoutes ou par date. Plus tu écoutes un son, plus sa pochette est grande. La "
+    "liste est toujours là, dernier bouton à droite.":
+        "Your library sorted by color, plays or date. The more you play a song, the bigger its cover. The list is still "
+        "there: last button on the right.",
+    "Deux minutes sans rien toucher : il ne reste que la pochette, les paroles et l'heure. Bouge la souris pour revenir. "
+    "Pour l'ouvrir tout de suite : Ctrl+Maj+A.":
+        "After two minutes without touching anything, only the cover, the lyrics and the time remain. Move the mouse to come "
+        "back. To open it right away: Ctrl+Shift+A.",
+}
+)

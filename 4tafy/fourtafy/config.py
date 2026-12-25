@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "4tafy"
-VERSION = "1.38"   # affichage seulement : les mises à jour se basent sur les releases GitHub
+VERSION = "1.39"   # affichage seulement : les mises à jour se basent sur les releases GitHub
 # Application Discord « 4tafy » (discord.com/developers/applications) : identifiant public, pas un secret.
 # Vide = pas d'activité Discord.
 DISCORD_APP_ID = "1580663957780176938"
@@ -89,6 +89,7 @@ DEFAULT_SETTINGS = {
     "spotify_id": "",         # clé Spotify de l'utilisateur (Client ID) : playlists de plus de 100 titres
     "iphone_banner_hidden": False,   # bannière « 4tafy sur iPhone » de l'Accueil masquée (croix)
     "spotify_secret": "",     # … et son Client secret (restent sur ce PC)
+    "other_sources": True,    # YouTube demande de ralentir : chercher le titre sur SoundCloud (altsource.py)
     "yt_cookies_browser": "", # navigateur dont 4tafy utilise les cookies YouTube ("" = aucun)
     "convert_mp3": False,     # ré-encoder les sons téléchargés en MP3 (plus lent, inutile pour 4tafy)
     "created_format": "flac", # sons créés (Studio, 8D, plugins, fusions) : flac (sans perte) / mp3 (plus léger)
@@ -110,6 +111,16 @@ DEFAULT_SETTINGS = {
     "speed_keep_pitch": True, # vitesse sans changer la tonalité
     "discord_presence": True,  # activité Discord automatique (« Écoute 4tafy » + bouton vers le GitHub)
     "library_grid": False,    # bibliothèque et playlists en grille de pochettes (au lieu de la liste)
+    "library_view": "color",  # bibliothèque : mur de pochettes (color / plays / recent) ou list (voir wall.py)
+    "ambient": True,          # deux minutes sans rien toucher : pochette, paroles et heure seulement (ambient.py)
+    # animations et vues que l'on peut couper une par une (Paramètres → Animations)
+    "anim_vinyl": True,       # accueil : le disque sort de la pochette et tourne (stage_view.py)
+    "anim_wave": True,        # barre de lecture : la partie écoutée ondule pendant la lecture (nowplaying.py)
+    "anim_tilt": True,        # les cartes s'inclinent sous la souris (fx.CoverView)
+    "anim_fan": True,         # survol d'une playlist : ses pochettes se déplient (fan.py)
+    "queue_carousel": True,   # file d'attente : pochettes en perspective au-dessus de la liste (carousel.py)
+    "spotlight": True,        # Ctrl+K : recherche au centre de l'écran (spotlight.py)
+    "pill": True,             # 4tafy réduit : pastille du son en cours en haut de l'écran (pill.py)
     "side_collapsed": False,  # menu de gauche replié (icônes seules) — Ctrl+B
     "lyrics_size": 1,         # taille du texte des paroles : 0 petite, 1 moyenne, 2 grande
     "music_background": True, # le fond respire au rythme du son en cours
@@ -160,7 +171,9 @@ class Settings:
                                            "created_format", "eq", "stage", "resume",
                                            "resume_state", "followed", "releases_notified", "hq_output",
                                            "close_to_tray", "tray_hint_shown", "mini_pos", "discord_presence",
-                                           "mini_on_minimize", "speed", "speed_keep_pitch")}
+                                           "mini_on_minimize", "speed", "speed_keep_pitch", "ambient", "library_view",
+                                           "anim_vinyl", "anim_wave", "anim_tilt", "anim_fan", "queue_carousel",
+                                           "spotlight", "pill")}
         self.data = copy.deepcopy(DEFAULT_SETTINGS)
         self.data.update(keep)
 

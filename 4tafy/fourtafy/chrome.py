@@ -345,6 +345,7 @@ class TrafficLights(QWidget):
         self.setMouseTracking(True)
         self.setCursor(Qt.ArrowCursor)
         self._hover = False
+        self.lit = False           # toujours en couleur, même si la fenêtre n'est pas encore devant
         self._pressed = -1
 
     def _circle(self, i):
@@ -382,7 +383,7 @@ class TrafficLights(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        active = self.window().isActiveWindow() or self._hover
+        active = self.lit or self.window().isActiveWindow() or self._hover
         for i, col in enumerate(self.COLORS):
             r = self._circle(i)
             base = QColor(col) if active else QColor(128, 128, 128, 110)

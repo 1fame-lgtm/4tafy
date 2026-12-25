@@ -254,18 +254,29 @@ def run():
         server = _single_instance(app)
         if server is None:
             sys.exit(0)          # 4tafy tourne déjà : sa fenêtre revient au premier plan
-    if not restarted and profiles.should_ask():
+    who = None
+    ask = not restarted and profiles.should_ask()
+    if ask or profiles.SWITCHED:
         from .config import Settings as _S
         from .profile_ui import WhoIsListening
-        pid = WhoIsListening.choose(_S().colors)
-        if pid is None:
+        who = WhoIsListening.choose(_S().colors, None if ask else _cfg.PROFILE_ID)
+        if who is None:
             sys.exit(0)                                  # fenêtre « Qui écoute ? » fermée : on quitte
-        if pid != _cfg.PROFILE_ID:
-            _cfg.set_profile(pid)       # (la langue reste celle déjà installée)
-        profiles.set_current(pid)
+        if who.choice != _cfg.PROFILE_ID:
+            _cfg.set_profile(who.choice)       # (la langue reste celle déjà installée)
+        profiles.set_current(who.choice)
     from .main_window import MainWindow
-    win = MainWindow()
-    win.show()
+    if who is None:
+        win = MainWindow()
+        win.show()
+    else:                       # la même fenêtre continue : l'écran de choix devient 4tafy (arrival.py)
+        from . import arrival, fx
+        fx.HOLD = True
+        MainWindow.on_step, MainWindow.start_max = who.cover.built, who.isMaximized()
+        win = MainWindow()
+        MainWindow.on_step, MainWindow.start_max = None, False
+        arrival.hand_over(who, win)
+        who = None
     if server is not None:
         app._instance_server = server
         server.newConnection.connect(lambda: (server.nextPendingConnection(), win.show_main()))

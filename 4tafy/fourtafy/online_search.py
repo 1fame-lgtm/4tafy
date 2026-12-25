@@ -8,6 +8,7 @@ import json
 import queue
 import re
 import threading
+import time
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -33,7 +34,12 @@ def track_key(title, artist):
 
 
 def _deezer(path, **params):
-    data = json.loads(_http(f"{DEEZER}{path}?" + urllib.parse.urlencode(params)).decode("utf-8"))
+    for wait in (1.5, 3.0, 0):
+        data = json.loads(_http(f"{DEEZER}{path}?" + urllib.parse.urlencode(params)).decode("utf-8"))
+        if wait and isinstance(data, dict) and (data.get("error") or {}).get("code") == 4:   # trop de demandes d'un coup
+            time.sleep(wait)
+            continue
+        break
     if isinstance(data, dict) and data.get("error"):
         raise RuntimeError(data["error"].get("message", "erreur Deezer"))
     return data
@@ -60,6 +66,19 @@ def search_deezer(q, limit=LIMIT):
             if t.get("type", "track") == "track" and t.get("readable", True)]
 
 
+def search_itunes(q, limit=LIMIT):
+    """Second catalogue (public, sans compte), quand Deezer ne répond pas."""
+    url = "https://itunes.apple.com/search?" + urllib.parse.urlencode({"term": q, "entity": "song", "limit": limit, "country": "FR"})
+    out = []
+    for t in json.loads(_http(url).decode("utf-8")).get("results", []):
+        art = t.get("artworkUrl100") or ""
+        out.append({"key": f"itunes:track:{t['trackId']}", "kind": "itunes", "title": t.get("trackName") or "",
+                    "artist": t.get("artistName") or "", "album": t.get("collectionName") or "",
+                    "duration": float(t.get("trackTimeMillis") or 0) / 1000, "cover": art.replace("100x100", "1000x1000"),
+                    "thumb": art.replace("100x100", "250x250"), "explicit": t.get("trackExplicitness") == "explicit"})
+    return out
+
+
 def find_artist_exact(name):
     """L'artiste Deezer qui porte exactement ce nom (le plus suivi en cas d'homonymes), sinon None."""
     found = _deezer("/search/artist", q=name, limit=10).get("data", [])
@@ -78,7 +97,43 @@ def artist_top(name, limit=20):
     picture = a.get("picture_xl") or a.get("picture_big") or ""
     thumbs = [("artist:picture", picture)] if picture and "/artist//" not in picture else []  # « //» = pas de photo
     thumbs += [(it["key"], it["thumb"]) for it in items if it["thumb"]]
-    return {"artist": {"name": a["name"], "fans": int(a.get("nb_fan") or 0)}, "items": items, "thumbs": thumbs}
+    try:
+        albums = artist_albums(a["id"], a["name"])
+    except Exception:
+        albums = []                        # les titres restent affichés sans les albums
+    thumbs += [(x["key"], x["thumb"]) for x in albums if x["thumb"]]
+    return {"artist": {"name": a["name"], "fans": int(a.get("nb_fan") or 0)}, "items": items, "albums": albums,
+            "thumbs": thumbs}
+
+
+def artist_albums(aid, name, limit=12):
+    """Albums et EP de l'artiste, les plus récents d'abord (sans les singles, sauf s'il n'y a que ça)."""
+    found = _deezer(f"/artist/{aid}/albums", limit=60).get("data", [])
+    big = [x for x in found if x.get("record_type") in ("album", "ep")] or found
+    out, seen = [], set()
+    for x in sorted(big, key=lambda x: x.get("release_date") or "", reverse=True):
+        k = norm(x.get("title", ""))
+        if k in seen:                      # même album, version explicite et version propre
+            continue
+        seen.add(k)
+        out.append({"key": f"deezer:album:{x['id']}", "id": x["id"], "title": x.get("title", ""), "artist": name,
+                    "creator": name, "count": 0, "year": (x.get("release_date") or "")[:4],
+                    "link": x.get("link") or f"https://www.deezer.com/album/{x['id']}",
+                    "cover": x.get("cover_xl") or x.get("cover_big") or "",
+                    "thumb": x.get("cover_big") or x.get("cover_medium") or ""})
+    return out[:limit]
+
+
+def album_tracks(album):
+    """Sons d'un album Deezer (format des résultats de recherche)."""
+    data = _deezer(f"/album/{album['id']}/tracks", limit=100).get("data", [])
+    out = []
+    for t in data:
+        if t.get("readable", True):
+            it = _deezer_item(t)
+            it.update(album=album["title"], cover=album["cover"], thumb=album["thumb"])
+            out.append(it)
+    return out
 
 
 def search_youtube(q, limit=15):
@@ -101,11 +156,17 @@ def search_youtube(q, limit=15):
 
 
 def search(q):
-    """Résultats + source utilisée (« Deezer » ou « YouTube »)."""
+    """Résultats + source utilisée (« Deezer », « iTunes » ou « YouTube »)."""
     try:
         res = search_deezer(q)
         if res:
             return res, "Deezer"
+    except Exception:
+        pass
+    try:
+        res = search_itunes(q)
+        if res:
+            return res, "iTunes"
     except Exception:
         pass
     return search_youtube(q), "YouTube"

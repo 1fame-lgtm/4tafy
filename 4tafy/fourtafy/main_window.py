@@ -95,6 +95,13 @@ class MainWindow(QMainWindow):
     TOOLS = [("import", "Importer", "download"), ("studio", "Studio", "sliders"), ("plugins", "Effets", "wand"),
              ("settings", "Personnaliser", "brush"), ("params", "Paramètres", "gear")]
 
+    start_max = False     # l'écran « Qui écoute ? » était agrandi : 4tafy s'ouvre agrandi
+    on_step = None        # arrivée depuis « Qui écoute ? » : appelée avec l'avancement (0 à 1) pendant la construction
+
+    def _built(self, k):
+        if MainWindow.on_step:
+            MainWindow.on_step(k)
+
     def __init__(self):
         super().__init__()
         ensure_dirs()
@@ -102,8 +109,9 @@ class MainWindow(QMainWindow):
         from . import studio_dsp
         studio_dsp.CREATED_FORMAT = self.settings["created_format"]   # FLAC sans perte par défaut
         self.lib = Library()
-        from . import audio_out, ytguard
+        from . import altsource, audio_out, ytguard
         ytguard.configure(self.settings)
+        altsource.configure(self.settings)
         ytguard.update_ytdlp_background()  # yt-dlp à jour (tous les 3 jours, en arrière-plan)
         audio_out.watch()
         audio_out.set_wanted(self.settings["audio_device"])  # avant le lecteur : il démarre sur la bonne sortie
@@ -138,7 +146,9 @@ class MainWindow(QMainWindow):
         root.setSpacing(0)
         top = QHBoxLayout()
         top.setSpacing(0)
+        self._built(0.04)
         top.addWidget(self._build_sidebar())
+        self._built(0.18)
         self.main_panel = ContentFrame(self.bg)
         self.main_panel.setObjectName("content")
         ml = QVBoxLayout(self.main_panel)
@@ -162,9 +172,13 @@ class MainWindow(QMainWindow):
         self.tracks_page = TrackListPage(self)
         self.import_page = ImportPage(self)
         self.queue_page = QueuePage(self)
+        self._built(0.24)
         self.settings_page = SettingsPage(self)
+        self._built(0.32)
         self.studio_page = StudioPage(self)
+        self._built(0.38)
         self.plugins_page = PluginsPage(self)
+        self._built(0.46)
         self.lyrics_page = KaraokePage(self)
         self.artist_page = ArtistPage(self)
         # sortie haute qualité (Paramètres → Qualité audio) : tous les sons passent par la chaîne 4tafy. Le fondu
@@ -232,8 +246,13 @@ class MainWindow(QMainWindow):
 
         self._shortcuts()
         self.worker.start()
+        if MainWindow.start_max:
+            self.setWindowState(Qt.WindowMaximized)
+        self._built(0.52)
         self.apply_theme()
+        self._built(0.88)
         self.show_home()
+        self._built(0.94)
         self.winmedia = None
         # forme d'onde, mini-lecteur, icône près de l'horloge (musique en arrière-plan)
         from .nowplaying import MiniPlayer, WaveLoader
@@ -253,6 +272,12 @@ class MainWindow(QMainWindow):
         from .anim import MenuFader
         self._menu_fader = MenuFader(self)        # les menus s'ouvrent en fondu
         QApplication.instance().installEventFilter(self._menu_fader)
+        from .ambient import Watcher
+        self.ambient = Watcher(self)              # deux minutes sans rien toucher : pochette, paroles et heure
+        from .pill import Pill
+        self.pill = Pill(self)                    # 4tafy réduit : pastille du son en cours en haut de l'écran
+        for w in (self.seek, self.mini.seek):     # la partie écoutée ondule pendant la lecture
+            self.player.playing_changed.connect(w.set_live)
         from .nowplaying import MusicPulse
         self.pulse = MusicPulse(self)             # fond qui respire avec la musique
         from .discord_presence import DiscordPresence
@@ -782,6 +807,21 @@ class MainWindow(QMainWindow):
         box.setFocus()
         box.selectAll()
 
+    def open_spotlight(self):
+        """Ctrl+K : la recherche au centre (ou la barre du haut si elle est coupée dans Paramètres)."""
+        if not self.settings["spotlight"] or self.immersive:
+            return self._focus_search()
+        from .spotlight import Spotlight
+        self.queue_panel.close_panel()
+        self._spotlight = Spotlight(self)
+
+    def search_online(self, text):
+        """Cherche ces mots en ligne (résultats sur l'accueil)."""
+        self.show_home()
+        self.top_search.setText(text)
+        self.home.online.setText(text)
+        self.home._run_search(force=True)
+
     def _top_query(self, text):
         """La barre du haut cherche de nouveaux sons en ligne : elle pilote la recherche de l'accueil."""
         h = self.home
@@ -1021,7 +1061,8 @@ class MainWindow(QMainWindow):
         sc(["Ctrl+Left", Qt.Key_MediaPrevious], self.player.prev)
         sc("Ctrl+Up", lambda: self.vol.setValue(self.vol.value() + 5))
         sc("Ctrl+Down", lambda: self.vol.setValue(self.vol.value() - 5))
-        sc(["Ctrl+F", "Ctrl+K"], self._focus_search)
+        sc("Ctrl+F", self._focus_search)
+        sc("Ctrl+K", self.open_spotlight)
         sc("Ctrl+B", self.toggle_sidebar)
         sc("Ctrl+Q", lambda: self.queue_panel.toggle())
         sc("Escape", self._escape)
@@ -1035,6 +1076,7 @@ class MainWindow(QMainWindow):
         sc("Ctrl+R", self.restart_app)          # relancer 4tafy (la répétition passe sur Ctrl+Maj+R)
         sc("Ctrl+Shift+R", self._cycle_repeat)
         sc("Ctrl+M", self.enter_mini)
+        sc("Ctrl+Shift+A", lambda: self.ambient.open())
 
     def _escape(self):
         if self.view[0] == "lyrics" and self.lyrics_page.close_panel():
@@ -1107,7 +1149,10 @@ class MainWindow(QMainWindow):
         fx.configure(s)                       # couleurs et réglages des effets (quadrillage, lueurs, animations)
         app = QApplication.instance()
         app.setFont(QFont(s["font_family"], s["font_size"]))
-        app.setStyleSheet(build_qss(s, self._filled()))
+        qss = build_qss(s, self._filled())
+        if app.styleSheet() != qss:           # tout restyler prend du temps : seulement si ça change
+            app.setStyleSheet(qss)
+        self._built(0.66)
         from . import glass                   # Liquid Glass : lecteur en capsule flottante
         self.bar_wrap.set_floating(glass.is_on(s), self.bg)
         self._sync_capsule()
@@ -1130,6 +1175,7 @@ class MainWindow(QMainWindow):
         self.studio_page.apply_theme()
         self.plugins_page.apply_theme()
         self.lyrics_page.apply_theme()
+        self._built(0.74)
         self._sync_lyrics_btn()
         self.eq_btn.sync()
         self.stage_btn.sync()
@@ -1155,6 +1201,7 @@ class MainWindow(QMainWindow):
         self._place_outline()
         self.sync_player_buttons()
         self._on_track(self.player.current)
+        self._built(0.80)
         s.save()
         self.refresh_all()
 
@@ -1299,7 +1346,7 @@ class MainWindow(QMainWindow):
             pl = self.lib.get_playlist(view[1])
             self.toolbar_title.setText(pl["name"] if pl else "")
         elif view[0] == "artist":
-            self.toolbar_title.setText(view[1])
+            self.toolbar_title.setText("")          # le nom est dans le bandeau ; il vient ici en défilant
         elif view[0] == "mix":
             from . import mixes
             mix = mixes.find(self.lib, view[1])
@@ -1844,6 +1891,8 @@ class MainWindow(QMainWindow):
         self.showNormal()
         self.raise_()
         self.activateWindow()
+        if hasattr(self, "pill"):
+            self.pill.arm()
 
     def update_tray(self):
         """Icône près de l'horloge : présente tant que « garder la musique en arrière-plan » est activé."""
@@ -2330,9 +2379,13 @@ class MainWindow(QMainWindow):
                     QTimer.singleShot(0, self._mini_for_minimize)
                 elif self.isVisible() and self.mini.isVisible():
                     self.mini.hide()
+            if hasattr(self, "pill"):
+                QTimer.singleShot(0, self.pill.arm)
             self.bg.set_maximized(self._filled())
             self.bg.set_paused(self.isMinimized())          # fond GIF / vidéo : en pause quand c'est réduit
-            QApplication.instance().setStyleSheet(build_qss(self.settings, self._filled()))
+            qss = build_qss(self.settings, self._filled())
+            if QApplication.instance().styleSheet() != qss:       # tout restyler prend du temps : seulement si ça change
+                QApplication.instance().setStyleSheet(qss)
             self._place_outline()
         elif e.type() == QEvent.ActivationChange:
             self.lights.update()
@@ -2360,6 +2413,7 @@ class MainWindow(QMainWindow):
             self.settings.save()
             self.lib.save()
             self.hide()
+            self.pill.arm()
             if not self.settings["tray_hint_shown"]:
                 from .i18n import tr
                 self.settings["tray_hint_shown"] = True
@@ -2369,6 +2423,7 @@ class MainWindow(QMainWindow):
                                          "revenir, clic droit → Quitter pour fermer."), self.windowIcon(), 8000)
             return
         self.mini.hide()
+        self.pill.hide()
         from .updater import install_on_exit
         install_on_exit()  # version .exe : mise à jour téléchargée pendant l'écoute → installée maintenant
         if getattr(self, "_apply_on_exit", False):  # version Python : mise à jour gardée pour la fermeture

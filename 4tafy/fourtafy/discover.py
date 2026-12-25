@@ -21,7 +21,7 @@ from PySide6.QtMultimedia import QMediaPlayer
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QPushButton, QToolButton, QVBoxLayout, QWidget
 
 from .config import COVERS_DIR, DATA_DIR, MUSIC_DIR
-from .matcher import best_match, core_title, norm, split_artists
+from .matcher import best_match, core_title, fits, norm, split_artists
 from .player import REPEAT_OFF
 
 DEEZER = "https://api.deezer.com"
@@ -96,27 +96,60 @@ def suggest(seed_artists, exclude, n=40):
     return out[:n]
 
 
-def download(cand, folder, cancel):
-    """Trouve la bonne version sur YouTube et la télécharge. Renvoie (chemin, url, titre YouTube, id YouTube)."""
+def _elsewhere(cand, folder, cancel):
+    """YouTube demande de ralentir : la même chose sur une autre source (altsource.py), sinon rien pour l'instant."""
     import yt_dlp
-    best, _sure, _ranked = best_match(cand["title"], cand["artist"], cand["duration"])
+    from . import altsource
+    for c in altsource.find(cand["title"], cand["artist"], cand["duration"]):
+        if cancel.is_set():
+            return None
+        try:
+            with yt_dlp.YoutubeDL({"format": "bestaudio/best", "outtmpl": str(folder / "%(id)s.%(ext)s"), "quiet": True,
+                                   "no_warnings": True, "noprogress": True, "noplaylist": True}) as ydl:
+                info = ydl.extract_info(c["url"], download=True)
+                path = ((info.get("requested_downloads") or [{}])[0]).get("filepath") or ydl.prepare_filename(info)
+            if Path(path).exists():
+                return path, c["url"], c["title"], str(c["id"])
+        except Exception as e:
+            altsource.failed(e)
+    return None
+
+
+def download(cand, folder, cancel):
+    """Trouve la bonne version (YouTube, sinon une autre source) et la télécharge.
+    Renvoie (chemin, url, titre trouvé, identifiant)."""
+    import yt_dlp
+    from . import ytguard
+    from .matcher import Blocked
+    if ytguard.throttled():        # YouTube vient de bloquer : les imports passent avant les découvertes
+        return _elsewhere(cand, folder, cancel)
+    try:
+        best, _sure, ranked = best_match(cand["title"], cand["artist"], cand["duration"], wait=False, light=True)
+        if not fits(ranked):       # résultats douteux : ailleurs avant d'insister auprès de YouTube
+            got = _elsewhere(cand, folder, cancel)
+            if got or cancel.is_set():
+                return got
+            best, _sure, ranked = best_match(cand["title"], cand["artist"], cand["duration"], wait=False)
+    except Blocked:
+        return _elsewhere(cand, folder, cancel)
     if best is None or cancel.is_set():
         return None
     opts = {"format": "bestaudio/best", "outtmpl": str(folder / "%(id)s.%(ext)s"),
             "noplaylist": True, "quiet": True, "no_warnings": True, "noprogress": True, "retries": 3,
             "restrictfilenames": True, "windowsfilenames": True}
-    from . import ytguard
-    if ytguard.throttled():
-        return None  # YouTube vient de bloquer : pas de découvertes pour l'instant (les imports passent avant)
     opts.update(ytguard.extra_opts())
     last = None
     for client in (None, ["tv", "web_safari"], ["android_vr", "ios"]):  # YouTube refuse parfois un client (403)
-        o = dict(opts)
+        if ytguard.pause_left() > 0:
+            return _elsewhere(cand, folder, cancel)
+        ytguard.gate()
+        o = dict(opts, extractor_args=ytguard.LIGHT)
         if client:
             o["extractor_args"] = {"youtube": {"player_client": client}}
             o["format"] = "bestaudio/best"
         try:
             with yt_dlp.YoutubeDL(o) as ydl:
+                ytguard.share_player(ydl)
                 info = ydl.extract_info(best["url"], download=True)
                 path = ""
                 for d in info.get("requested_downloads") or []:
@@ -127,8 +160,8 @@ def download(cand, folder, cancel):
         except Exception as e:
             last = e
             if ytguard.is_bot(e):
-                ytguard.mark_blocked()
-                return None
+                ytguard.mark_blocked(e)
+                return _elsewhere(cand, folder, cancel)
             if cancel.is_set():
                 return None
     if last:

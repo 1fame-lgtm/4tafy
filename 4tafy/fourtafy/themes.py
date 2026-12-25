@@ -114,11 +114,22 @@ QPushButton#chip {{ background: {soft2}; color: {t}; border: none; border-radius
 QPushButton#chip:hover {{ background: {rgba(t, 0.16)}; }}
 QPushButton#chip:checked {{ background: {t}; color: {c['bg']}; font-weight: 600; }}
 QPushButton#avatar {{ background: transparent; border: none; border-radius: 20px; padding: 0; }}
-QLabel#stagekicker {{ color: {c['accent']}; font-size: {fs - 1}pt; font-weight: 800; letter-spacing: 1px; }}
-QLabel#stagetitle {{ font-size: {fs + 20}pt; font-weight: 800; }}
-QLabel#stageartist {{ color: {c['subtext']}; font-size: {fs + 3}pt; }}
-QLabel#stagelyric {{ color: {rgba(t, 0.34)}; font-size: {fs + 7}pt; font-weight: 700; }}
-QLabel#stagelyriccur {{ color: {t}; font-size: {fs + 7}pt; font-weight: 700; }}
+QLabel#stagekicker {{ color: rgba(255,255,255,0.62); font-size: {fs - 2}pt; font-weight: 700; letter-spacing: 1px; }}
+QLabel#stagetitle {{ color: #ffffff; font-size: {fs + 18}pt; font-weight: 800; }}
+QLabel#stageartist {{ color: rgba(255,255,255,0.74); font-size: {fs + 2}pt; }}
+QLabel#artistname {{ color: #ffffff; font-size: {fs + 36}pt; font-weight: 800; }}
+QLabel#artistnamesmall {{ color: #ffffff; font-size: {fs + 20}pt; font-weight: 800; }}
+QPushButton#stageghost {{ background: rgba(255,255,255,0.14); color: #ffffff; border: none; border-radius: 18px;
+    padding: 0 18px; font-weight: 600; }}
+QPushButton#stageghost:hover {{ background: rgba(255,255,255,0.24); }}
+QFrame#stagesep {{ background: rgba(255,255,255,0.13); border: none; }}
+QFrame#stagenext {{ background: transparent; border: none; border-radius: 9px; }}
+QFrame#stagenext:hover {{ background: rgba(255,255,255,0.08); }}
+QLabel#stagenexttitle {{ color: #ffffff; font-weight: 600; }}
+QLabel#stagenextsub {{ color: rgba(255,255,255,0.62); font-size: {fs - 1}pt; }}
+QPushButton#stageresume {{ background: #ffffff; color: #111111; border: none; border-radius: 18px;
+    padding: 0 20px 0 16px; font-weight: 700; }}
+QPushButton#stageresume:hover {{ background: #ececee; }}
 QPushButton#chip:checked {{ font-weight: 500; }}
 QPushButton#avatar:hover {{ background: {soft}; }}
 QFrame#bar {{ background: {rgba(c['panel'], min(1, op + 0.04))}; border-top: 1px solid {hair};

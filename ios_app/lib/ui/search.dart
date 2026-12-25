@@ -11,6 +11,7 @@ import '../services/deezer.dart';
 import '../services/importer.dart';
 import '../services/youtube.dart';
 import 'artist.dart';
+import 'look.dart';
 import 'widgets.dart';
 
 class SearchPage extends StatefulWidget {
@@ -123,7 +124,7 @@ class _SearchPageState extends State<SearchPage> {
       child: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(gap, 12, gap, 4),
-          child: Align(alignment: Alignment.centerLeft, child: Text(tr('Rechercher'), style: titleStyle(28))),
+          child: Align(alignment: Alignment.centerLeft, child: Text(tr('Rechercher'), style: titleStyle(32, w: FontWeight.w800))),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(gap, 8, gap, 6),
@@ -167,10 +168,35 @@ class _SearchPageState extends State<SearchPage> {
   Widget _results() {
     final text = q.trim();
     if (text.isEmpty) {
-      return ListView(children: [
-        EmptyNote(Icons.add_link_rounded,
-            tr('Cherche un son pour l\'ajouter, ou colle un lien : vidéo ou playlist YouTube, playlist ou album Spotify, Deezer.'),
-            action: PillButton(tr('Coller un lien'), icon: Icons.content_paste_rounded, onTap: _paste)),
+      return ListView(padding: EdgeInsets.fromLTRB(gap, 10, gap, endPad(context)), children: [
+        Press(
+          onTap: _paste,
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18)),
+            child: Row(children: [
+              Icon(Icons.add_link_rounded, color: pal.accent, size: 26),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('Coller un lien'), style: titleStyle(16)),
+                const SizedBox(height: 2),
+                Text(tr('Vidéo ou playlist YouTube, playlist ou album Spotify, Deezer.'), style: subStyle(13)),
+              ])),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text(tr('Parcourir'), style: titleStyle(20)),
+        const SizedBox(height: 12),
+        LayoutBuilder(builder: (context, c) {
+          final n = c.maxWidth >= 560 ? 3 : 2, w = (c.maxWidth - 10 * (n - 1)) / n;
+          return Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final (i, name) in _genres.indexed) _Genre(tr(name), i, w, () {
+              _c.text = tr(name);
+              _changed(tr(name));
+            }),
+          ]);
+        }),
       ]);
     }
     if (isLink) {
@@ -211,7 +237,7 @@ class _SearchPageState extends State<SearchPage> {
           }
         }
         final mineIds = [for (final t in mine) t.id];
-        return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        return ListView(padding: EdgeInsets.only(bottom: endPad(context)), children: [
           if (mine.isNotEmpty) ...[
             SectionTitle(tr('Dans ta bibliothèque')),
             for (var i = 0; i < mine.length; i++) TrackTile(mine[i], ids: mineIds, index: i),
@@ -260,6 +286,42 @@ class _SearchPageState extends State<SearchPage> {
   }
 }
 
+const _genres = ['Rap français', 'Pop', 'Afro', 'Électro', 'R&B', 'Rock', 'Lo-fi', 'Années 2000'];
+
+/// Case d'un genre : un dégradé calme et deux disques dans le coin.
+class _Genre extends StatelessWidget {
+  final String name;
+  final int i;
+  final double width;
+  final VoidCallback onTap;
+  const _Genre(this.name, this.i, this.width, this.onTap);
+
+  @override
+  Widget build(BuildContext context) {
+    final hue = (212 + i * 41) % 360.0;
+    Color c(double h, double v) => HSVColor.fromAHSV(1, h % 360, 0.62, v).toColor();
+    return Press(
+      onTap: onTap,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          width: width, height: 92,
+          decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [c(hue, 0.62), c(hue + 26, 0.38)])),
+          child: Stack(children: [
+            for (final (d, x, y) in const [(96.0, -30.0, -34.0), (44.0, -4.0, -8.0)])
+              Positioned(right: x, bottom: y, child: Container(width: d, height: d,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.13)))),
+            Padding(padding: const EdgeInsets.fromLTRB(14, 12, 40, 12), child: Text(name, maxLines: 2,
+                overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 16.5, height: 1.15,
+                    fontWeight: FontWeight.w800, letterSpacing: -0.2))),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class _Seg extends StatelessWidget {
   final String label;
   final bool on;
@@ -268,14 +330,14 @@ class _Seg extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: on ? pal.accent : pal.text.withValues(alpha: 0.08),
+    color: on ? pal.text : pal.text.withValues(alpha: 0.08),
     borderRadius: BorderRadius.circular(16),
     child: InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        child: Text(label, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: on ? pal.onAccent : pal.text)),
+        child: Text(label, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: on ? pal.bg : pal.text)),
       ),
     ),
   );
@@ -300,11 +362,11 @@ class _OnlinePlaylistPageState extends State<OnlinePlaylistPage> {
       future: tracks,
       builder: (context, s) {
         final items = s.data ?? const <OnlineItem>[];
-        return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        return ListView(padding: EdgeInsets.only(bottom: endPad(context)), children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(gap, 8, gap, 8),
             child: Column(children: [
-              Cover(url: widget.p.thumb, size: 180, radius: 10, icon: Icons.queue_music_rounded),
+              Cover(url: widget.p.thumb, size: 190, radius: 18, icon: Icons.queue_music_rounded),
               const SizedBox(height: 14),
               Text(widget.p.title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: titleStyle(22)),
               const SizedBox(height: 4),

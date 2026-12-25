@@ -16,6 +16,7 @@ import '../services/extras.dart';
 import 'add_menu.dart';
 import 'artist.dart';
 import 'home.dart';
+import 'look.dart';
 import 'sound.dart';
 import 'widgets.dart';
 import 'wrapped.dart';
@@ -38,7 +39,7 @@ class _SettingsPageState extends State<SettingsPage> {
       padding: const EdgeInsets.symmetric(horizontal: gap),
       child: Material(
       color: pal.card,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
         for (var i = 0; i < rows.length; i++) ...[
@@ -115,7 +116,7 @@ class _SettingsPageState extends State<SettingsPage> {
     appBar: AppBar(title: Text(tr('Réglages'), style: titleStyle(18))),
     body: ListenableBuilder(
       listenable: settings,
-      builder: (context, _) => ListView(padding: const EdgeInsets.only(bottom: 32), children: [
+      builder: (context, _) => ListView(padding: EdgeInsets.only(bottom: endPad(context)), children: [
         _group(tr('Apparence'), [
           _link(Icons.palette_outlined, tr('Thème'), () => _push(const ThemePage()), value: settings['preset'] as String),
           _link(Icons.language_rounded, tr('Langue'), () => showActions(context, actions: [
@@ -236,7 +237,7 @@ class ThemePage extends StatelessWidget {
     appBar: AppBar(title: Text(tr('Thème'), style: titleStyle(18))),
     body: ListenableBuilder(
       listenable: settings,
-      builder: (context, _) => ListView(padding: const EdgeInsets.all(gap), children: [
+      builder: (context, _) => ListView(padding: EdgeInsets.fromLTRB(gap, gap, gap, endPad(context)), children: [
         Text(tr('Couleur d\'accent'), style: titleStyle(15, w: FontWeight.w600)),
         const SizedBox(height: 10),
         Wrap(spacing: 12, runSpacing: 12, children: [
@@ -320,7 +321,7 @@ class StatsPage extends StatelessWidget {
     final ids = [for (final t in top) t.id];
     return Scaffold(
       appBar: AppBar(title: Text(tr('Statistiques d\'écoute'), style: titleStyle(18))),
-      body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      body: ListView(padding: EdgeInsets.only(bottom: endPad(context)), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(gap, 8, gap, 0),
           child: Row(children: [
@@ -408,7 +409,7 @@ class DuplicatesPage extends StatelessWidget {
       builder: (context, _) {
         final groups = findDuplicates(library);
         if (groups.isEmpty) return EmptyNote(Icons.check_circle_outline_rounded, tr('Aucun doublon dans ta bibliothèque.'));
-        return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        return ListView(padding: EdgeInsets.only(bottom: endPad(context)), children: [
           Padding(padding: const EdgeInsets.fromLTRB(gap, 4, gap, 4),
               child: Text(tr('Garde une version : les autres sont supprimées, leurs playlists, écoutes et likes sont reportés.'),
                   style: subStyle(13))),

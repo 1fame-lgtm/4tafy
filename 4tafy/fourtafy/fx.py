@@ -14,7 +14,7 @@ import time
 
 from PySide6.QtCore import QEasingCurve, QEvent, QObject, QPointF, QRect, QRectF, Qt, QTimer, QVariantAnimation
 from PySide6.QtGui import QColor, QCursor, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, \
-    QRadialGradient
+    QRadialGradient, QTransform
 from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QGraphicsDropShadowEffect, QWidget
 
 STEP = 56            # pas du quadrillage (px)
@@ -22,13 +22,15 @@ SPOT = 230           # rayon de la lumière sous la souris (px)
 
 # réglages et couleurs courants (posés par MainWindow.apply_theme → configure)
 STATE = {"grid": True, "hover": True, "motion": True, "glass": False, "glow": QColor("#1ed760"),
-         "accent": QColor("#1ed760"), "text": QColor("#ffffff"), "radius": 12}
+         "accent": QColor("#1ed760"), "text": QColor("#ffffff"), "radius": 12,
+         "vinyl": True, "wave": True, "tilt": True}
 
 
 def configure(settings):
     c = settings.colors
     STATE.update(grid=bool(settings["fx_grid"]), hover=bool(settings["fx_hover"]),
                  motion=bool(settings["fx_motion"]), accent=QColor(c["accent"]), text=QColor(c["text"]))
+    STATE.update({k: bool(settings["anim_" + k]) for k in ("vinyl", "wave", "tilt")})
     from . import glass
     STATE["glass"] = glass.is_on(settings)
     # verre liquide : les lueurs au survol sont blanches (reflets sur le verre) au lieu de la couleur d'accent
@@ -322,15 +324,17 @@ class HoverGlow:
 
 
 class CoverView(QWidget):
-    """Pochette qui zoome un peu au survol (dans son cadre arrondi : rien ne dépasse)."""
+    """Pochette qui réagit au survol. Dans une carte (pad > 0) elle s'incline sous la souris avec un reflet ; ailleurs,
+    ou si « Cartes en relief » est coupé, elle zoome un peu dans son cadre arrondi."""
 
-    def __init__(self, pixmap, size, radius=10, parent=None):
+    def __init__(self, pixmap, size, radius=10, parent=None, pad=0):
         super().__init__(parent)
-        self.setFixedSize(size, size)
+        self.setFixedSize(size + 2 * pad, size + 2 * pad)
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
         self._pm = pixmap
-        self._radius = radius
+        self._radius, self._pad = radius, pad
         self._z = 0.0
+        self._at = (0.0, 0.0)              # souris sur la pochette, de -1 à 1
 
     def setPixmap(self, pm):
         self._pm = pm
@@ -345,22 +349,49 @@ class CoverView(QWidget):
             self._z = z
             self.update()
 
+    def set_mouse(self, pos):
+        """Position de la souris (dans la carte) : l'inclinaison la suit."""
+        if self._pad and STATE["tilt"] and STATE["motion"]:
+            c = self.geometry().center()
+            h = self.width() / 2
+            self._at = (max(-1.0, min(1.0, (pos.x() - c.x()) / h)), max(-1.0, min(1.0, (pos.y() - c.y()) / h)))
+            self.update()
+
     def paintEvent(self, _):
         if self._pm is None or self._pm.isNull():
             return
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
-        w, h = self.width(), self.height()
-        if self._z > 0.001:
-            path = QPainterPath()
-            path.addRoundedRect(QRectF(0, 0, w, h), self._radius, self._radius)
+        g, z = self._pad, self._z
+        w, h = self.width() - 2 * g, self.height() - 2 * g
+        r = QRectF(-w / 2, -h / 2, w, h)
+        p.translate(self.width() / 2, self.height() / 2)
+        path = QPainterPath()
+        path.addRoundedRect(r, self._radius, self._radius)
+        if g and z > 0.001 and STATE["tilt"]:
+            x, y = self._at
+            p.setPen(Qt.NoPen)
+            for i in range(1, g):                       # ombre, du côté opposé à la souris
+                p.setBrush(QColor(0, 0, 0, int(15 * z)))
+                p.drawRoundedRect(r.adjusted(-i, -i, i, i).translated(-1.5 * x * z, 1.5 * z), self._radius + i,
+                                  self._radius + i)
+            tf = QTransform()
+            tf.rotate(11 * x * z, Qt.YAxis, 460)
+            tf.rotate(-11 * y * z, Qt.XAxis, 460)
+            tf.scale(1 + 0.02 * z, 1 + 0.02 * z)
+            p.setTransform(tf, True)
+            p.drawPixmap(r, self._pm, QRectF(self._pm.rect()))
+            shine = QRadialGradient(QPointF(x * w / 2, y * h / 2), w * 0.75)
+            shine.setColorAt(0, QColor(255, 255, 255, int(58 * z)))
+            shine.setColorAt(1, QColor(255, 255, 255, 0))
+            p.fillPath(path, shine)
+            p.end()
+            return
+        if z > 0.001:
             p.setClipPath(path)
-            s = 1 + 0.06 * self._z
-            p.translate(w / 2, h / 2)
-            p.scale(s, s)
-            p.translate(-w / 2, -h / 2)
-        p.drawPixmap(QRectF(0, 0, w, h), self._pm, QRectF(self._pm.rect()))
+            p.scale(1 + 0.06 * z, 1 + 0.06 * z)
+        p.drawPixmap(r, self._pm, QRectF(self._pm.rect()))
         p.end()
 
 
@@ -379,9 +410,12 @@ def glow_button(btn, strength=1.0):
     fx.setColor(_rgba(STATE["accent"], 0.55))
 
 
+HOLD = False        # pendant l'arrivée depuis « Qui écoute ? » (arrival.py) : la page est déjà complète
+
+
 def stagger(widgets, step_ms=22, limit=40):
     """Les widgets apparaissent l'un après l'autre, en fondu (invisibles dès maintenant, puis chacun son tour)."""
-    if not STATE["motion"]:
+    if not STATE["motion"] or HOLD:
         return
     from PySide6.QtCore import QPropertyAnimation
     from PySide6.QtWidgets import QGraphicsOpacityEffect

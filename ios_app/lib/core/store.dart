@@ -28,6 +28,8 @@ class Settings extends ChangeNotifier {
   static const defaults = <String, dynamic>{
     'language': 'fr',
     'preset': 'Aurore boréale',
+    'playlist_grid': true,   // bibliothèque : playlists en grille (sinon en liste, à réordonner)
+    'track_wall': false,     // « Tous les titres » en mur de pochettes
     'accent': '',
     'volume': 1.0,
     'shuffle': false,

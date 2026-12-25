@@ -64,14 +64,14 @@ void main() {
       final share = find.text(i18n.tr('Partager')), unshare = find.text(i18n.tr('Supprimer le lien de partage'));
       pushInTab!(PlaylistPage(p.id));
       await wait();
-      await t.tap(find.byIcon(Icons.more_horiz_rounded).last);
+      await t.tap(find.descendant(of: find.byType(SliverPersistentHeader), matching: find.byIcon(Icons.more_horiz_rounded)).last);
       await wait();
       expect(share, findsOneWidget);
       expect(unshare, findsNothing);
       await back();
       settings.data['online_shares'] = {p.id: {'code': 'a', 'token': 'b', 'url': 'https://x.y/s/a',
         'expires': DateTime.now().millisecondsSinceEpoch + 86400000}};
-      await t.tap(find.byIcon(Icons.more_horiz_rounded).last);
+      await t.tap(find.descendant(of: find.byType(SliverPersistentHeader), matching: find.byIcon(Icons.more_horiz_rounded)).last);
       await shot('21_menu_playlist');
       expect(unshare, findsOneWidget);
       await back();

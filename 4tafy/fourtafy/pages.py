@@ -9,8 +9,8 @@ from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit
                                QPushButton, QScrollArea, QSizePolicy, QTextEdit, QToolButton, QVBoxLayout, QWidget)
 
 from . import graphics as gfx
-from .online_search import Searcher, playlist_tracks, search_all, track_key
-from .widgets import ArtistLabel, Card, Clickable, ElidedLabel as _Elided, FlowLayout, Tile, TrackTable, \
+from .online_search import album_tracks, Searcher, playlist_tracks, search_all, track_key
+from .widgets import ArtistLabel, Card, Clickable, ElidedLabel as _Elided, EvenFlow, FlowLayout, Tile, TrackTable, \
     clear_layout, fmt_time, fmt_total
 
 
@@ -386,7 +386,7 @@ class HomePage(QScrollArea, OnlineAdder):
         self.pl_back = QPushButton("‹ Résultats")
         self.pl_back.setObjectName("ghost")
         self.pl_back.setCursor(Qt.PointingHandCursor)
-        self.pl_back.clicked.connect(lambda: self._run_search(force=True))
+        self.pl_back.clicked.connect(self._back_from_online)
         self.pl_import = QPushButton("  Importer la playlist")
         self.pl_import.setObjectName("accent")
         self.pl_import.setCursor(Qt.PointingHandCursor)
@@ -488,22 +488,38 @@ class HomePage(QScrollArea, OnlineAdder):
     # ------------------------------------------------------------------ playlists trouvées en ligne
     PLAYLIST_ROWS = 100   # sons affichés pour une playlist ouverte (l'import prend tout)
 
+    def _back_from_online(self):
+        """Retour aux résultats, ou à la page de l'artiste pour un album."""
+        artist = (self._pl or {}).get("artist")
+        if artist:
+            self._pl = None
+            self._on_text("")
+            self.m.show_artist(artist)
+        else:
+            self._run_search(force=True)
+
     def open_online_playlist(self, pl):
+        """Une playlist en ligne, ou un album (« artist » : l'artiste dont on vient)."""
+        album = pl.get("artist")
         self._pl = pl
         self._clear_rows()
+        self.content.hide()
+        self.results.show()
         self.pl_bar.show()
+        self.pl_back.setText(f"‹ {album}" if album else "‹ Résultats")
         self.pl_import.setEnabled(True)
-        self.pl_import.setText("  Importer la playlist")
+        self.pl_import.setText("  Importer l'album" if album else "  Importer la playlist")
         self.pl_import.setIcon(gfx.icon("download", "#ffffff"))
         n = pl["count"]
-        self.res_title.set_full(f"Playlist « {pl['title']} »")
-        self.res_info.set_full(f"{n} titre{'s' * (n > 1)} • {pl['creator']}" if pl["creator"] else
+        self.verticalScrollBar().setValue(0)
+        self.res_title.set_full(f"Album « {pl['title']} »" if album else f"Playlist « {pl['title']} »")
+        self.res_info.set_full(pl["creator"] if not n else f"{n} titre{'s' * (n > 1)} • {pl['creator']}" if pl["creator"] else
                                f"{n} titre{'s' * (n > 1)}")
-        self.res_status.setText("Chargement des sons de la playlist…")
+        self.res_status.setText("Chargement des sons de l'album…" if album else "Chargement des sons de la playlist…")
         self.verticalScrollBar().setValue(0)
 
         def job():
-            items = playlist_tracks(pl["id"])[: self.PLAYLIST_ROWS]
+            items = album_tracks(pl) if album else playlist_tracks(pl["id"])[: self.PLAYLIST_ROWS]
             return {"items": items, "playlists": [],
                     "thumbs": [(it["key"], it["thumb"]) for it in items if it["thumb"]]}, "Deezer"
         self._token = self.searcher.run(job)
@@ -511,7 +527,8 @@ class HomePage(QScrollArea, OnlineAdder):
     def import_online_playlist(self, pl):
         """Toute la playlist → une nouvelle playlist 4tafy (même nom, même pochette), sons retrouvés sur YouTube."""
         self.m.worker.add_urls([pl["link"]], "auto")
-        self.m.toast(f"Import de « {pl['title']} » lancé : {pl['count']} sons dans une nouvelle playlist")
+        self.m.toast(f"Import de « {pl['title']} » lancé : {pl['count']} sons dans une nouvelle playlist" if pl["count"]
+                     else f"Import de « {pl['title']} » lancé")
         if self._pl is pl:
             self.pl_import.setEnabled(False)
             self.pl_import.setText("  Import lancé")
@@ -610,7 +627,9 @@ class HomePage(QScrollArea, OnlineAdder):
         from .player import day_slot
         slot = day_slot()
         greet = {"matin": "Bonjour", "aprem": "Bon après-midi", "soir": "Bonsoir", "nuit": "Bonne nuit"}[slot]
-        self.lay.addWidget(_label(greet, "h1"))
+        from . import i18n, profiles
+        who = profiles.current()["name"]           # « Moi » : le nom d'un profil jamais renommé
+        self.lay.addWidget(_label(greet if who == "Moi" else f"{i18n.tr(greet)} {who}", "h1"))
         if not m.settings.data.get("iphone_banner_hidden"):    # petite bannière : installer 4tafy sur iPhone
             from .iphone_guide import IphoneBanner, IphoneGuideDialog
             ban = IphoneBanner(m.settings.colors)
@@ -661,7 +680,11 @@ class HomePage(QScrollArea, OnlineAdder):
             t = Tile(m.playlist_cover(pl, 64, 6), pl["name"])
             t.clicked.connect(lambda pid=pl["id"]: m.open_playlist(pid))
             tiles.append(t)
-        self.lay.addWidget(self._flow(tiles))
+        holder = QWidget()
+        fl = EvenFlow(holder, spacing=12)
+        for t in tiles:
+            fl.addWidget(t)
+        self.lay.addWidget(holder)
         self._add_mixes()
 
         # selon le moment de la journée : ce que tu écoutes d'habitude à cette heure-ci
@@ -719,6 +742,7 @@ class HomePage(QScrollArea, OnlineAdder):
         if lib.playlists:
             self.lay.addSpacing(10)
             self.lay.addWidget(_label("Tes playlists", "h2"))
+            from .fan import FanHover
             cards = []
             for pl in lib.playlists:
                 n = len(pl["tracks"])
@@ -727,6 +751,7 @@ class HomePage(QScrollArea, OnlineAdder):
                 c.clicked.connect(lambda pid=pl["id"]: m.open_playlist(pid))
                 c.play_clicked.connect(lambda pid=pl["id"]: m.play_playlist(pid))
                 c.right_clicked.connect(lambda pos, pid=pl["id"]: m.playlist_menu(pid, pos))
+                FanHover(m, c, pl["id"])             # au survol, ses pochettes se déplient
                 cards.append(c)
             self.lay.addWidget(self._flow(cards))
 
@@ -818,7 +843,7 @@ class TrackListPage(QWidget):
         self.shuffle_btn.setIconSize(QSize(30, 30))
         self.shuffle_btn.setToolTip("Lecture aléatoire")
         self.shuffle_btn.setCursor(Qt.PointingHandCursor)
-        self.shuffle_btn.clicked.connect(lambda: self.m.player.play_shuffled(self.table.visible_ids())
+        self.shuffle_btn.clicked.connect(lambda: self.m.player.play_shuffled(self._shown_ids())
                                          or self.m.sync_player_buttons())
         self.more_btn = QPushButton()
         self.more_btn.setObjectName("icon")
@@ -836,7 +861,18 @@ class TrackListPage(QWidget):
         bar.addWidget(self.play_btn)
         bar.addWidget(self.shuffle_btn)
         bar.addWidget(self.more_btn)
+        # bibliothèque : tout sur une ligne (titre, choix de la vue), le mur prend le reste de la page
+        from .wall import CoverWall, Segments
+        self.libtitle = _label("Ta bibliothèque", "h2")
+        self.libmeta = _label("", "small")
+        bar.addSpacing(6)
+        bar.addWidget(self.libtitle)
+        bar.addWidget(self.libmeta)
         bar.addStretch()
+        self.segs = Segments([("color", "Couleur"), ("plays", "Écoutes"), ("recent", "Récents"), ("list", "Liste")],
+                             lambda: self.m.settings.colors)
+        self.segs.changed.connect(self._set_library_view)
+        bar.addWidget(self.segs)
         # liste ou grille de pochettes
         self.view_btns = {}
         for key, tip in (("list", "Vue en liste"), ("grid", "Vue en grille")):
@@ -871,6 +907,9 @@ class TrackListPage(QWidget):
         self.grid.hide()
         self._grid_ids, self._grid_n, self._grid_flow = [], 0, None
         lay.addWidget(self.grid, 1)
+        self.wall = CoverWall(main)
+        self.wall.hide()
+        lay.addWidget(self.wall, 1)
         self.empty = _label("", "sub", wrap=True)
         self.empty.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.empty, 1)
@@ -885,7 +924,33 @@ class TrackListPage(QWidget):
     GRID_BATCH = 60
 
     def grid_on(self):
-        return bool(self.m.settings["library_grid"]) and self.mode != "search"
+        return bool(self.m.settings["library_grid"]) and self.mode not in ("search", "library")
+
+    def wall_on(self):
+        """Bibliothèque : mur de pochettes (Couleur, Écoutes, Récents) ou liste."""
+        return self.mode == "library" and self.m.settings["library_view"] != "list"
+
+    def _fit_library(self):
+        """Fenêtre étroite : le titre s'efface (la barre du haut dit déjà « Bibliothèque »), le filtre se resserre."""
+        lib = self.mode == "library"
+        wide = self.width() >= 960
+        self.segs.setVisible(lib)
+        self.libtitle.setVisible(lib and wide)
+        self.libmeta.setVisible(lib and wide)
+        self.search.setFixedWidth(220 if wide or not lib else 150)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._fit_library()
+
+    def _set_library_view(self, key):
+        self.m.settings["library_view"] = key
+        self.m.settings.save()
+        self.refresh()
+
+    def _shown_ids(self):
+        """Les sons affichés, dans l'ordre où on les voit."""
+        return self.wall.ids if self.wall_on() else self.table.visible_ids()
 
     def set_view(self, grid):
         self.m.settings["library_grid"] = bool(grid)
@@ -961,6 +1026,11 @@ class TrackListPage(QWidget):
         self.more_btn.setVisible(self.mode in ("playlist", "mix"))
         self.more_btn.setToolTip("Options du mix" if self.mode == "mix" else "Options de la playlist")
         self.cover.setVisible(self.mode != "search")
+        wall = self.wall_on()
+        self.header.setVisible(self.mode != "library")
+        self.libmeta.setText(meta)
+        self.segs.set_key(self.m.settings["library_view"])
+        self._fit_library()
         self.desc.setText("")
         if self.mode == "liked":
             self.title.setText("Titres likés")
@@ -991,7 +1061,7 @@ class TrackListPage(QWidget):
             self.cover.setToolTip("")
         self.desc.setVisible(bool(self.desc.text()))
         self.meta.setText(meta)
-        self._set_tint(self.cover.pixmap() if self.mode != "search" else None)
+        self._set_tint(self.cover.pixmap() if self.mode not in ("search", "library") else None)
         self.table.colors = m.settings.colors
         scroll = self.table.verticalScrollBar().value()
         self.table.set_tracks(tracks, sortable=self.mode not in ("playlist", "mix"))
@@ -1004,8 +1074,9 @@ class TrackListPage(QWidget):
         self.view_btns["list"].setChecked(not grid)
         self.view_btns["grid"].setChecked(grid)
         for b in self.view_btns.values():
-            b.setVisible(self.mode != "search")
-        self.table.setVisible(not empty and not grid)
+            b.setVisible(self.mode not in ("search", "library"))
+        self.table.setVisible(not empty and not grid and not wall)
+        self.wall.setVisible(not empty and wall)
         self.grid.setVisible(not empty and grid)
         if not grid:
             self._grid_flow = None
@@ -1022,6 +1093,9 @@ class TrackListPage(QWidget):
         self.table.apply_filter(text, hits)
         if self.grid_on() and self.table.rowCount():
             self._build_grid()
+        elif self.wall_on():
+            keep = set(self.table.visible_ids())
+            self.wall.set_tracks([t for t in self.tracks() if t["id"] in keep], self.m.settings["library_view"])
 
     def _rows_moved(self, rows, to):
         """Glisser-déposer dans une playlist : nouvel ordre enregistré tout de suite."""
@@ -1039,7 +1113,7 @@ class TrackListPage(QWidget):
             self.m.change_playlist_cover(self.pid)
 
     def _play_all(self):
-        ids = self.table.visible_ids()
+        ids = self._shown_ids()
         cur = self.m.player.current_id
         if cur in ids and self.m.player.original[:len(ids)] == ids:
             self.m.player.toggle()
@@ -1185,8 +1259,20 @@ class QueuePage(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(28, 6, 28, 8)
         lay.setSpacing(10)
-        lay.addWidget(_label("File d'attente", "h1"))
-        lay.addWidget(_label("En cours de lecture", "h3"))
+        from .carousel import QueueCarousel
+        from .wall import Segments
+        top = QHBoxLayout()
+        top.addWidget(_label("File d'attente", "h1"))
+        top.addStretch()
+        self.kind = Segments([("carousel", "Carrousel"), ("list", "Liste")], lambda: main.settings.colors)
+        self.kind.set_key("carousel" if main.settings["queue_carousel"] else "list")
+        self.kind.changed.connect(self._set_kind)
+        top.addWidget(self.kind)
+        lay.addLayout(top)
+        self.carousel = QueueCarousel(main)
+        lay.addWidget(self.carousel)
+        self.now_lab = _label("En cours de lecture", "h3")
+        lay.addWidget(self.now_lab)
         self.now = TrackTable(main.lib, main.settings.colors)
         self.now.horizontalHeader().hide()
         self.now.setFixedHeight(62)
@@ -1205,8 +1291,24 @@ class QueuePage(QWidget):
         self.next.rows_moved.connect(self._rows_moved)
         lay.addWidget(self.next, 1)
 
+    def _set_kind(self, key):
+        self.m.settings["queue_carousel"] = key == "carousel"
+        self.m.settings.save()
+        self.refresh()
+
+    def resizeEvent(self, e):
+        self.carousel.set_cover(176 if self.height() >= 520 else 132)     # fenêtre basse : la liste garde sa place
+        super().resizeEvent(e)
+
     def refresh(self):
         p = self.m.player
+        on = bool(self.m.settings["queue_carousel"])
+        self.kind.set_key("carousel" if on else "list")
+        self.carousel.setVisible(on and bool(p.current))
+        self.now_lab.setVisible(not on)
+        self.now.setVisible(not on)
+        if on:
+            self.carousel.refresh()
         for tbl in (self.now, self.next):
             tbl.colors = self.m.settings.colors
             tbl.playing_id = p.current_id

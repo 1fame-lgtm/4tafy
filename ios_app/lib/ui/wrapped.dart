@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../app.dart';
 import '../core/i18n.dart';
 import '../services/extras.dart';
+import 'look.dart';
 import 'widgets.dart';
 
 class WrappedPage extends StatefulWidget {
@@ -47,7 +48,7 @@ class _WrappedPageState extends State<WrappedPage> {
     final w = computeWrapped(library, year);
     return Scaffold(
       appBar: AppBar(title: Text(tr('Wrapped'), style: titleStyle(18))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(gap, 4, gap, 32), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(gap, 4, gap, endPad(context)), children: [
         if (years.length > 1)
           SizedBox(
             height: 36,
@@ -99,7 +100,8 @@ class _StoryCard extends StatelessWidget {
       final d = DateTime.tryParse(iso);
       return d == null ? iso : '${d.day} ${tr(months[d.month - 1])}';
     }
-    return Container(
+    // image à partager, de taille fixe : elle ne suit pas la taille du texte de l'iPhone
+    return MediaQuery.withNoTextScaling(child: Container(
       width: 360,
       height: 640,
       padding: const EdgeInsets.fromLTRB(26, 30, 26, 24),
@@ -160,7 +162,7 @@ class _StoryCard extends StatelessWidget {
           ]),
         ]),
       ),
-    );
+    ));
   }
 
   Widget _mini(String big, String small) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

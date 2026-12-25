@@ -68,11 +68,16 @@ def photo_file(p):
     return f if f and f.exists() else None
 
 
+SWITCHED = False        # 4tafy vient d'être relancé par un changement de profil
+
+
 def startup_profile():
     """Profil à ouvrir : celui choisi juste avant une relance (changement de profil), sinon le dernier utilisé."""
+    global SWITCHED
     pid = os.environ.pop("FOURTAFY_PROFILE", None)
     d = load()
     if pid and get(pid, d):
+        SWITCHED = not os.environ.get("FOURTAFY_SELFTEST")
         return pid
     return d["current"]
 

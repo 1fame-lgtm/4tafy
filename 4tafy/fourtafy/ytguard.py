@@ -120,6 +120,24 @@ def deno_path():
     return shutil.which("deno") or ""
 
 
+# Pas de liste HLS (flux vidéo en direct, jamais utilisés pour le son) : une demande de moins par titre
+LIGHT = {"youtube": {"skip": ["hls"]}}
+_players = {}          # lecteur JavaScript de YouTube, le même pour tous les titres
+
+
+def share_player(ydl):
+    """Garde le lecteur JavaScript de YouTube pour toute la session, comme un navigateur, au lieu de le reprendre à
+    chaque titre (plusieurs Mo)."""
+    try:
+        ie = ydl.get_info_extractor("Youtube")
+        if isinstance(ie._code_cache, dict):
+            ie._code_cache = _players
+    except Exception:
+        return                                       # yt-dlp a changé : il le reprendra à chaque fois
+    while len(_players) > 4:
+        _players.pop(next(iter(_players)), None)
+
+
 def extra_opts():
     """Options yt-dlp communes : moteur JavaScript, cookies du navigateur si activés, requêtes espacées en mode
     lent."""

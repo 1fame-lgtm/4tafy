@@ -1,20 +1,25 @@
 """Page ARTISTE : on y arrive en cliquant sur un nom d'artiste (liste des titres, lecteur, paroles, recherche en
 ligne, clic droit → Voir l'artiste).
-En haut : ses sons de la bibliothèque (y compris ceux où il est en featuring). En dessous : ses titres les plus
-écoutés sur Deezer, avec « Ajouter » pour ceux qu'on n'a pas encore (même circuit que la recherche de l'accueil)."""
+En haut, un bandeau aux couleurs de l'artiste (sa photo, son nom, tes écoutes) ; quand on défile, le nom se range dans
+la barre du haut. Ensuite : tes sons les plus écoutés de cet artiste et ses albums, tous ses sons de la bibliothèque
+(featurings compris), puis ses titres populaires sur Deezer, avec « Ajouter » pour ceux qu'on n'a pas encore."""
 import re
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtCore import QEasingCurve, QRectF, QSize, Qt, QTimer, QVariantAnimation
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPixmap
+from PySide6.QtWidgets import (QBoxLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout,
+                               QWidget)
 
 from . import graphics as gfx
 from .matcher import norm
+from .i18n import tr
 from .online_search import Searcher
 from .pages import OnlineAdder, OnlineRow
-from .widgets import ElidedLabel, TrackTable, artist_names, clear_layout, fmt_total
+from .fx import CoverView
+from .stage_view import motion, soft_shadow
+from .widgets import Card, Clickable, ElidedLabel, FlowLayout, TrackTable, artist_names, clear_layout, fmt_total
 
-AVATAR = 180
+PHOTO = 216                        # photo de l'artiste, penchée dans le bandeau
 TOP_SHOWN = 10                     # titres populaires visibles avant « Afficher plus »
 _FEAT = re.compile(r"[(\[]\s*(?:feat\.?|ft\.?|with)\s+([^)\]]+)[)\]]", re.I)   # « Titre (feat. X) »
 
@@ -48,6 +53,105 @@ def _label(text, name, wrap=False):
     return lb
 
 
+class Banner(QWidget):
+    """Bandeau aux couleurs de l'artiste, avec sa photo penchée à droite (elle arrive en glissant)."""
+
+    def __init__(self):
+        super().__init__()
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setFixedHeight(268)
+        self._cols, self._mesh, self._pm, self._shadow = None, None, None, None
+        self._k = 1.0
+        self._anim = QVariantAnimation(self, startValue=0.0, endValue=1.0, duration=520)
+        self._anim.setEasingCurve(QEasingCurve.OutCubic)
+        self._anim.valueChanged.connect(self._step)
+
+    def _step(self, v):
+        self._k = float(v)
+        self.update()
+
+    def set_look(self, cols, pm, animate):
+        self._cols, self._pm, self._mesh = cols, pm, None
+        if animate and motion() and self.isVisible():
+            self._anim.stop()
+            self._anim.start()
+        self.update()
+
+    def roomy(self):
+        """Assez large pour la photo à côté du nom."""
+        return self.width() >= 640
+
+    def resizeEvent(self, e):
+        self._mesh = None
+        super().resizeEvent(e)
+
+    def paintEvent(self, _e):
+        if not self._cols:
+            return
+        from .karaoke import mesh_image
+        p = QPainter(self)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(self.rect()), 18, 18)
+        p.setClipPath(path)
+        if self._mesh is None:
+            self._mesh = mesh_image(self._cols, self.width(), self.height(), 4.0)
+        p.drawImage(QRectF(self.rect()), self._mesh)
+        if self._pm is not None and self.roomy():
+            if self._shadow is None:
+                self._shadow = soft_shadow(PHOTO, 20, 30, 14, 160)
+            sh, pad = self._shadow
+            p.translate(self.width() - 40 - PHOTO / 2 + 70 * (1 - self._k), self.height() / 2)
+            p.rotate(6 + 10 * (1 - self._k))
+            p.setOpacity(self._k)
+            r = QRectF(-PHOTO / 2, -PHOTO / 2, PHOTO, PHOTO)
+            p.drawPixmap(QRectF(r.x() - pad, r.y() - pad, PHOTO + 2 * pad, PHOTO + 2 * pad + 14), sh, QRectF(sh.rect()))
+            p.drawPixmap(r, self._pm, QRectF(self._pm.rect()))
+        p.end()
+
+
+class TopRow(Clickable):
+    """Un de tes sons les plus écoutés : pochette, titre, barre et nombre d'écoutes."""
+
+    def __init__(self, page, t, i, best):
+        super().__init__("card")
+        self.t, self.i, self.k = t, i, t.get("plays", 0) / max(1, best)
+        self.page = page
+        self.setFixedHeight(54)
+        h = QHBoxLayout(self)
+        h.setContentsMargins(8, 6, 12, 6)
+        h.setSpacing(12)
+        self.cov = CoverView(gfx.track_cover(t, 40, 6), 40, 6)
+        h.addWidget(self.cov)
+        h.addWidget(ElidedLabel(t["title"], "h3"), 3)
+        self.bar = QWidget()
+        self.bar.setMinimumWidth(50)
+        self.bar.paintEvent = self._bar
+        h.addWidget(self.bar, 2)
+        n = t.get("plays", 0)
+        lab = _label(f"{n} écoute{'s' * (n > 1)}", "small")
+        lab.setMinimumWidth(76)
+        lab.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        h.addWidget(lab)
+
+    def glow_changed(self, k):
+        self.cov.set_zoom(k)
+
+    def _bar(self, _e):
+        p = QPainter(self.bar)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        c = QColor(self.page.m.settings.colors["text"])
+        c.setAlphaF(0.10)
+        r = QRectF(0, self.bar.height() / 2 - 2, self.bar.width(), 4)
+        p.setBrush(c)
+        p.drawRoundedRect(r, 2, 2)
+        p.setBrush(QColor(self.page.color))
+        r.setWidth(max(4.0, r.width() * self.k))
+        p.drawRoundedRect(r, 2, 2)
+        p.end()
+
+
 class ArtistPage(QScrollArea, OnlineAdder):
     def __init__(self, main):
         super().__init__()
@@ -66,55 +170,75 @@ class ArtistPage(QScrollArea, OnlineAdder):
         lay.setSpacing(14)
         self.setWidget(body)
 
-        # en-tête : photo ronde + nom
-        head = QHBoxLayout()
-        head.setSpacing(24)
-        self.avatar = QLabel()
-        self.avatar.setFixedSize(AVATAR, AVATAR)
-        head.addWidget(self.avatar, 0, Qt.AlignBottom)
-        info = QVBoxLayout()
-        info.setSpacing(4)
+        self.color = QColor(main.settings.colors["accent"])
+        # bandeau : nom, écoutes, boutons ; la photo est dessinée à droite
+        self.banner = Banner()
+        info = QVBoxLayout(self.banner)
+        info.setContentsMargins(30, 24, 30, 26)
+        info.setSpacing(2)
         info.addStretch()
-        info.addWidget(_label("ARTISTE", "section"))
-        self.title = _label("", "h1", wrap=True)
+        self.kicker = ElidedLabel("", "stagekicker")
+        info.addWidget(self.kicker)
+        self.title = ElidedLabel("", "artistname")
         info.addWidget(self.title)
-        self.meta = _label("", "small")
+        self.meta = ElidedLabel("", "stageartist")
         info.addWidget(self.meta)
-        self.fans = _label("", "small")
-        info.addWidget(self.fans)
-        head.addLayout(info, 1)
-        lay.addLayout(head)
-
-        # lecture
+        info.addSpacing(16)
         bar = QHBoxLayout()
-        bar.setSpacing(10)
-        self.play_btn = QPushButton()
-        self.play_btn.setObjectName("playbig")
-        self.play_btn.setFixedSize(56, 56)
-        self.play_btn.setIconSize(QSize(26, 26))
-        self.play_btn.setCursor(Qt.PointingHandCursor)
-        self.play_btn.setToolTip("Lire")
+        bar.setSpacing(12)
+        self.play_btn = QPushButton("  Écouter")
+        self.play_btn.setObjectName("stageresume")
+        self.play_btn.setIcon(gfx.icon("play", "#111111"))
+        self.play_btn.setIconSize(QSize(15, 15))
         self.play_btn.clicked.connect(self._play_all)
         self.shuffle_btn = QPushButton()
-        self.shuffle_btn.setObjectName("icon")
-        self.shuffle_btn.setIconSize(QSize(30, 30))
+        self.shuffle_btn.setObjectName("stageghost")
+        self.shuffle_btn.setIcon(gfx.icon("shuffle", "#ffffff"))
+        self.shuffle_btn.setIconSize(QSize(18, 18))
         self.shuffle_btn.setToolTip("Lecture aléatoire")
-        self.shuffle_btn.setCursor(Qt.PointingHandCursor)
         self.shuffle_btn.clicked.connect(self._shuffle)
-        bar.addWidget(self.play_btn)
-        bar.addWidget(self.shuffle_btn)
         self.follow_btn = QPushButton("Suivre")
-        self.follow_btn.setObjectName("ghost")
-        self.follow_btn.setCursor(Qt.PointingHandCursor)
+        self.follow_btn.setObjectName("stageghost")
         self.follow_btn.setToolTip("Ses nouveaux sons passent en premier dans « Nouvelles sorties », et 4tafy te "
                                    "prévient quand il en sort un")
         self.follow_btn.clicked.connect(self._toggle_follow)
-        bar.addSpacing(6)
-        bar.addWidget(self.follow_btn)
+        for btn in (self.play_btn, self.shuffle_btn, self.follow_btn):
+            btn.setFixedHeight(36)
+            btn.setCursor(Qt.PointingHandCursor)
+            bar.addWidget(btn)
         bar.addStretch()
-        lay.addLayout(bar)
-        main.bind_icon(self.play_btn, "play", "on_accent")
-        main.bind_icon(self.shuffle_btn, "shuffle", "subtext")
+        info.addLayout(bar)
+        info.addStretch()
+        self.info = info
+        lay.addWidget(self.banner)
+
+        # les plus écoutés | albums (l'un sous l'autre si la fenêtre est étroite)
+        self.duo = QBoxLayout(QBoxLayout.LeftToRight)
+        self.duo.setSpacing(28)
+        self.best_box = QWidget()
+        bl = QVBoxLayout(self.best_box)
+        bl.setContentsMargins(0, 10, 0, 0)
+        bl.setSpacing(4)
+        bl.addWidget(_label("Tes plus écoutés", "h2"))
+        self.best_list = QVBoxLayout()
+        self.best_list.setSpacing(2)
+        bl.addLayout(self.best_list)
+        bl.addStretch()
+        self.duo.addWidget(self.best_box, 1)
+        self.albums_box = QWidget()
+        al = QVBoxLayout(self.albums_box)
+        al.setContentsMargins(0, 10, 0, 0)
+        al.setSpacing(4)
+        al.addWidget(_label("Albums", "h2"))
+        holder = QWidget()
+        self.albums_flow = FlowLayout(holder, spacing=6)
+        al.addWidget(holder)
+        al.addStretch()
+        self.album_cards = {}
+        self.duo.addWidget(self.albums_box, 1)
+        lay.addLayout(self.duo)
+        self.albums_box.hide()
+        self.verticalScrollBar().valueChanged.connect(self._scrolled)
 
         # ses sons dans la bibliothèque
         lay.addWidget(_label("Dans ta bibliothèque", "h2"))
@@ -159,10 +283,13 @@ class ArtistPage(QScrollArea, OnlineAdder):
 
     # ------------------------------------------------------------------ ouverture
     def open(self, name):
-        if name != self.name:
-            self.verticalScrollBar().setValue(0)
+        new = name != self.name
         self.name = name
         self.refresh()
+        self.verticalScrollBar().setValue(0)
+        self._look(animate=True)
+        if new:
+            self._scrolled(0)
         if self._loaded_for != norm(name):
             self._load_online()
 
@@ -174,22 +301,25 @@ class ArtistPage(QScrollArea, OnlineAdder):
 
     def _sync_follow(self):
         from . import follow
-        on = follow.is_followed(self.m.settings, self.name)
-        self.follow_btn.setText("Suivi" if on else "Suivre")
-        self.follow_btn.setObjectName("accent" if on else "ghost")
-        self.follow_btn.style().unpolish(self.follow_btn)
-        self.follow_btn.style().polish(self.follow_btn)
+        self.follow_btn.setText("Suivi" if follow.is_followed(self.m.settings, self.name) else "Suivre")
 
     def refresh(self):
         """Partie bibliothèque (rappelée quand la bibliothèque change : un son ajouté apparaît tout de suite)."""
         m = self.m
-        tracks = artist_tracks(m.lib, self.name)
+        tracks = self._tracks = artist_tracks(m.lib, self.name)
         n = len(tracks)
-        self.title.setText(self.name)
+        self.title.set_full(self.name)
         self._sync_follow()
-        self.meta.setText(f"{n} titre{'s' * (n > 1)} • {fmt_total(sum(t['duration'] for t in tracks))}")
-        self._set_fans()
-        self._set_avatar(tracks)
+        self._set_meta()
+        self._look()
+        best = sorted((t for t in tracks if t.get("plays")), key=lambda t: -t["plays"])[:5]
+        clear_layout(self.best_list)
+        for i, t in enumerate(best):
+            row = TopRow(self, t, i, best[0]["plays"])
+            row.clicked.connect(lambda i=i, ids=[x["id"] for x in best]: m.play_ids(ids, i))
+            row.right_clicked.connect(lambda pos, tid=t["id"]: m.track_menu([tid], pos))
+            self.best_list.addWidget(row)
+        self.best_box.setVisible(len(best) > 1)
         self.table.colors = m.settings.colors
         self.table.set_tracks(tracks)
         self.table.playing_id = m.player.current_id
@@ -199,29 +329,72 @@ class ArtistPage(QScrollArea, OnlineAdder):
         self.lib_empty.setText("" if tracks else "Aucun son de cet artiste dans ta bibliothèque pour l'instant : "
                                                   "ajoute-en depuis ses titres populaires ci-dessous.")
         self.lib_empty.setVisible(not tracks)
-        self.play_btn.setEnabled(bool(tracks))
-        self.shuffle_btn.setEnabled(bool(tracks))
+        self.play_btn.setVisible(bool(tracks))
+        self.shuffle_btn.setVisible(bool(tracks))
         self._refresh_rows()
 
-    def _set_avatar(self, tracks):
-        pm = self._pictures.get(norm(self.name))
-        if pm is None:
-            pm = gfx.track_cover(tracks[0], AVATAR, AVATAR // 2) if tracks else \
-                gfx.cover("", AVATAR, AVATAR // 2, self.name)
-        self.avatar.setPixmap(pm)
-        img = pm.toImage().scaled(1, 1, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-        h, s, v, _ = QColor(img.pixel(0, 0)).getHsv()
-        self.m.set_tint(QColor.fromHsv(max(0, h), min(255, s + 40), max(110, min(200, v + 30))))
-
-    def _set_fans(self):
+    def _set_meta(self):
+        tracks = self._tracks
+        n, plays = len(tracks), sum(t.get("plays", 0) for t in tracks)
         fans = self._fans.get(norm(self.name))
-        self.fans.setText(f"{fans:,} fans sur Deezer".replace(",", " ") if fans else "")
-        self.fans.setVisible(bool(fans))
+        top = tr("Artiste") + (" · " + tr(f"{plays} écoute{'s' * (plays > 1)}") if plays else "")
+        self.kicker.set_full(top.upper())
+        parts = [f"{n} titre{'s' * (n > 1)} • {fmt_total(sum(t['duration'] for t in tracks))}"] if n else []
+        if fans:
+            parts.append(f"{fans:,} fans sur Deezer".replace(",", " "))
+        self.meta.set_full(" • ".join(tr(x) for x in parts))
+
+    def _look(self, animate=False):
+        """Couleurs du bandeau et photo : celle de Deezer, sinon la pochette de son titre le plus écouté."""
+        from .karaoke import cover_color, palette_from_cover
+        tracks, accent = self._tracks, self.m.settings.colors["accent"]
+        dpr = self.devicePixelRatioF()
+        size, key = int(PHOTO * dpr), norm(self.name)
+        pic = self._pictures.get(key)
+        t = max(tracks, key=lambda t: t.get("plays", 0)) if tracks else {"id": "artiste:" + key, "title": self.name}
+        pm = pic or (gfx.track_cover(t, size, int(20 * dpr)) if tracks else gfx.cover("", size, int(20 * dpr), self.name))
+        from .nowplaying import pixmap_tint
+        self.color = pixmap_tint(pm, self.m.settings.colors) or cover_color(t if tracks else None, accent)
+        flat = QPixmap(pm)
+        cols = palette_from_cover({"id": f"artiste:{key}:{bool(pic)}"}, self.color, flat)
+        now = (key, bool(pic), t.get("id"))
+        if animate or now != getattr(self, "_shown", None):
+            self._shown = now
+            self.banner.set_look(cols, pm, True)
+
+    def _scrolled(self, v):
+        """Le nom quitte l'écran avec le bandeau : il se range dans la barre du haut."""
+        if self.m.view[0] != "artist":
+            return
+        want = self.name if v > self.banner.y() + self.title.y() + self.title.height() else ""
+        lab = self.m.toolbar_title
+        if lab.text() != want:
+            lab.setText(want)
+            QTimer.singleShot(0, self.m._place_topsearch)      # une fois la largeur du titre recalculée
+            if want:
+                from .anim import fade_in
+                fade_in(lab, 200)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        w = self.viewport().width() - 56
+        self.duo.setDirection(QBoxLayout.LeftToRight if w >= 900 else QBoxLayout.TopToBottom)
+        self.duo.setSpacing(28 if w >= 900 else 6)
+        roomy = w >= 640                           # la photo a sa place réservée : le nom ne passe jamais dessous
+        self.info.setContentsMargins(30, 24, PHOTO + 90 if roomy else 30, 26)
+        name = "artistname" if roomy else "artistnamesmall"
+        if self.title.objectName() != name:
+            self.title.setObjectName(name)
+            self.title.style().unpolish(self.title)
+            self.title.style().polish(self.title)
 
     # ------------------------------------------------------------------ titres populaires
     def _clear_rows(self):
         clear_layout(self.top_list)
         self.rows = {}
+        clear_layout(self.albums_flow)
+        self.album_cards = {}
+        self.albums_box.hide()
 
     def _load_online(self):
         self._clear_rows()
@@ -245,7 +418,13 @@ class ArtistPage(QScrollArea, OnlineAdder):
             self.top_status.setText(f"« {self.name} » n'a pas été trouvé sur Deezer : seuls tes sons sont affichés.")
             return
         self._fans[norm(self.name)] = artist["fans"]
-        self._set_fans()
+        self._set_meta()
+        for al in res.get("albums", ()):
+            c = Card(gfx.cover("", 118, 10, al["title"]), al["title"], al["year"], 118)
+            c.clicked.connect(lambda al=al: self._open_album(al))
+            self.album_cards[al["key"]] = c
+            self.albums_flow.addWidget(c)
+        self.albums_box.setVisible(bool(self.album_cards))
         self.top_info.set_full("Les plus écoutés sur Deezer • « Ajouter » télécharge le son dans ta bibliothèque")
         for i, it in enumerate(res["items"]):
             if it["key"] in self.rows:
@@ -257,6 +436,10 @@ class ArtistPage(QScrollArea, OnlineAdder):
         self.more_btn.setVisible(len(self.rows) > TOP_SHOWN)
         self._refresh_rows()
 
+    def _open_album(self, al):
+        self.m.show_home()
+        self.m.home.open_online_playlist(al)
+
     def _show_all(self):
         for row in self.rows.values():
             row.show()
@@ -266,10 +449,16 @@ class ArtistPage(QScrollArea, OnlineAdder):
         if token != self._token:
             return
         if key == "artist:picture":
-            pm = gfx.square_from_bytes(data, AVATAR, AVATAR // 2)
+            dpr = self.devicePixelRatioF()
+            pm = gfx.square_from_bytes(data, int(PHOTO * dpr), int(20 * dpr))
             if pm:
                 self._pictures[norm(self.name)] = pm
-                self._set_avatar([])
+                self._look()
+            return
+        if key in self.album_cards:
+            pm = gfx.square_from_bytes(data, 118, 10)
+            if pm:
+                self.album_cards[key].cover.setPixmap(pm)
             return
         row = self.rows.get(key)
         pm = gfx.square_from_bytes(data, 46, 6) if row else None

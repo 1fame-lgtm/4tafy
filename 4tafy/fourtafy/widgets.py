@@ -212,6 +212,26 @@ class FlowLayout(QLayout):
         return y + line_h - rect.y()
 
 
+class EvenFlow(FlowLayout):
+    """Comme FlowLayout, mais les éléments s'élargissent ensemble pour remplir toute la ligne."""
+    def __init__(self, parent=None, spacing=16, least=240):
+        super().__init__(parent, spacing)
+        self._least = least
+
+    def _do(self, rect, test):
+        if not self._items:
+            return 0
+        n = max(1, int((rect.width() + self._sp) // (self._least + self._sp)))
+        w = (rect.width() - self._sp * (n - 1)) / n
+        h = max(it.sizeHint().height() for it in self._items)
+        for i, it in enumerate(self._items):
+            if not test:
+                x = round(rect.x() + (i % n) * (w + self._sp))
+                it.setGeometry(QRect(x, rect.y() + (i // n) * (h + self._sp), int(w), h))
+        rows = (len(self._items) + n - 1) // n
+        return rows * h + (rows - 1) * self._sp
+
+
 class ElidedLabel(QLabel):
     """Texte sur une ligne, raccourci avec « … » selon la place disponible (jamais de chevauchement)."""
 
@@ -374,21 +394,25 @@ class Card(Clickable):
         super().__init__("card", parent)
         self.setFixedWidth(size + 20)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(10, 10, 10, 12)
+        lay.setContentsMargins(2, 2, 2, 12)
         lay.setSpacing(2)
-        img = CoverView(pixmap, size, 10)
+        img = CoverView(pixmap, size, 10, pad=8)       # 8 px autour : la place de s'incliner
         self.cover = img
         lay.addWidget(img)
-        lay.addSpacing(8)
+        lay.addSpacing(0)
         fm = QFontMetrics(self.font())
         title, subtitle = tr(title), tr(subtitle)
-        t = QLabel(fm.elidedText(title, Qt.ElideRight, size))
+        big = QFont(self.font())                   # le titre est plus gros et plus gras que le texte courant
+        big.setPointSizeF(big.pointSizeF() + 1)
+        big.setWeight(QFont.Bold)
+        t = QLabel(QFontMetrics(big).elidedText(title, Qt.ElideRight, size))
         t.setObjectName("h3")
         t.setToolTip(title)
         s = QLabel(fm.elidedText(subtitle, Qt.ElideRight, size))
         s.setObjectName("small")
-        lay.addWidget(t)
-        lay.addWidget(s)
+        for x in (t, s):
+            x.setContentsMargins(8, 0, 8, 0)
+            lay.addWidget(x)
         self.play = None
         if play_icon is not None:
             self.play = QPushButton(self)          # posé sur la pochette (la pochette laisse passer la souris)
@@ -404,7 +428,12 @@ class Card(Clickable):
     def glow_changed(self, k):
         self.cover.set_zoom(k)
 
+    def mouseMoveEvent(self, e):
+        self.cover.set_mouse(e.position())
+        super().mouseMoveEvent(e)
+
     def enterEvent(self, e):
+        self.cover.set_mouse(e.position())
         if self.play:
             from .fx import glow_button
             glow_button(self.play, 0.8)
@@ -424,15 +453,14 @@ class Tile(Clickable):
     """Raccourci horizontal (pochette + nom), comme en haut de l'accueil Spotify."""
     def __init__(self, pixmap, title, parent=None):
         super().__init__("tile", parent)
-        self.setFixedSize(300, 64)
+        self.setFixedHeight(64)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 12, 0)
         lay.setSpacing(14)
         img = CoverView(pixmap, 64, 6)
         self.cover = img
         lay.addWidget(img)
-        t = QLabel(QFontMetrics(self.font()).elidedText(tr(title), Qt.ElideRight, 200))
-        t.setObjectName("h3")
+        t = ElidedLabel(title, "h3")
         lay.addWidget(t, 1)
 
     def glow_changed(self, k):

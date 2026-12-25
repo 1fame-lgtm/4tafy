@@ -3,7 +3,7 @@ du rond de profil (barre d'icônes de gauche)."""
 import math
 import time
 
-from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QVariantAnimation, Signal
+from PySide6.QtCore import QEasingCurve, QEvent, QEventLoop, QPoint, QPointF, QRectF, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QRadialGradient
 from PySide6.QtWidgets import (QDialog, QFileDialog, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
                                QVBoxLayout, QWidget)
@@ -59,24 +59,35 @@ class _Backdrop(QWidget):
     def __init__(self, c, radius=14, card=False):
         super().__init__()
         self.c, self.radius, self.card = c, radius, card
+        self.margin = 0                 # ombre autour de la fenêtre (comme celle de 4tafy)
+
+    def body(self):
+        m = self.margin
+        return QRectF(self.rect()).adjusted(m, m, -m, -m)
 
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        r = QRectF(self.rect())
+        r, m = self.body(), self.margin
+        p.setPen(Qt.NoPen)
+        for i in range(m, 0, -1):       # la même ombre que chrome.WindowBackground
+            p.setBrush(QColor(0, 0, 0, int(70 * (1 - i / m) ** 2.2) + 1))
+            p.drawRoundedRect(r.adjusted(-i, -i + 3, i, i + 3), self.radius + i, self.radius + i)
         path = QPainterPath()
         path.addRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), self.radius, self.radius)
         base = QColor(self.c["bg"])
-        p.fillPath(path, base.darker(140) if not self.card else base)
+        dark = base.lightness() < 140
+        p.fillPath(path, base if self.card else base.darker(140 if dark else 103))
         if not self.card:
             for cx, cy, col, a in ((0.3, 0.3, self.c["accent"], 70), (0.78, 0.75, "#7b2ff7", 55)):
-                g = QRadialGradient(QPointF(r.width() * cx, r.height() * cy), r.width() * 0.42)
+                g = QRadialGradient(QPointF(r.x() + r.width() * cx, r.y() + r.height() * cy), r.width() * 0.42)
                 k = QColor(col)
-                k.setAlpha(a)
+                k.setAlpha(a if dark else a // 3)            # thème clair : lueurs plus légères
                 g.setColorAt(0, k)
                 g.setColorAt(1, QColor(0, 0, 0, 0))
                 p.fillPath(path, g)
         p.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        p.setBrush(Qt.NoBrush)
         p.drawPath(path)
         p.end()
 
@@ -124,7 +135,6 @@ class ProfileTile(QWidget):
         self.p, self.sub, self.add, self.c, self.size_ = profile, sub, add, c, size
         self.edit = False
         self.seen = 1.0            # entrée en scène : 0 (invisible, plus bas) → 1
-        self.grow = 0.0            # profil choisi : grossit un instant
         self._h = 0.0
         self.setCursor(Qt.PointingHandCursor)
         self.setFixedSize(size + 24, size + 64)
@@ -154,12 +164,14 @@ class ProfileTile(QWidget):
         if self.seen < 1:
             p.setOpacity(max(0.0, self.seen))
             p.translate(0, 26 * (1 - self.seen))
-        s = self.size_ * (1 + 0.04 * self._h + 0.1 * self.grow)
+        s = self.size_ * (1 + 0.04 * self._h)
         x = (self.width() - s) / 2
         y = 12 + (self.size_ - s) / 2
         r = QRectF(x, y, s, s)
         if self.add:
-            p.setPen(QPen(QColor(255, 255, 255, 70 + int(80 * self._h)), 1.5))
+            edge = QColor(self.c["text"])
+            edge.setAlpha(70 + int(80 * self._h))
+            p.setPen(QPen(edge, 1.5))
             p.setBrush(Qt.NoBrush)
             p.drawEllipse(r.adjusted(1, 1, -1, -1))
             p.setPen(QPen(QColor(self.c["subtext"]), 2, Qt.SolidLine, Qt.RoundCap))
@@ -170,7 +182,9 @@ class ProfileTile(QWidget):
             pm = profiles.avatar(self.p, s, self.devicePixelRatioF())
             p.drawPixmap(r.topLeft(), pm)
             if self._h > 0:
-                p.setPen(QPen(QColor(255, 255, 255, int(255 * self._h)), 3))
+                edge = QColor(self.c["text"])
+                edge.setAlpha(int(255 * self._h))
+                p.setPen(QPen(edge, 3))
                 p.setBrush(Qt.NoBrush)
                 p.drawEllipse(r.adjusted(-2, -2, 2, 2))
             if self.edit:                                  # mode « Gérer » : petit crayon
@@ -205,7 +219,9 @@ def _likes_text(pid):
 
 
 class WhoIsListening(QDialog):
-    """« Qui écoute ? » : le logo bat au milieu, monte, puis les profils apparaissent ; un clic ouvre 4tafy avec ce profil."""
+    """« Qui écoute ? » : le logo bat au milieu, monte, puis les profils apparaissent ; un clic ouvre 4tafy avec ce
+    profil, dans la même fenêtre (arrival.py)."""
+    ready = Signal()                # profil choisi et code chargé : 4tafy peut construire sa fenêtre
 
     def __init__(self, colors=None, parent=None):
         super().__init__(parent)
@@ -214,24 +230,26 @@ class WhoIsListening(QDialog):
         self.setWindowTitle("4tafy")
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.resize(1100, 640)
-        self.setMinimumSize(760, 520)
+        from . import arrival
+        self.resize(*arrival.start_size(self.screen()))      # même taille que 4tafy : la fenêtre ne saute pas
+        self.setMinimumSize(1000, 660)
+        self.preload, self.cover = arrival.Preload(), None
         self.setStyleSheet(_qss(self.c))
         bg = _Backdrop(self.c)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(bg)
-        v = QVBoxLayout(bg)
-        v.setContentsMargins(18, 16, 22, 30)
+        v = self._v = QVBoxLayout(bg)
         top = QHBoxLayout()
         from .chrome import DragArea, TrafficLights
-        top.addWidget(TrafficLights())
+        self.lights = TrafficLights()
+        top.addWidget(self.lights)
         drag = DragArea()
         drag.setFixedHeight(26)
         top.addWidget(drag, 1)
-        logo = QLabel()
+        logo = self.logo = QLabel()
         from . import graphics as gfx
-        logo.setPixmap(gfx.wordmark_pixmap(22, "#ffffff", self.c["accent"], self.devicePixelRatioF()))
+        logo.setPixmap(gfx.wordmark_pixmap(22, self.c["text"], self.c["accent"], self.devicePixelRatioF()))
         top.addWidget(logo)
         v.addLayout(top)
         v.addStretch(2)
@@ -266,9 +284,11 @@ class WhoIsListening(QDialog):
         self.manage = False
         self.texts = (t, s, self.manage_btn)
         self.bg, self.bars = bg, _Bars(self.c["accent"], bg)
+        self._frame()
         self._t = 1.0
         self._intro = QVariantAnimation(self, duration=1700, startValue=0.0, endValue=1.0)
         self._intro.valueChanged.connect(self._step)
+        self._intro.finished.connect(lambda: self.preload.start(True))     # 4tafy se charge pendant qu'on choisit
         self._fill()
 
     # ------------------------------------------------------------------ animation d'ouverture
@@ -280,15 +300,33 @@ class WhoIsListening(QDialog):
             if Settings()["fx_motion"]:         # réglage « animations » coupé : l'écran s'affiche directement
                 self._step(0.0)
                 self._intro.start()
+                self.preload.start()
             else:
                 self._step(1.0)
+                self.preload.start(True)
+
+    def _frame(self):
+        """Ombre et coins de la fenêtre, comme 4tafy (aucun des deux en plein écran)."""
+        from .chrome import SHADOW
+        from .config import Settings
+        s, full = Settings(), self.isMaximized()
+        m = self.bg.margin = 0 if full or not s["window_shadow"] else SHADOW
+        self.bg.radius = 0 if full else s["radius"]
+        self._v.setContentsMargins(18 + m, 16 + m, 22 + m, 30 + m)
+        self.bg.update()
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == QEvent.WindowStateChange and hasattr(self, "bg"):
+            self._frame()
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
         QTimer.singleShot(0, lambda: self._step(self._t))      # une fois les places recalculées
 
     def _step(self, t):
-        """0 → 0,45 : le logo bat, seul, en grand au milieu ; ensuite il monte et le reste apparaît, un par un."""
+        """0 → 0,45 : le logo bat, seul, en grand au milieu ; ensuite il monte et le reste apparaît, un par un
+        (le titre seulement une fois le logo passé : jamais l'un sur l'autre)."""
         self._t = t = float(t)
         out = QEasingCurve(QEasingCurve.OutCubic).valueForProgress
         go = QEasingCurve(QEasingCurve.InOutCubic).valueForProgress(min(1.0, max(0.0, (t - 0.42) / 0.33)))
@@ -298,7 +336,7 @@ class WhoIsListening(QDialog):
         cy = self.bg.height() / 2 + (end.center().y() - self.bg.height() / 2) * go
         self.bars.setGeometry(round(cx - h / 2), round(cy - h / 2), round(h), round(h))
         for i, w in enumerate(self.texts):
-            self._fade(w, out(min(1.0, max(0.0, (t - 0.60 - (0.22 if w is self.manage_btn else 0.03 * i)) / 0.18))))
+            self._fade(w, out(min(1.0, max(0.0, (t - (0.82 if w is self.manage_btn else 0.67 + 0.03 * i)) / 0.18))))
         for i, w in enumerate(self.tiles + ([self.add_tile] if self.add_tile else [])):
             w.seen = out(min(1.0, max(0.0, (t - 0.64 - 0.035 * min(i, 5)) / 0.18)))
             w.update()
@@ -321,6 +359,7 @@ class WhoIsListening(QDialog):
         if self._intro.state() == QVariantAnimation.Running:
             self._intro.stop()
             self._step(1.0)
+            self.preload.start(True)
 
     def _fill(self):
         while self.row.count():
@@ -359,18 +398,35 @@ class WhoIsListening(QDialog):
         self._skip()
         self.choice = pid
         tile = next((t for t in self.tiles if t.p.get("id") == pid), None)
-        self._out = QVariantAnimation(self, duration=260, startValue=0.0, endValue=1.0, easingCurve=QEasingCurve.OutCubic)
+        self._go(tile)
 
-        def step(v):                             # le profil choisi grossit, les autres s'effacent
-            for t in self.tiles + ([self.add_tile] if self.add_tile else []):
-                if t is tile:
-                    t.grow = float(v)
-                else:
-                    t.seen = 1 - 0.85 * float(v)
-                t.update()
-        self._out.valueChanged.connect(step)
-        self._out.finished.connect(self.accept)
-        self._out.start()
+    def _go(self, tile):
+        """La photo choisie passe au centre et le reste s'efface ; 4tafy finit de se charger pendant ce temps."""
+        from . import arrival
+        from .config import Settings
+        start, full = None, None
+        if tile is not None:
+            k = tile.size_
+            o = tile.mapTo(self, QPoint((tile.width() - k) // 2, 12))
+            start = QRectF(o.x(), o.y(), k, k)
+            tile.seen = 0.0
+            full = self.grab()
+        for w in (*self.texts, *self.tiles, self.add_tile, self.bars):
+            if w is not None:
+                w.setGraphicsEffect(None)
+                w.setVisible(False)
+        self.lights.lit = True
+        top = self.grab()
+        self.lights.hide()
+        self.logo.hide()
+        base = self.grab()
+        self.cover = c = arrival.Cover(self, profiles.get(self.choice) or {"id": self.choice}, base, self.bg.body(),
+                                       self.bg.radius, self.c)
+        c.full, c.start, c.top = full, start, top
+        self.bg.hide()
+        c.show()
+        self.preload.start()
+        c.enter(480 if Settings()["fx_motion"] else 1, lambda: arrival.load(c, self.preload, self.ready.emit))
 
     def _add(self):
         d = ProfileDialog(None, self.c, self)
@@ -378,12 +434,22 @@ class WhoIsListening(QDialog):
             self._fill()
 
     @staticmethod
-    def choose(colors=None):
+    def choose(colors=None, pid=None):
+        """Attend le choix et rend l'écran, ENCORE OUVERT (4tafy prend sa place : arrival.hand_over), ou None s'il a été
+        fermé. pid : profil déjà connu (on vient d'en changer), sa photo apparaît directement."""
         d = WhoIsListening(colors)
         scr = d.screen().availableGeometry() if d.screen() else None
         if scr is not None:
             d.move(scr.center() - d.rect().center())
-        return d.choice if d.exec() else None
+        if pid is not None:
+            d.choice, d._shown = pid, True
+            d._go(None)
+        loop, ok = QEventLoop(), []
+        d.ready.connect(lambda: (ok.append(1), loop.quit()))
+        d.finished.connect(lambda _r: loop.quit())
+        d.show()
+        loop.exec()
+        return d if ok else None
 
 
 class ProfileDialog(QDialog):

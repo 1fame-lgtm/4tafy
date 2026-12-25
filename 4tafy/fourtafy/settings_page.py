@@ -434,6 +434,13 @@ class SettingsPage(QScrollArea):
                                                  hasattr(self.m, "pulse") and self.m.pulse.update_state()))
         row(c, "Fond qui bouge avec la musique", "Des lueurs douces, à la couleur de la pochette, respirent au rythme "
             "du son en cours.", self.music_bg)
+        self.ambient = Switch(colors)
+        self.ambient.toggled.connect(lambda v: (self._set("ambient", v, restyle=False),
+                                                hasattr(self.m, "ambient") and self.m.ambient.restart()))
+        self.ambient_try = ghost("Essayer", lambda: self.m.ambient.open() if self.m.player.current
+                                 else self.m.toast("Lance d'abord un son."))
+        row(c, "Mode ambiance", "Deux minutes sans rien toucher : il reste la pochette, les paroles et l'heure. "
+            "Bouge la souris pour revenir. Raccourci : Ctrl+Maj+A.", self.ambient_try, self.ambient)
         self.mini_min = Switch(colors)
         self.mini_min.toggled.connect(lambda v: self._set("mini_on_minimize", v, restyle=False))
         row(c, "Mini-lecteur quand je réduis 4tafy", "Réduire la fenêtre ouvre le mini-lecteur ; il se cache "
@@ -445,6 +452,24 @@ class SettingsPage(QScrollArea):
             "pour que tes amis téléchargent 4tafy. Il faut l'application Discord de bureau.", self.discord_sw)
 
         # ------------------------------------------------ lecture / découvertes
+        c = card("Animations et raccourcis", "sparkle")
+        self.anims = {}
+
+        def anim(key, name, desc):
+            sw = self.anims[key] = Switch(colors)
+            sw.toggled.connect(lambda v: (self._set(key, v, restyle=False), self._anims_changed()))
+            row(c, name, desc, sw)
+        anim("anim_vinyl", "Vinyle", "Sur l'accueil, le disque sort de la pochette et tourne pendant la lecture.")
+        anim("anim_wave", "Onde liquide", "La barre de lecture ondule pendant qu'un son joue, et s'aplatit en pause.")
+        anim("anim_tilt", "Cartes en relief", "Les pochettes s'inclinent sous la souris, avec un reflet.")
+        anim("anim_fan", "Playlists en éventail", "Au survol d'une playlist, ses pochettes se déplient. Un clic sur "
+             "l'une d'elles la lance.")
+        anim("queue_carousel", "File d'attente en carrousel", "Les pochettes de la file en perspective, au-dessus de "
+             "la liste.")
+        anim("spotlight", "Recherche au centre", "Ctrl+K ouvre un champ au milieu de la fenêtre : titres, artistes, "
+             "paroles et playlists.")
+        anim("pill", "Pastille en haut de l'écran", "Quand 4tafy est réduit ou fermé près de l'horloge : le son en "
+             "cours et ses boutons. Elle s'efface devant un jeu en plein écran.")
         c = card("Lecture", "play")
         self.disc = Switch(colors)
         self.disc.toggled.connect(lambda v: (self._set("discover", v, restyle=False), self._loading or self.m.discover.refresh()))
@@ -506,6 +531,11 @@ class SettingsPage(QScrollArea):
         self.parallel.valueChanged.connect(lambda v: self._set("import_parallel", v, restyle=False))
         row(c, "Téléchargements en même temps", "Plus = plus rapide. Au-delà de 6, YouTube bloque plus souvent.",
             self.parallel)
+        self.other_src = Switch(colors)
+        self.other_src.toggled.connect(lambda v: self._set("other_sources", v, restyle=False))
+        row(c, "Autres sources", "Si YouTube demande de ralentir, ou n'a rien de sûr, 4tafy cherche le titre sur SoundCloud.",
+            self.other_src, tip="Seulement si le titre, l'artiste et la durée correspondent. Dans un gros import, un titre "
+                                "sur trois est cherché là en premier.")
         from .ytguard import BROWSERS
         self.cookie_box = QComboBox()
         for key, label in BROWSERS:
@@ -851,6 +881,7 @@ class SettingsPage(QScrollArea):
         self.fx_hover.setChecked(s["fx_hover"])
         self.fx_motion.setChecked(s["fx_motion"])
         self.clean.setChecked(s["clean_titles"])
+        self.other_src.setChecked(s["other_sources"])
         self.created_box.setCurrentIndex(max(0, self.created_box.findData(s["created_format"])))
         self.lang_box.setCurrentIndex(max(0, self.lang_box.findData(s["language"])))
         self.disc.setChecked(s["discover"])
@@ -866,10 +897,26 @@ class SettingsPage(QScrollArea):
         self.discord_sw.setChecked(s["discord_presence"])
         self.mini_min.setChecked(s["mini_on_minimize"])
         self.music_bg.setChecked(s["music_background"])
+        self.ambient.setChecked(s["ambient"])
+        for key, sw in self.anims.items():
+            sw.setChecked(s[key])
         self.hq.setChecked(s["hq_output"])
         self._refresh_quality()
         self._update_wall_preview()
         self._loading = False
+
+    def _anims_changed(self):
+        """Un interrupteur d'« Animations » a bougé : appliqué tout de suite."""
+        m = self.m
+        if self._loading or not hasattr(m, "pill"):
+            return
+        from . import fx
+        fx.configure(self.s)
+        m.home.stage.restyle()
+        for w in (m.seek, m.mini.seek):
+            w.sync_flow()
+            w.update()
+        m.pill.sync()
 
     def _update_wall_preview(self):
         path = self.s["wallpaper"]

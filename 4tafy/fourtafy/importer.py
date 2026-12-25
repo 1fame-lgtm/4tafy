@@ -21,8 +21,8 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from .config import AUDIO_EXTENSIONS, COVERS_DIR, MUSIC_DIR, ensure_dirs
-from . import ytguard
-from .matcher import best_match
+from . import altsource, ytguard
+from .matcher import Blocked, best_match, fits
 
 try:
     import yt_dlp
@@ -378,7 +378,9 @@ class ImportWorker(QThread):
         try:
             with ThreadPoolExecutor(max_workers=workers) as ex:
                 def paced(i):
-                    lock = ytguard.pace()  # après un blocage YouTube : un à la fois, avec une pause
+                    # après un blocage YouTube : un à la fois, avec une pause (sauf si une autre source prend le relais)
+                    ahead = ytguard.pause_left() > 0 and altsource.available()
+                    lock = None if ahead else ytguard.pace()
                     try:
                         return work(i)
                     finally:
@@ -470,12 +472,14 @@ class ImportWorker(QThread):
             name = info.get("title") or "Playlist importée"
             state = {"target": target, "name": name, "collection": True}
             self.log.emit(f"Playlist « {name} » : {len(entries)} titres", "info")
-            urls = []
+            urls, infos = [], {}
             for e in entries:
                 eurl = e.get("url") or e.get("webpage_url")
                 if eurl and not eurl.startswith("http") and e.get("ie_key") == "Youtube":
                     eurl = f"https://www.youtube.com/watch?v={eurl}"
                 if eurl:
+                    if e.get("ie_key") == "Youtube" and e.get("id"):
+                        infos[eurl] = self._entry_info(e)
                     urls.append(eurl)
             ok = [0]
 
@@ -485,15 +489,65 @@ class ImportWorker(QThread):
                     self._attach(state, tr["id"])
                     self.library_changed.emit()
 
-            self._parallel_map(len(urls), lambda i: self._safe_download(urls[i], src), got, f"« {name} »")
+            def fetch(i):
+                t = infos.get(urls[i])
+                if t and ytguard.pause_left() > 0:       # YouTube en pause : le même titre ailleurs, si on est sûr
+                    known = self.lib.find_by_source(t["uri"])
+                    tr = known if known and Path(known["path"]).exists() else self._elsewhere(t, src)
+                    if tr:
+                        return tr
+                return self._safe_download(urls[i], src)
+
+            self._parallel_map(len(urls), fetch, got, f"« {name} »")
             self.log.emit(f"« {name} » importée : {ok[0]}/{len(entries)} titres.", "ok")
         else:
             tr = self._safe_download(url, src)
             if tr:
                 self._attach({"target": target, "name": "", "collection": False}, tr["id"])
 
+    def _entry_info(self, e):
+        """Titre, artiste et durée d'une vidéo listée dans une playlist YouTube."""
+        title, artist = e.get("title") or "", (e.get("channel") or e.get("uploader") or "").replace(" - Topic", "")
+        if " - " in title:
+            artist, title = [x.strip() for x in title.split(" - ", 1)]
+        return {"title": clean_title(title), "artist": artist, "duration": float(e.get("duration") or 0),
+                "uri": f"Youtube:{e['id']}", "cover": f"https://i.ytimg.com/vi/{e['id']}/hqdefault.jpg"}
+
+    def _elsewhere(self, t, source):
+        """Le même titre sur une autre source que YouTube (altsource.py), ou None si on n'est pas sûr de l'avoir."""
+        for c in altsource.find(t.get("title"), t.get("artist"), t.get("duration")):
+            self._check()
+            try:
+                tr = self._download(c["url"], source, dict(t, match="ok"))
+            except Cancelled:
+                raise
+            except Exception as e:       # titre protégé ou retiré : le suivant
+                altsource.failed(e)
+                continue
+            if tr:
+                self.log.emit(f"Pris sur {altsource.NAME} : {t['artist']} - {t['title']}", "info")
+                return tr
+        return None
+
+    def _best(self, t, source):
+        """Cherche ce titre sur YouTube. Si YouTube est en pause, ou si ses premiers résultats sont douteux, regarde
+        d'abord ailleurs : insister coûte beaucoup de demandes. → (titre déjà importé ou None, résultat)."""
+        alt = altsource.available()
+        try:
+            found = best_match(t["title"], t["artist"], t["duration"], wait=not alt, light=alt)
+            if not alt or fits(found[2]):
+                return None, found
+        except Blocked:
+            pass
+        tr = self._elsewhere(t, source)
+        return tr, (None if tr else best_match(t["title"], t["artist"], t["duration"]))    # attend la fin de la pause
+
     def _safe_download(self, url, src, override=None):
         try:
+            if override and ytguard.pause_left() > 0:        # YouTube en pause : ailleurs d'abord
+                tr = self._elsewhere(override, src)
+                if tr:
+                    return tr
             return self._download(url, src, override)
         except Cancelled:
             raise
@@ -541,7 +595,8 @@ class ImportWorker(QThread):
         opts.update(ytguard.extra_opts())  # cookies du navigateur (si activés), requêtes espacées si bloqué
         last_error = None
         bot = 0
-        youtube = "youtu" in url or src in ("youtube", "spotify") or url.startswith("ytsearch")
+        youtube = "soundcloud.com" not in url and \
+            ("youtu" in url or src in ("youtube", "spotify") or url.startswith("ytsearch"))
         attempt = 0
         while attempt < len(clients):
             client, fmt, pause = clients[attempt]
@@ -553,10 +608,14 @@ class ImportWorker(QThread):
                 self._check()
             if client:
                 run_opts["extractor_args"] = {"youtube": {"player_client": client}}
+            elif youtube and not attempt:
+                run_opts["extractor_args"] = ytguard.LIGHT
             if fmt:
                 run_opts["format"] = fmt
             try:
                 with yt_dlp.YoutubeDL(run_opts) as ydl:
+                    if youtube:
+                        ytguard.share_player(ydl)
                     info = ydl.extract_info(url, download=False)
                     if info and info.get("entries") is not None:
                         entries = [e for e in info["entries"] if e]
@@ -591,10 +650,14 @@ class ImportWorker(QThread):
                     if bot > len(ytguard.WAITS):
                         raise RuntimeError(ytguard.bot_message()) from e
                     wait = ytguard.mark_blocked(text)
+                    if override and not replace:             # au lieu d'attendre : le même titre ailleurs
+                        tr = self._elsewhere(override, src)
+                        if tr:
+                            return tr
                     self.log.emit(f"YouTube demande de ralentir : 4tafy fait une pause de {max(1, round(wait / 60))} "
                                   f"min puis reprend tout seul.", "info")
                     continue
-                blocked = attempt > 0 or "403" in text or "Forbidden" in text or "reload" in text
+                blocked = attempt > 0 or any(w in text for w in ("403", "Forbidden", "reload", "format is not available"))
                 if youtube and blocked and attempt + 1 < len(clients) and "aucun résultat" not in text:
                     self.log.emit(f"YouTube a refusé ce téléchargement, nouvel essai avec un autre client… "
                                   f"({attempt + 1}/{len(clients) - 1})", "info")
@@ -680,8 +743,21 @@ class ImportWorker(QThread):
         if data.get("cut"):
             self.log.emit("Spotify ne montre que les 100 premiers titres de cette playlist. Pour l'avoir en entier : "
                           "Paramètres → Imports → Clé Spotify (gratuite).", "err")
-        self._import_catalog(data, target, "spotify", "Spotify",
-                             lambda t: spotify_track_cover(t["uri"]) if t.get("uri") else "")
+        self._import_catalog(data, target, "spotify", "Spotify", self._spotify_cover)
+
+    @staticmethod
+    def _spotify_cover(t):
+        """Pochette d'un titre Spotify ; si Spotify ne répond plus (trop de demandes), celle du catalogue Deezer."""
+        cover = spotify_track_cover(t["uri"]) if t.get("uri") else ""
+        if not cover:
+            try:
+                from .online_search import search_deezer, track_key
+                for it in search_deezer(f"{t['artist']} {t['title']}", 5):
+                    if track_key(it["title"], it["artist"]) == track_key(t["title"], t["artist"]):
+                        return it["cover"]
+            except Exception:
+                pass
+        return cover
 
     def _import_deezer(self, url, target):
         """Playlist / album / titre Deezer : le catalogue donne les infos, l'audio vient de YouTube."""
@@ -721,7 +797,16 @@ class ImportWorker(QThread):
             if not self._parallel:
                 self.status.emit(f"[{i + 1}/{len(tracks)}] Recherche de la bonne version : {label}")
             try:
-                best, sure, _ranked = best_match(t["title"], t["artist"], t["duration"])
+                if altsource.spread(i, len(tracks)):       # gros import : un son sur trois sans passer par YouTube
+                    tr = self._elsewhere(override, source)
+                    if tr:
+                        return tr
+                tr, found = self._best(override, source)
+                if tr:
+                    return tr
+                best, sure, _ranked = found
+            except Cancelled:
+                raise
             except Exception as e:
                 self.log.emit(f"Recherche impossible pour {label} : {self._short(e)}", "err")
                 return None
@@ -757,13 +842,15 @@ class ImportWorker(QThread):
         else:  # résultat du catalogue : on retrouve la bonne version sur YouTube (comme pour Spotify)
             override = {k: item.get(k, "") for k in ("title", "artist", "album", "duration", "cover")}
             override["uri"] = item["key"]
-            best, sure, _ranked = best_match(item["title"], item["artist"], item["duration"])
-            if best is None:
+            tr, found = self._best(override, "search")
+            best, sure, _ranked = found or (None, True, [])
+            if best is None and not tr:
                 self.log.emit(f"Introuvable sur YouTube : {label}", "err")
                 return None
             self._check()
-            override["match"] = "ok" if sure else "uncertain"
-            tr = self._safe_download(best["url"], "search", override)
+            if not tr:
+                override["match"] = "ok" if sure else "uncertain"
+                tr = self._safe_download(best["url"], "search", override)
             if tr and not sure:
                 self.log.emit(f"À vérifier : « {label} » → « {best['title']} » "
                               "(clic droit sur le titre → Corriger le son)", "err")

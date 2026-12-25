@@ -235,7 +235,8 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
     final isCur = tapping ? i == stamps.length : (synced && i == current);
     final past = tapping ? i < stamps.length : (synced && i < current);
     final dim = p.text.withValues(alpha: synced || tapping ? 0.32 : 0.85);
-    final style = TextStyle(fontSize: ln.dots ? 22 : 25, fontWeight: FontWeight.w800, height: 1.25, letterSpacing: -0.3);
+    final style = TextStyle(fontSize: ln.dots ? 24 : 28, fontWeight: FontWeight.w800, height: 1.22, letterSpacing: -0.4,
+        shadows: isCur && p.dark ? const [Shadow(color: Color(0x80FFFFFF), blurRadius: 18)] : null);
     Widget text;
     if (isCur && synced && !tapping && ln.words.isNotEmpty) {
       text = ValueListenableBuilder<double>(
@@ -259,9 +260,10 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
           player.seek((ln.start + offset).clamp(0, double.infinity));
         } : null,
         child: AnimatedScale(
-          scale: isCur ? 1 : 0.97,
+          scale: isCur ? 1 : 0.92,
           alignment: Alignment.centerLeft,
-          duration: const Duration(milliseconds: 250),
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
           child: text,
         ),
       ),

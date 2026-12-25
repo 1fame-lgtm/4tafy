@@ -852,7 +852,7 @@ class SpectrumBars(QWidget):
 _PAL = {}
 
 
-def palette_from_cover(track, fallback):
+def palette_from_cover(track, fallback, pm=None):
     """4 à 5 couleurs dominantes de la pochette (petit k-moyennes), rendues un peu plus vives et assez sombres
     pour que le texte blanc reste lisible. La première sert de fond."""
     key = (track["id"], track.get("cover")) if track else None
@@ -862,7 +862,7 @@ def palette_from_cover(track, fallback):
     cols = []
     if track:
         try:
-            pm = gfx.track_cover(track, 48, 0)
+            pm = pm.scaled(48, 48) if pm is not None else gfx.track_cover(track, 48, 0)
             img = pm.toImage().convertToFormat(QImage.Format_RGB888)
             w, h = img.width(), img.height()
             a = np.frombuffer(img.constBits(), np.uint8, count=img.sizeInBytes()).reshape(h, img.bytesPerLine())
@@ -897,6 +897,43 @@ def palette_from_cover(track, fallback):
         cols.append(cols[len(cols) % 2])
     _PAL[key] = cols
     return cols
+
+
+def blend_colors(old, new, mix):
+    """Couleurs entre deux palettes (mix : 0 = l'ancienne, 1 = la nouvelle)."""
+    if old is None or mix >= 1:
+        return new
+    k = mix * mix * (3 - 2 * mix)
+    return [QColor(*(round(getattr(a, c)() * (1 - k) + getattr(b, c)() * k) for c in ("red", "green", "blue")))
+            for a, b in zip(old, new)]
+
+
+def mesh_image(cols, W, H, ph):
+    """Grandes taches des couleurs de la pochette, mélangées et assombries (petite image, à agrandir)."""
+    w = 200
+    h = max(8, int(w * H / max(1, W)))
+    img = QImage(w, h, QImage.Format_RGB32)
+    img.fill(cols[0])
+    q = QPainter(img)
+    spots = ((0.18, 0.25, 0.80, 1), (0.88, 0.15, 0.75, 2), (0.72, 0.90, 0.85, 3), (0.12, 0.92, 0.70, 4),
+             (0.50, 0.50, 0.50, 1))
+    for n, (fx, fy, fr, ci) in enumerate(spots):
+        c = QColor(cols[ci % len(cols)])
+        x = w * (fx + 0.16 * math.sin(ph * (0.11 + n * 0.023) + n * 1.9))
+        y = h * (fy + 0.18 * math.cos(ph * (0.09 + n * 0.031) + n * 0.7))
+        g = QRadialGradient(QPointF(x, y), max(w, h) * fr * (0.9 + 0.1 * math.sin(ph * 0.2 + n)))
+        for pos, a in ((0, 220), (0.35, 150), (0.7, 45), (1, 0)):      # décroissance douce, sans tache nette
+            c.setAlpha(a)
+            g.setColorAt(pos, c)
+        q.fillRect(0, 0, w, h, g)
+    q.fillRect(0, 0, w, h, QColor(8, 8, 12, 112))              # assez sombre pour que le blanc ressorte
+    shade = QLinearGradient(0, 0, 0, h)
+    shade.setColorAt(0, QColor(8, 8, 12, 40))
+    shade.setColorAt(0.4, QColor(8, 8, 12, 0))
+    shade.setColorAt(1, QColor(8, 8, 12, 120))
+    q.fillRect(0, 0, w, h, shade)
+    q.end()
+    return img
 
 
 # =========================================================================== page
@@ -1774,40 +1811,10 @@ class KaraokePage(QWidget):
 
     def _mixed(self):
         """Couleurs affichées en ce moment (pendant le fondu : entre l'ancienne pochette et la nouvelle)."""
-        if self._cols_from is None or self._mix >= 1:
-            return self._cols
-        k = self._mix * self._mix * (3 - 2 * self._mix)
-        return [QColor(*(round(getattr(a, c)() * (1 - k) + getattr(b, c)() * k) for c in ("red", "green", "blue")))
-                for a, b in zip(self._cols_from, self._cols)]
+        return blend_colors(self._cols_from, self._cols, self._mix)
 
     def _mesh_image(self):
-        W, H = max(1, self.width()), max(1, self.height())
-        w = 200
-        h = max(8, int(w * H / W))
-        cols = self._mixed()
-        img = QImage(w, h, QImage.Format_RGB32)
-        img.fill(cols[0])
-        q = QPainter(img)
-        ph = self._phase_drawn
-        spots = ((0.18, 0.25, 0.80, 1), (0.88, 0.15, 0.75, 2), (0.72, 0.90, 0.85, 3), (0.12, 0.92, 0.70, 4),
-                 (0.50, 0.50, 0.50, 1))
-        for n, (fx, fy, fr, ci) in enumerate(spots):
-            c = QColor(cols[ci % len(cols)])
-            x = w * (fx + 0.16 * math.sin(ph * (0.11 + n * 0.023) + n * 1.9))
-            y = h * (fy + 0.18 * math.cos(ph * (0.09 + n * 0.031) + n * 0.7))
-            g = QRadialGradient(QPointF(x, y), max(w, h) * fr * (0.9 + 0.1 * math.sin(ph * 0.2 + n)))
-            for pos, a in ((0, 220), (0.35, 150), (0.7, 45), (1, 0)):      # décroissance douce, sans tache nette
-                c.setAlpha(a)
-                g.setColorAt(pos, c)
-            q.fillRect(0, 0, w, h, g)
-        q.fillRect(0, 0, w, h, QColor(8, 8, 12, 112))              # assez sombre pour que le blanc ressorte
-        shade = QLinearGradient(0, 0, 0, h)
-        shade.setColorAt(0, QColor(8, 8, 12, 40))
-        shade.setColorAt(0.4, QColor(8, 8, 12, 0))
-        shade.setColorAt(1, QColor(8, 8, 12, 120))
-        q.fillRect(0, 0, w, h, shade)
-        q.end()
-        return img
+        return mesh_image(self._mixed(), self.width(), self.height(), self._phase_drawn)
 
     def sizeHint(self):
         return QSize(900, 600)
