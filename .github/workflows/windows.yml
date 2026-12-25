@@ -1,0 +1,47 @@
+# Installateur Windows de 4tafy, compilé et testé sur GitHub depuis le code public (condition de la signature gratuite
+# SignPath). Lancement à la main (onglet Actions). Le résultat est à télécharger sur la page du lancement :
+# rien n'est ajouté à une release.
+name: Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: windows-2022          # Inno Setup 6 est déjà installé dessus
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: 4tafy
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: 4tafy/requirements.txt
+      - name: Composants Python
+        run: python -m pip install -q -r requirements.txt pyinstaller
+      - name: Moteur JavaScript Deno (vérifié avec la somme publiée)
+        run: |
+          $ErrorActionPreference = "Stop"
+          $url = "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip"
+          $zip = "$env:RUNNER_TEMP/deno.zip"
+          Invoke-WebRequest $url -OutFile $zip
+          Invoke-WebRequest "$url.sha256sum" -OutFile "$zip.sha"
+          $want = [regex]::Match((Get-Content "$zip.sha" -Raw), "[0-9a-fA-F]{64}").Value
+          if (-not $want -or (Get-FileHash $zip -Algorithm SHA256).Hash -ne $want) { throw "Somme de Deno incorrecte" }
+          Expand-Archive $zip packaging/vendor -Force
+      - name: Construire et tester 4tafy.exe, puis l'installateur
+        run: python packaging/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 4tafy-windows
+          path: 4tafy/packaging/dist/4tafy-Setup-*.exe
+          if-no-files-found: error

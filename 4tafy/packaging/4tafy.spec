@@ -4,6 +4,7 @@
 Ne pas lancer à la main : utiliser packaging/build_exe.bat (ou python packaging/build.py).
 """
 import os
+import re
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
@@ -44,6 +45,22 @@ a = Analysis(
     noarchive=False,
 )
 pyz = PYZ(a.pure)
+
+# nom et version de l'appli dans les propriétés de 4tafy.exe (demandés pour la signature du code)
+version_info = None
+if os.name == "nt":
+    from PyInstaller.utils.win32 import versioninfo as vi
+    with open(os.path.join(ROOT, "fourtafy", "config.py"), encoding="utf-8") as f:
+        ver = re.search(r'^VERSION = "([^"]+)"', f.read(), re.M).group(1)
+    nums = tuple(([int(n) for n in re.findall(r"\d+", ver)] + [0, 0, 0, 0])[:4])
+    version_info = vi.VSVersionInfo(
+        ffi=vi.FixedFileInfo(filevers=nums, prodvers=nums),
+        kids=[vi.StringFileInfo([vi.StringTable("040C04B0", [
+                  vi.StringStruct("CompanyName", "4tafy"), vi.StringStruct("FileDescription", "4tafy"),
+                  vi.StringStruct("ProductName", "4tafy"), vi.StringStruct("ProductVersion", ver),
+                  vi.StringStruct("FileVersion", ver), vi.StringStruct("OriginalFilename", "4tafy.exe"),
+                  vi.StringStruct("LegalCopyright", "© 2026 4tafy, licence MIT")])]),
+              vi.VarFileInfo([vi.VarStruct("Translation", [0x040C, 1200])])])
 exe = EXE(
     pyz,
     a.scripts,
@@ -52,6 +69,7 @@ exe = EXE(
     name="4tafy",
     console=False,               # pas de fenêtre de terminal
     icon=os.path.join(SPECPATH, "4tafy.ico"),
+    version=version_info,
     upx=False,
 )
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="4tafy")

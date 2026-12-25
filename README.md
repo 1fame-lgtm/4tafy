@@ -184,6 +184,11 @@ fourtafy/
 (contenus libres, tes propres créations, ou ce que la loi de ton pays autorise pour un usage privé),
 et respecte les conditions d'utilisation des plateformes.
 
+## Signature du code
+
+Les règles de signature de 4tafy pour Windows (qui publie, comment c'est compilé, confidentialité) sont sur la page
+**[Code signing policy](https://4tafy.1fame.workers.dev/signature)**. 4tafy n'est pas encore signé.
+
 ## Licence
 
 MIT — fais-en ce que tu veux. Voir [LICENSE](LICENSE).

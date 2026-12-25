@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code signing policy · 4tafy</title>
+<meta name="description" content="Comment 4tafy pour Windows est compilé, publié et bientôt signé, et quelles données il envoie.">
+<meta name="theme-color" content="#e8e9eb">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/style.css?v=6">
+<link rel="stylesheet" href="/support.css?v=4">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20a6 6 0 0 1-6-6v-3a6 6 0 0 1 12 0v3a6 6 0 0 1-6 6Z"/><path d="M12 20v-9M3 13h3M18 13h3M4 7l2.5 2M20 7l-2.5 2M9 4.5 10 6M15 4.5 14 6"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></symbol>
+</svg>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/logo-4tafy-clair.svg" alt="4tafy" width="72" height="28"></a>
+    <nav>
+      <a class="hide-s" href="/#fonctions">Fonctions</a>
+      <a class="hide-s" href="/#partage">Partage</a>
+      <a class="hide-s" href="/#iphone">iPhone</a>
+      <a href="/themes">Thèmes</a>
+      <a href="/support">Aide</a>
+      <a class="gh" href="https://github.com/1fame-lgtm/4tafy" rel="noopener"><svg><use href="#i-gh"/></svg>GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap support doc">
+  <div class="s-head">
+    <p class="kicker">Signature du code</p>
+    <h1>Code signing policy</h1>
+    <p class="intro">Comment 4tafy pour Windows est compilé et publié, et ce que l'appli envoie sur internet.</p>
+  </div>
+
+  <h2>État actuel</h2>
+  <p>4tafy pour Windows <b>n'est pas encore signé</b>. Le projet prépare une demande auprès de SignPath Foundation. Si elle est acceptée, la mention suivante s'appliquera :</p>
+  <blockquote lang="en">Free code signing provided by <a href="https://signpath.io" rel="noopener">SignPath.io</a>, certificate by <a href="https://signpath.org" rel="noopener">SignPath Foundation</a></blockquote>
+
+  <h2>Qui fait quoi</h2>
+  <ul>
+    <li><b>Auteur et relecteur :</b> <a href="https://github.com/1fame-lgtm" rel="noopener">1fame-lgtm</a></li>
+    <li><b>Approbation des signatures :</b> <a href="https://github.com/1fame-lgtm" rel="noopener">1fame-lgtm</a></li>
+  </ul>
+  <p>Une modification proposée par quelqu'un d'autre est relue avant d'être ajoutée. Chaque version signée devra être approuvée à la main.</p>
+
+  <h2>Compilation</h2>
+  <p>Seuls les fichiers compilés par GitHub Actions depuis le <a href="https://github.com/1fame-lgtm/4tafy" rel="noopener">code public</a> seront signés. Les fichiers officiels sont sur la <a href="https://github.com/1fame-lgtm/4tafy/releases" rel="noopener">page des versions</a>.</p>
+
+  <h2 id="confidentialite">Confidentialité</h2>
+  <p>4tafy n'a ni compte, ni publicité, ni mesure d'audience. Ta bibliothèque et tes réglages restent sur ton appareil. L'appli contacte ces services pour fonctionner :</p>
+  <ul>
+    <li><b>GitHub :</b> recherche et téléchargement des mises à jour de 4tafy et de yt-dlp. La recherche au démarrage se désactive dans les réglages.</li>
+    <li><b>YouTube, Spotify, Deezer, iTunes, TikTok, SoundCloud</b> et les autres sites dont tu colles un lien : recherche, import, pochettes et découvertes. Ils reçoivent le lien, ou le titre et l'artiste cherchés.</li>
+    <li><b>LRCLIB et Genius :</b> recherche des paroles, avec le titre et l'artiste.</li>
+    <li><b>Discord :</b> si Discord est ouvert sur le PC, le titre écouté peut s'afficher sur ton profil. Ça se désactive dans les réglages.</li>
+    <li><b>Partage 4tafy, hébergé par Cloudflare :</b> seulement si tu crées un lien en ligne. Les sons choisis sont envoyés, puis effacés au bout de 7 jours ou quand tu supprimes le lien. L'adresse IP sert à limiter les abus pendant une heure.</li>
+  </ul>
+  <p>Comme pour tout site, ces services voient ton adresse IP. Leurs propres règles de confidentialité s'appliquent.</p>
+
+  <h2>Désinstaller</h2>
+  <p>Dans Windows : <b>Paramètres</b>, <b>Applications</b>, <b>4tafy</b>, <b>Désinstaller</b>. Le dossier <code>4tafy</code> de ton dossier utilisateur, avec ta musique, est gardé : supprime-le toi-même si tu n'en veux plus.</p>
+
+  <h2>Signaler un problème</h2>
+  <p>Un fichier suspect ou une question ? Ouvre un <a href="https://github.com/1fame-lgtm/4tafy/issues" rel="noopener">signalement sur GitHub</a>.</p>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>4tafy · open source</span>
+    <a href="/">Accueil</a>
+    <a href="https://github.com/1fame-lgtm/4tafy" rel="noopener">GitHub</a>
+    <span class="sp">Partage les sons que tu as le droit de partager.</span>
+  </div>
+  <p class="legal">Code sous licence MIT. Logo et nom 4tafy : © 2026 4tafy, tous droits réservés (<a href="https://github.com/1fame-lgtm/4tafy/blob/main/LICENCE-LOGO.md" rel="noopener">licence du logo</a>). <a href="/signature">Code signing policy</a></p>
+
+</footer>
+</body>
+</html>

@@ -63,3 +63,12 @@ mark { background: rgba(250, 45, 72, .28); color: inherit; border-radius: 3px; p
   .contact .btn { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { details[open] p { animation: none; } }
+
+/* Page « Code signing policy » : texte simple. */
+.doc h2 { font-size: 20px; letter-spacing: -.3px; margin: 36px 0 10px; }
+.doc p, .doc li { line-height: 1.6; overflow-wrap: anywhere; }
+.doc > p, .doc ul { margin: 0 0 12px; }
+.doc ul { padding-left: 20px; }
+.doc li { margin-bottom: 8px; }
+.doc > p a, .doc li a, .doc blockquote a { text-decoration: underline; text-underline-offset: 3px; }
+.doc blockquote { margin: 0 0 12px; padding: 14px 18px; border-radius: 12px; background: var(--hov); }
