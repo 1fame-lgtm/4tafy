@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.38.0",
+          "buildVersion": "40",
+          "date": "2026-12-25T02:27:41Z",
+          "localizedDescription": "## 4tafy 1.38\n\n**4tafy web : écouter une playlist sans rien installer**\n- Les liens de partage ouvrent maintenant un vrai lecteur dans le navigateur : https://4tafy-web.1fame.workers.dev\n- Playlist, aléatoire, répétition, recherche, paroles et téléchargement, sur téléphone comme sur PC, en français et en anglais.\n- Le lien marche toujours 7 jours.\n\n**« Qui écoute ? »**\n- À l'ouverture, 4tafy demande qui écoute, avec une petite animation : choisis ton profil, ou ajoutes-en un.\n- Pour ne plus le voir, ouvre ton profil et coupe « Demander qui écoute au démarrage ».\n\n**Installation Windows** : télécharge `4tafy-Setup-1.38.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.\n**Linux** : `4tafy_1.38_amd64.deb` (Debian 12+, Ubuntu 22.04+) est ajouté à cette page quelques minutes après la publication. Depuis la 1.34 ou la 1.35, installe-le une fois à la main : `sudo apt install ./4tafy_1.38_amd64.deb`.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.38/4tafy.ipa",
+          "size": 9438629,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.37.0",
           "buildVersion": "39",
           "date": "2026-12-24T17:44:05Z",
@@ -98,25 +107,16 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.29/4tafy.ipa",
           "size": 9804325,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.28.0",
-          "buildVersion": "28",
-          "date": "2026-12-19T15:21:41Z",
-          "localizedDescription": "## 4tafy 1.28\n\n**Partage en ligne** (site : https://4tafy.1fame.workers.dev)\n- Dans « Envoyer vers l'iPhone », le bouton « Créer un lien en ligne » envoie les playlists cochées sur le site 4tafy et donne un lien (et un QR code).\n- Plus besoin d'être sur le même Wi-Fi : la personne qui ouvre le lien écoute ou télécharge les sons dans son navigateur, ou touche « Ouvrir dans 4tafy » sur iPhone.\n- Le lien s'efface tout seul au bout de 7 jours ; « Supprimer le lien » l'efface tout de suite. 300 Mo au plus par lien.\n\n**iPhone** : 4tafy accepte les liens de partage en ligne (même écran que pour recevoir du PC sur le Wi-Fi).\n\n**Installation** : télécharge `4tafy-Setup-1.28.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.28/4tafy.ipa",
-          "size": 9804324,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.37.0",
-      "versionDate": "2026-12-24T17:44:05Z",
-      "versionDescription": "## 4tafy 1.37\n\n**Partager une playlist depuis l'iPhone**\n- Dans l'app iPhone, le menu « ... » d'une playlist a maintenant « Partager » : tes sons partent sur le site 4tafy, et tu envoies le lien à qui tu veux.\n- Le lien marche 7 jours, et tu peux le supprimer avant. Au-delà de 300 Mo, il contient la liste des sons et 4tafy les retrouve.\n- Garde 4tafy ouvert pendant l'envoi.\n\n**Mise à jour sur Linux**\n- Le mot de passe est demandé pendant que 4tafy est ouvert. Si tu annules, 4tafy reste ouvert et te donne la commande à lancer, au lieu de redémarrer en boucle.\n- Si une autre installation est en cours sur le système, la mise à jour attend son tour.\n\n**Installation Windows** : télécharge `4tafy-Setup-1.37.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.\n**Linux** : `4tafy_1.37_amd64.deb` (Debian 12+, Ubuntu 22.04+) est ajouté à cette page quelques minutes après la publication. Depuis la 1.34 ou la 1.35, installe-le une fois à la main : `sudo apt install ./4tafy_1.37_amd64.deb`.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.37/4tafy.ipa",
+      "version": "1.38.0",
+      "versionDate": "2026-12-25T02:27:41Z",
+      "versionDescription": "## 4tafy 1.38\n\n**4tafy web : écouter une playlist sans rien installer**\n- Les liens de partage ouvrent maintenant un vrai lecteur dans le navigateur : https://4tafy-web.1fame.workers.dev\n- Playlist, aléatoire, répétition, recherche, paroles et téléchargement, sur téléphone comme sur PC, en français et en anglais.\n- Le lien marche toujours 7 jours.\n\n**« Qui écoute ? »**\n- À l'ouverture, 4tafy demande qui écoute, avec une petite animation : choisis ton profil, ou ajoutes-en un.\n- Pour ne plus le voir, ouvre ton profil et coupe « Demander qui écoute au démarrage ».\n\n**Installation Windows** : télécharge `4tafy-Setup-1.38.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.\n**Linux** : `4tafy_1.38_amd64.deb` (Debian 12+, Ubuntu 22.04+) est ajouté à cette page quelques minutes après la publication. Depuis la 1.34 ou la 1.35, installe-le une fois à la main : `sudo apt install ./4tafy_1.38_amd64.deb`.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.38/4tafy.ipa",
       "size": 9438629
     }
   ],
