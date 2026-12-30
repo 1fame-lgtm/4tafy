@@ -205,9 +205,14 @@ class CinemaView(QWidget):
             self.leave()
         return False
 
+    def _area(self):
+        """Toute la fenêtre, sans la marge de son ombre (il n'y en a pas en plein écran)."""
+        mg = 0 if self.m._filled() else self.m.bg.margin
+        return self.m.bg.rect().adjusted(mg, mg, -mg, -mg)
+
     def _place(self):
-        mg = self.m.bg.margin
-        self.setGeometry(self.m.bg.rect().adjusted(mg, mg, -mg, -mg))
+        self.setGeometry(self._area())
+        self.raise_()                               # au-dessus du liseré de la fenêtre
         self._res, self._bg, self._old, self._grain = {}, None, None, None
         self.dock.fit(self.width())
         self._place_dock()
@@ -391,6 +396,8 @@ class CinemaView(QWidget):
         dt, self._last = min(0.1, now - self._last), now
         if self.m.isMinimized() and not self.closing:
             return
+        if self.geometry() != self._area():         # Windows annonce parfois le plein écran après la nouvelle taille
+            self._place()
         live, playing = motion(), self.m.player.is_playing()
         old_k = self._k
         if self.closing:
