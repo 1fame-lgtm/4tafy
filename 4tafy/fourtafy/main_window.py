@@ -273,6 +273,8 @@ class MainWindow(QMainWindow):
         self._menu_fader = MenuFader(self)        # les menus s'ouvrent en fondu
         QApplication.instance().installEventFilter(self._menu_fader)
         from .ambient import Watcher
+        from .cinema import Cinema
+        self.cinema = Cinema(self)                # le son en cours sur tout l'écran, sans les paroles
         self.ambient = Watcher(self)              # deux minutes sans rien toucher : pochette, paroles et heure
         from .pill import Pill
         self.pill = Pill(self)                    # 4tafy réduit : pastille du son en cours en haut de l'écran
@@ -969,7 +971,12 @@ class MainWindow(QMainWindow):
         txt.addStretch()
         ll.addLayout(txt, 1)
         self.like_btn = self._icon_btn("heart", "J'aime", 20, slot=self._like_current)
-        ll.addWidget(self.like_btn)
+        self.cine_btn = self._icon_btn("cinema", "Mode cinéma (Ctrl+Maj+C)", 20, slot=lambda: self.cinema.toggle())
+        hearts = QHBoxLayout()                # les deux boutons côte à côte
+        hearts.setSpacing(0)
+        hearts.addWidget(self.like_btn)
+        hearts.addWidget(self.cine_btn)
+        ll.addLayout(hearts)
         h.addWidget(left, 1, 0, Qt.AlignVCenter)
 
         ctr = QHBoxLayout()
@@ -1077,6 +1084,7 @@ class MainWindow(QMainWindow):
         sc("Ctrl+Shift+R", self._cycle_repeat)
         sc("Ctrl+M", self.enter_mini)
         sc("Ctrl+Shift+A", lambda: self.ambient.open())
+        sc("Ctrl+Shift+C", lambda: self.cinema.toggle())
 
     def _escape(self):
         if self.view[0] == "lyrics" and self.lyrics_page.close_panel():
@@ -1260,6 +1268,8 @@ class MainWindow(QMainWindow):
         self.like_btn.setIcon(gfx.icon("heart_full" if liked else "heart", acc if liked else c["subtext"]))
         if hasattr(self, "speed_btn"):
             self.speed_btn.restyle()
+        if hasattr(self, "cinema") and self.cinema.view is not None:
+            self.cinema.view.dock.sync()
         if hasattr(self, "taskbar"):
             self.taskbar.update(playing=p.is_playing(), liked=liked, enabled=p.current_id is not None)
         v = self.vol.value()
@@ -2383,12 +2393,19 @@ class MainWindow(QMainWindow):
                 QTimer.singleShot(0, self.pill.arm)
             self.bg.set_maximized(self._filled())
             self.bg.set_paused(self.isMinimized())          # fond GIF / vidéo : en pause quand c'est réduit
-            qss = build_qss(self.settings, self._filled())
-            if QApplication.instance().styleSheet() != qss:       # tout restyler prend du temps : seulement si ça change
-                QApplication.instance().setStyleSheet(qss)
+            self.restyle_shape()
             self._place_outline()
         elif e.type() == QEvent.ActivationChange:
             self.lights.update()
+
+    def restyle_shape(self):
+        """Coins ronds ou droits selon la place de la fenêtre. Tout restyler fige 4tafy un moment : seulement si ça
+        change, et jamais pendant le mode cinéma (l'interface est cachée, il le redemande en se fermant)."""
+        if getattr(getattr(self, "cinema", None), "view", None) is not None:   # (au démarrage, il n'existe pas encore)
+            return
+        qss = build_qss(self.settings, self._filled())
+        if QApplication.instance().styleSheet() != qss:
+            QApplication.instance().setStyleSheet(qss)
 
     def showEvent(self, e):
         super().showEvent(e)

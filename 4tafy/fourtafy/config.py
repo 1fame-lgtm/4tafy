@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "4tafy"
-VERSION = "1.39"   # affichage seulement : les mises à jour se basent sur les releases GitHub
+VERSION = "1.40"   # affichage seulement : les mises à jour se basent sur les releases GitHub
 # Application Discord « 4tafy » (discord.com/developers/applications) : identifiant public, pas un secret.
 # Vide = pas d'activité Discord.
 DISCORD_APP_ID = "1580663957780176938"
@@ -113,6 +113,7 @@ DEFAULT_SETTINGS = {
     "library_grid": False,    # bibliothèque et playlists en grille de pochettes (au lieu de la liste)
     "library_view": "color",  # bibliothèque : mur de pochettes (color / plays / recent) ou list (voir wall.py)
     "ambient": True,          # deux minutes sans rien toucher : pochette, paroles et heure seulement (ambient.py)
+    "cinema_style": "film",   # mode cinéma : dernier style choisi (cinema.py)
     # animations et vues que l'on peut couper une par une (Paramètres → Animations)
     "anim_vinyl": True,       # accueil : le disque sort de la pochette et tourne (stage_view.py)
     "anim_wave": True,        # barre de lecture : la partie écoutée ondule pendant la lecture (nowplaying.py)
@@ -171,7 +172,7 @@ class Settings:
                                            "created_format", "eq", "stage", "resume",
                                            "resume_state", "followed", "releases_notified", "hq_output",
                                            "close_to_tray", "tray_hint_shown", "mini_pos", "discord_presence",
-                                           "mini_on_minimize", "speed", "speed_keep_pitch", "ambient", "library_view",
+                                           "mini_on_minimize", "speed", "speed_keep_pitch", "ambient", "cinema_style", "library_view",
                                            "anim_vinyl", "anim_wave", "anim_tilt", "anim_fan", "queue_carousel",
                                            "spotlight", "pill")}
         self.data = copy.deepcopy(DEFAULT_SETTINGS)

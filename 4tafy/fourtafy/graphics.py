@@ -210,6 +210,14 @@ def _draw(name, p, c):
         p.setPen(_pen(c, 1.4))
         p.drawLine(QPointF(4.6, 8.5), QPointF(6.9, 8.5))
         p.drawLine(QPointF(4.6, 11.5), QPointF(6.9, 11.5))
+    elif name == "cinema":   # mode cinéma : un bout de pellicule
+        p.drawRoundedRect(QRectF(2.5, 4.5, 19, 15), 2.6, 2.6)
+        p.drawLine(QPointF(7.2, 4.5), QPointF(7.2, 19.5))
+        p.drawLine(QPointF(16.8, 4.5), QPointF(16.8, 19.5))
+        p.setPen(_pen(c, 1.4))
+        for y in (9.5, 14.5):
+            p.drawLine(QPointF(2.5, y), QPointF(7.2, y))
+            p.drawLine(QPointF(16.8, y), QPointF(21.5, y))
     elif name == "expand":  # agrandir : deux flèches vers les coins
         p.drawPolyline(_poly((14, 4), (20, 4), (20, 10)))
         p.drawLine(QPointF(20, 4), QPointF(13.5, 10.5))

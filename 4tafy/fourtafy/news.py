@@ -11,6 +11,12 @@ from .themes import qcolor
 
 # version → [(icône, titre, détail)] ; la plus récente d'abord
 NEWS = [
+    ("1.40", [
+        ("cinema", "Le mode cinéma",
+         "Le nouveau bouton à côté du cœur met le son en cours sur tout l'écran, sans les paroles. Six styles faits avec "
+         "la pochette : Film, Vinyle, Spectre, Reflet, Mur et Kaléidoscope. Bouge la souris pour voir les commandes, "
+         "flèches pour changer de style, Échap pour revenir."),
+    ]),
     ("1.39", [
         ("home", "Un accueil aux couleurs du son",
          "Le son en cours prend toute la largeur, avec ses paroles qui défilent et la suite à droite. À l'ouverture de "

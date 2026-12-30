@@ -74,13 +74,13 @@ class Watcher(QObject):
 
     def _due(self):
         m = self.m
-        if not m.isVisible() or m.isMinimized() or m.immersive or QApplication.activeModalWidget() or \
+        if not m.isVisible() or m.isMinimized() or m.immersive or m.cinema.view or QApplication.activeModalWidget() or \
                 QApplication.activePopupWidget() or not m.player.is_playing():
             return self._arm()
         self.open()
 
     def open(self):
-        if self.view is not None or not self.m.player.current:
+        if self.view is not None or self.m.cinema.view is not None or not self.m.player.current:
             return
         self._idle.stop()
         self._pos = QCursor.pos()

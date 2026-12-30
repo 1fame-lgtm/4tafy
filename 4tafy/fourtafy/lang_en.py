@@ -2126,5 +2126,15 @@ EN.update({
     "Pour l'ouvrir tout de suite : Ctrl+Maj+A.":
         "After two minutes without touching anything, only the cover, the lyrics and the time remain. Move the mouse to come "
         "back. To open it right away: Ctrl+Shift+A.",
+    # mode cinéma (1.40)
+    "Mode cinéma (Ctrl+Maj+C)": "Cinema mode (Ctrl+Shift+C)", "Quitter le mode cinéma (Échap)": "Leave cinema mode (Esc)",
+    "Film": "Film", "Spectre": "Spectrum", "Reflet": "Mirror", "Mur": "Wall", "Kaléidoscope": "Kaleidoscope",
+    "Le mode cinéma": "Cinema mode",
+    "Le nouveau bouton à côté du cœur met le son en cours sur tout l'écran, sans les paroles. Six styles faits avec la "
+    "pochette : Film, Vinyle, Spectre, Reflet, Mur et Kaléidoscope. Bouge la souris pour voir les commandes, flèches pour "
+    "changer de style, Échap pour revenir.":
+        "The new button next to the heart shows the current song across the whole screen, without the lyrics. Six styles "
+        "made from the cover: Film, Vinyl, Spectrum, Mirror, Wall and Kaleidoscope. Move the mouse to see the controls, "
+        "use the arrows to change style, Esc to go back.",
 }
 )

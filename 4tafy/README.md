@@ -222,6 +222,7 @@ pip install -r requirements.txt
 | `Ctrl + ↑` / `Ctrl + ↓` | Volume + / − |
 | `Ctrl + F` | Rechercher |
 | `Ctrl + I` | Importer |
+| `Ctrl + Maj + C` | Mode cinéma (`←` / `→` : changer de style, `Échap` : revenir) |
 | `Ctrl + L` | Liker le titre en cours |
 | `Ctrl + S` / `Ctrl + R` | Aléatoire / Répéter |
 
