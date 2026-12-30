@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.42.0",
+          "buildVersion": "46",
+          "date": "2026-12-30T21:18:39Z",
+          "localizedDescription": "## 4tafy 1.42\n\n**Nouveautés (PC et iPhone)**\n- Synchro entre appareils : playlists, titres likés et écoutes identiques sur Windows, Linux et iPhone. Paramètres, « Synchroniser mes appareils », puis scanne le QR code ou tape le code. Le contenu est chiffré sur l'appareil, le site ne peut pas le lire. Les fichiers audio ne passent pas par le site.\n\n**Nouveautés (PC)**\n- Créer un clip vidéo vertical (10, 15 ou 30 secondes) : clic droit sur un son. Trois styles : paroles, pochette, vinyle.\n- Blind test avec tes propres sons, de 1 à 4 joueurs, sur l'Accueil.\n- Succès et niveaux, sur l'Accueil.\n- Mode cinéma : nouveau style Pluie.\n- Les barres du son sous le titre s'affichent presque tout de suite, au lieu de plusieurs secondes.\n\n**À savoir** : tous les appareils à synchroniser doivent avoir la 1.42.\n\n**Installation Windows** : télécharge `4tafy-Setup-1.42.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.\n**Linux** : `4tafy_1.42_amd64.deb` (Debian 12+, Ubuntu 22.04+) est ajouté à cette page quelques minutes après la publication. Depuis la 1.34 ou la 1.35, installe-le une fois à la main : `sudo apt install ./4tafy_1.42_amd64.deb`.\n**iPhone** : `4tafy.ipa` est ajouté lui aussi quelques minutes après.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.42/4tafy.ipa",
+          "size": 9561289,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.41.0",
           "buildVersion": "44",
           "date": "2026-12-30T03:50:23Z",
@@ -98,26 +107,17 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.33/4tafy.ipa",
           "size": 9804324,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.32.0",
-          "buildVersion": "32",
-          "date": "2026-12-19T17:34:11Z",
-          "localizedDescription": "## 4tafy 1.32\n\n**Panneau de mix** : « Mixer ces 2 sons » ouvre une timeline avec les ondes des deux sons. Glisse-les à la souris pour les caler, écoute le résultat avec le bouton lecture, puis crée le mix.\n\n**Installation** : télécharge `4tafy-Setup-1.32.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.32/4tafy.ipa",
-          "size": 9804322,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.41.0",
-      "versionDate": "2026-12-30T03:50:23Z",
-      "versionDescription": "## 4tafy 1.41\n\n**Corrections (PC)**\n- Agrandir la fenêtre ou appuyer sur F11 ne bloque plus 4tafy pendant plusieurs secondes.\n- Thème Liquid Glass : la barre de lecture ne passe plus par-dessus le mode cinéma.\n\nL'app iPhone ne change pas dans cette version.\n\n**Installation Windows** : télécharge `4tafy-Setup-1.41.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.\n**Linux** : `4tafy_1.41_amd64.deb` (Debian 12+, Ubuntu 22.04+) est ajouté à cette page quelques minutes après la publication. Depuis la 1.34 ou la 1.35, installe-le une fois à la main : `sudo apt install ./4tafy_1.41_amd64.deb`.\n**iPhone** : `4tafy.ipa` est ajouté lui aussi quelques minutes après.",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.41/4tafy.ipa",
-      "size": 9507077
+      "version": "1.42.0",
+      "versionDate": "2026-12-30T21:18:39Z",
+      "versionDescription": "## 4tafy 1.42\n\n**Nouveautés (PC et iPhone)**\n- Synchro entre appareils : playlists, titres likés et écoutes identiques sur Windows, Linux et iPhone. Paramètres, « Synchroniser mes appareils », puis scanne le QR code ou tape le code. Le contenu est chiffré sur l'appareil, le site ne peut pas le lire. Les fichiers audio ne passent pas par le site.\n\n**Nouveautés (PC)**\n- Créer un clip vidéo vertical (10, 15 ou 30 secondes) : clic droit sur un son. Trois styles : paroles, pochette, vinyle.\n- Blind test avec tes propres sons, de 1 à 4 joueurs, sur l'Accueil.\n- Succès et niveaux, sur l'Accueil.\n- Mode cinéma : nouveau style Pluie.\n- Les barres du son sous le titre s'affichent presque tout de suite, au lieu de plusieurs secondes.\n\n**À savoir** : tous les appareils à synchroniser doivent avoir la 1.42.\n\n**Installation Windows** : télécharge `4tafy-Setup-1.42.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.\n**Linux** : `4tafy_1.42_amd64.deb` (Debian 12+, Ubuntu 22.04+) est ajouté à cette page quelques minutes après la publication. Depuis la 1.34 ou la 1.35, installe-le une fois à la main : `sudo apt install ./4tafy_1.42_amd64.deb`.\n**iPhone** : `4tafy.ipa` est ajouté lui aussi quelques minutes après.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.42/4tafy.ipa",
+      "size": 9561289
     }
   ],
   "news": []
