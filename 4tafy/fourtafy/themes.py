@@ -86,10 +86,10 @@ def _glyph(kind, color):
     return f.as_posix()
 
 
-def build_qss(settings, maximized=False):
+def build_qss(settings):
     c = settings.colors
     op = settings["panel_opacity"] / 100
-    R = 0 if maximized else settings["radius"]
+    R = settings["radius"]
     r = max(4, min(settings["radius"], 10))
     fs = settings["font_size"]
     font = settings["font_family"]
@@ -297,7 +297,7 @@ QToolTip {{ background: {c['panel']}; color: {t}; border: 1px solid {hair}; padd
 QDialog, QMessageBox, QInputDialog, QColorDialog {{ background: {c['panel']}; }}
 QMessageBox QPushButton, QInputDialog QPushButton, QDialog QPushButton#dlg {{
     background: {soft2}; color: {t}; padding: 6px 18px; min-width: 70px; border-radius: 7px; }}
-""" + style_qss(settings)
+""" + square_qss(settings) + style_qss(settings)
 
 
 # =========================================================================== styles de thème (la FORME)
@@ -326,6 +326,16 @@ def style_of(settings):
     st = settings.data.get("style") if hasattr(settings, "data") else None
     st = st if isinstance(st, dict) else {}
     return dict(STYLE_DEFAULTS, **{k: v for k, v in st.items() if k in STYLE_DEFAULTS})
+
+
+def square_qss(settings):
+    """Coins droits quand la fenêtre touche les bords de l'écran : MainWindow met la propriété « edge » sur ces trois
+    panneaux et ne restyle qu'eux (changer toute la feuille figeait 4tafy plusieurs secondes)."""
+    out = ['QFrame#side[edge="true"] { border-top-left-radius: 0px; }',
+           'QFrame#content[edge="true"] { border-top-right-radius: 0px; }']
+    if not style_of(settings)["glass"]:         # la capsule Liquid Glass reste ronde
+        out.append('QFrame#bar[edge="true"] { border-bottom-left-radius: 0px; border-bottom-right-radius: 0px; }')
+    return "\n".join(out) + "\n"
 
 
 def style_qss(settings):

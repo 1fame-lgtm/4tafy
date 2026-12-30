@@ -2126,6 +2126,12 @@ EN.update({
     "Pour l'ouvrir tout de suite : Ctrl+Maj+A.":
         "After two minutes without touching anything, only the cover, the lyrics and the time remain. Move the mouse to come "
         "back. To open it right away: Ctrl+Shift+A.",
+    # plein écran (1.41)
+    "Plein écran sans attendre": "Full screen without the wait",
+    "Agrandir la fenêtre ou appuyer sur F11 ne bloque plus 4tafy pendant plusieurs secondes. Avec le thème Liquid Glass, "
+    "la barre de lecture ne passe plus par-dessus le mode cinéma.":
+        "Maximizing the window or pressing F11 no longer freezes 4tafy for several seconds. With the Liquid Glass theme, "
+        "the player bar no longer covers cinema mode.",
     # mode cinéma (1.40)
     "Mode cinéma (Ctrl+Maj+C)": "Cinema mode (Ctrl+Shift+C)", "Quitter le mode cinéma (Échap)": "Leave cinema mode (Esc)",
     "Film": "Film", "Spectre": "Spectrum", "Reflet": "Mirror", "Mur": "Wall", "Kaléidoscope": "Kaleidoscope",

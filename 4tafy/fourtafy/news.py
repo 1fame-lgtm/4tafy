@@ -11,6 +11,11 @@ from .themes import qcolor
 
 # version → [(icône, titre, détail)] ; la plus récente d'abord
 NEWS = [
+    ("1.41", [
+        ("cinema", "Plein écran sans attendre",
+         "Agrandir la fenêtre ou appuyer sur F11 ne bloque plus 4tafy pendant plusieurs secondes. Avec le thème Liquid "
+         "Glass, la barre de lecture ne passe plus par-dessus le mode cinéma."),
+    ]),
     ("1.40", [
         ("cinema", "Le mode cinéma",
          "Le nouveau bouton à côté du cœur met le son en cours sur tout l'écran, sans les paroles. Six styles faits avec "

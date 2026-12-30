@@ -677,6 +677,7 @@ class MainWindow(QMainWindow):
         bar.raise_()
         if hasattr(self, "outline"):
             self.outline.raise_()
+        self._cinema_top()
         ml.setContentsMargins(0, 0, 0, zone)
         m = sl.contentsMargins()
         sl.setContentsMargins(m.left(), m.top(), m.right(), zone if over_side else 10)
@@ -1157,7 +1158,8 @@ class MainWindow(QMainWindow):
         fx.configure(s)                       # couleurs et réglages des effets (quadrillage, lueurs, animations)
         app = QApplication.instance()
         app.setFont(QFont(s["font_family"], s["font_size"]))
-        qss = build_qss(s, self._filled())
+        self.restyle_shape()
+        qss = build_qss(s)
         if app.styleSheet() != qss:           # tout restyler prend du temps : seulement si ça change
             app.setStyleSheet(qss)
         self._built(0.66)
@@ -1326,6 +1328,7 @@ class MainWindow(QMainWindow):
         self._fade_lbl.raise_()
         self.toast_lbl.raise_()
         self.outline.raise_()
+        self._cinema_top()
         self._fade_slide.stop()
         from .fx import STATE
         if STATE.get("motion", True):
@@ -2358,7 +2361,14 @@ class MainWindow(QMainWindow):
     def _place_outline(self):
         self.outline.setGeometry(self.bg.rect())
         self.outline.raise_()
+        self._cinema_top()
         self.toast_lbl.raise_()
+
+    def _cinema_top(self):
+        """Le mode cinéma reste devant tout ce qui vient de repasser au premier plan (capsule, liseré, fondu)."""
+        view = getattr(getattr(self, "cinema", None), "view", None)
+        if view is not None:
+            view.raise_()
 
     def _fit_bar(self):
         """Barre du bas : la zone de gauche prend la même largeur que celle de droite (commandes bien au centre),
@@ -2399,13 +2409,18 @@ class MainWindow(QMainWindow):
             self.lights.update()
 
     def restyle_shape(self):
-        """Coins ronds ou droits selon la place de la fenêtre. Tout restyler fige 4tafy un moment : seulement si ça
-        change, et jamais pendant le mode cinéma (l'interface est cachée, il le redemande en se fermant)."""
+        """Coins ronds ou droits selon la place de la fenêtre : seuls les trois panneaux qui touchent les coins sont
+        restylés (tout restyler figeait 4tafy). Pendant le mode cinéma l'interface est cachée : il le redemande."""
         if getattr(getattr(self, "cinema", None), "view", None) is not None:   # (au démarrage, il n'existe pas encore)
             return
-        qss = build_qss(self.settings, self._filled())
-        if QApplication.instance().styleSheet() != qss:
-            QApplication.instance().setStyleSheet(qss)
+        edge = self._filled()
+        for name in ("side", "content", "bar"):
+            w = self.findChild(QFrame, name)
+            if w is not None and bool(w.property("edge")) != edge:
+                w.setProperty("edge", edge)
+                w.style().unpolish(w)
+                w.style().polish(w)
+                w.update()
 
     def showEvent(self, e):
         super().showEvent(e)
