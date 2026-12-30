@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.40.0",
+          "buildVersion": "43",
+          "date": "2026-12-30T00:37:43Z",
+          "localizedDescription": "## 4tafy 1.40\n\n**Mode cinéma (PC)**\n- Un nouveau bouton à côté du cœur met le son en cours sur tout l'écran, sans les paroles. Raccourci : Ctrl+Maj+C.\n- Six styles faits avec la pochette :\n  - **Film** : la pochette en très grand, qui avance lentement entre deux bandes noires.\n  - **Vinyle** : un disque géant qui tourne au bord de l'écran et ralentit à la pause.\n  - **Spectre** : des barres blanches qui suivent le son, des deux côtés de la pochette.\n  - **Reflet** : la pochette tourne au-dessus d'un sol brillant, sous des projecteurs.\n  - **Mur** : les pochettes de ta bibliothèque défilent en biais.\n  - **Kaléidoscope** : la pochette se répète en miroir.\n- Bouge la souris pour voir les commandes, flèches gauche et droite pour changer de style, Échap pour revenir. Le dernier style est gardé.\n\nL'app iPhone ne change pas dans cette version.\n\n**Installation Windows** : télécharge `4tafy-Setup-1.40.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.\n**Linux** : `4tafy_1.40_amd64.deb` (Debian 12+, Ubuntu 22.04+) est ajouté à cette page quelques minutes après la publication. Depuis la 1.34 ou la 1.35, installe-le une fois à la main : `sudo apt install ./4tafy_1.40_amd64.deb`.\n**iPhone** : `4tafy.ipa` est ajouté lui aussi quelques minutes après.",
+          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.40/4tafy.ipa",
+          "size": 9507075,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.39.0",
           "buildVersion": "42",
           "date": "2026-12-25T20:10:51Z",
@@ -98,26 +107,17 @@
           "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.31/4tafy.ipa",
           "size": 9804323,
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.30.0",
-          "buildVersion": "30",
-          "date": "2026-12-19T16:43:36Z",
-          "localizedDescription": "## 4tafy 1.30\n\n**Mixer 2 sons**\n- Sélectionne 2 sons, clic droit, « Mixer ces 2 sons (superposés)… » : ils deviennent un seul son où on entend les deux en même temps.\n- Volume de chaque son, décalage possible du 2e son, niveau harmonisé. Le mix s'appelle « Mix · A × B » et sa pochette mélange les deux pochettes, marquée MIX.\n\n**Clic droit** : chaque action du menu d'un son a maintenant son icône.\n\n**Installation** : télécharge `4tafy-Setup-1.30.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.",
-          "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.30/4tafy.ipa",
-          "size": 9804327,
-          "minOSVersion": "15.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.39.0",
-      "versionDate": "2026-12-25T20:10:51Z",
-      "versionDescription": "## 4tafy 1.39\n\n**L'accueil prend les couleurs du son (PC)**\n- Le son en cours en grand, avec ses paroles et la suite ; un vinyle sort de la pochette et tourne pendant la lecture. « Reprendre » relance le son là où tu l'avais laissé.\n- Mur de pochettes : ta bibliothèque rangée par couleur, par écoutes ou par date.\n- Mode ambiance après deux minutes sans rien toucher, ou tout de suite avec Ctrl+Maj+A.\n- File d'attente en carrousel, vraie page artiste avec ses albums, playlists qui s'ouvrent en éventail, cartes qui se penchent sous la souris, barre de lecture qui ondule.\n- Ctrl+K : titres, artistes, playlists et paroles au même endroit.\n- Pastille en haut de l'écran quand 4tafy est réduit, avec pause et suivant.\n- Tout se coupe un par un dans Paramètres, « Animations et raccourcis ».\n- Le choix du profil s'enchaîne avec l'ouverture de 4tafy, sans fermer de fenêtre.\n\n**L'app iPhone refaite**\n- Lecteur et mini-lecteur aux couleurs de la pochette ; glisse les pochettes pour changer de son.\n- Nouvel accueil, playlists en grille, mur de pochettes, pages playlist et artiste avec un en-tête qui se replie, recherche par genre.\n- Barre du bas flottante, paroles plus grandes, animations coupées si l'iPhone demande de les réduire.\n\n**Imports**\n- Environ 30 % de demandes en moins à YouTube par titre. Si YouTube demande de ralentir, 4tafy cherche sur SoundCloud, seulement si le titre, l'artiste et la durée correspondent.\n\n**Installation Windows** : télécharge `4tafy-Setup-1.39.exe`. Si 4tafy",
-      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.39/4tafy.ipa",
-      "size": 9507077
+      "version": "1.40.0",
+      "versionDate": "2026-12-30T00:37:43Z",
+      "versionDescription": "## 4tafy 1.40\n\n**Mode cinéma (PC)**\n- Un nouveau bouton à côté du cœur met le son en cours sur tout l'écran, sans les paroles. Raccourci : Ctrl+Maj+C.\n- Six styles faits avec la pochette :\n  - **Film** : la pochette en très grand, qui avance lentement entre deux bandes noires.\n  - **Vinyle** : un disque géant qui tourne au bord de l'écran et ralentit à la pause.\n  - **Spectre** : des barres blanches qui suivent le son, des deux côtés de la pochette.\n  - **Reflet** : la pochette tourne au-dessus d'un sol brillant, sous des projecteurs.\n  - **Mur** : les pochettes de ta bibliothèque défilent en biais.\n  - **Kaléidoscope** : la pochette se répète en miroir.\n- Bouge la souris pour voir les commandes, flèches gauche et droite pour changer de style, Échap pour revenir. Le dernier style est gardé.\n\nL'app iPhone ne change pas dans cette version.\n\n**Installation Windows** : télécharge `4tafy-Setup-1.40.exe`. Si 4tafy est déjà installé, il propose la mise à jour tout seul.\n**Linux** : `4tafy_1.40_amd64.deb` (Debian 12+, Ubuntu 22.04+) est ajouté à cette page quelques minutes après la publication. Depuis la 1.34 ou la 1.35, installe-le une fois à la main : `sudo apt install ./4tafy_1.40_amd64.deb`.\n**iPhone** : `4tafy.ipa` est ajouté lui aussi quelques minutes après.",
+      "downloadURL": "https://github.com/1fame-lgtm/4tafy/releases/download/1.40/4tafy.ipa",
+      "size": 9507075
     }
   ],
   "news": []
