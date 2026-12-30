@@ -13,8 +13,11 @@ pendant le défilement). L'horloge est lissée pour que le remplissage avance sa
 """
 import json
 import math
+import os
 import threading
 import time
+import zlib
+from collections import OrderedDict
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QLinearGradient, QPainter, QPainterPath, QPen,
@@ -24,6 +27,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFrame, 
                                QPlainTextEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
 from .audio_out import read_pcm
+from . import config
 from . import graphics as gfx
 from . import lyrics as L
 from .widgets import ArtistLabel, ClickSlider, ElidedLabel
@@ -631,23 +635,73 @@ def spectrum_bands(pcm, sr=SPECTRUM_RATE):
 
 
 class SpectrumLoader(QObject):
-    """Décode le son en mono 22 kHz (léger) puis calcule son spectre dans un thread."""
-    ready = Signal(str, object)   # id du titre, tableau (ou None)
+    """Le spectre d'un son, sans attendre : les barres bougent dès le premier morceau décodé, puis le tableau s'allonge
+    (décoder va bien plus vite que la musique). Gardé en mémoire et sur le disque ; celui du son suivant est préparé."""
+    ready = Signal(str, object)   # id du titre, tableau (ou None) ; envoyé plusieurs fois, de plus en plus long
+    _got = Signal(object)
+    STEPS = (1, 4, 12, 35, 100, 280)            # secondes décodées à partir desquelles on montre ce qu'on a
+    KEEP = 150                                  # fichiers gardés sur le disque (~100 Ko chacun)
+    _mem = OrderedDict()
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.dec = None
         self.tid = None
         self.chunks = []
+        self._size = self._step = self._shown = 0
+        self._next, self._ahead = None, None    # son suivant à préparer, et qui s'en charge
+        self._got.connect(self._on_bands)
 
-    def load(self, tid, path, duration):
+    @staticmethod
+    def _file(tid):
+        return config.DATA_DIR / "cache" / "spectrum" / f"{tid}.bin"
+
+    @classmethod
+    def cached(cls, tid):
+        import numpy as np
+        if tid in cls._mem:
+            cls._mem.move_to_end(tid)
+            return cls._mem[tid]
+        try:
+            f = cls._file(tid)
+            bands = np.frombuffer(zlib.decompress(f.read_bytes()), np.uint8).reshape(-1, N_BANDS)
+            os.utime(f)
+        except (OSError, ValueError, zlib.error):
+            return None
+        cls._remember(tid, bands)
+        return bands
+
+    @classmethod
+    def _remember(cls, tid, bands):
+        cls._mem[tid] = bands
+        while len(cls._mem) > 12:
+            cls._mem.popitem(last=False)
+
+    @classmethod
+    def _store(cls, tid, bands):
+        try:
+            f = cls._file(tid)
+            f.parent.mkdir(parents=True, exist_ok=True)
+            tmp = f.with_suffix(".tmp")
+            tmp.write_bytes(zlib.compress(bands.tobytes(), 6))
+            os.replace(tmp, f)
+            old = sorted(f.parent.glob("*.bin"), key=lambda x: x.stat().st_mtime)[:-cls.KEEP]
+            for x in old:
+                x.unlink(missing_ok=True)
+        except OSError:
+            pass                                # disque plein : il sera recalculé la prochaine fois
+
+    def load(self, tid, path, duration, following=None):
         from PySide6.QtMultimedia import QAudioDecoder, QAudioFormat
         self.stop()
-        self.tid = tid
-        import os
+        self.tid, self._next = tid, following
         if not path or duration > 20 * 60 or not os.path.isfile(str(path)):   # mix > 20 min ou fichier absent
             return self.ready.emit(tid, None)
-        self.chunks = []
+        bands = self.cached(tid)
+        if bands is not None:
+            self.ready.emit(tid, bands)
+            return self._prepare()
+        self._size = self._step = self._shown = 0
         dec = QAudioDecoder(self)
         fmt = QAudioFormat()
         fmt.setSampleRate(SPECTRUM_RATE)
@@ -655,13 +709,16 @@ class SpectrumLoader(QObject):
         fmt.setSampleFormat(QAudioFormat.Int16)
         dec.setAudioFormat(fmt)
         dec.setSource(QUrl.fromLocalFile(str(path)))
-        dec.bufferReady.connect(lambda: self.chunks.append(read_pcm(dec)))
-        dec.finished.connect(lambda: self._done(dec, tid))
+        dec.bufferReady.connect(lambda: self._chunk(dec))
+        dec.finished.connect(lambda: self._done(dec))
         dec.error.connect(lambda _e: self.ready.emit(tid, None) if dec is self.dec else None)
         self.dec = dec
         dec.start()
 
     def stop(self):
+        self.chunks = []
+        if self._ahead is not None:
+            self._ahead.stop()
         dec, self.dec = self.dec, None
         if dec is not None:
             for sig in (dec.bufferReady, dec.finished, dec.error):
@@ -673,21 +730,61 @@ class SpectrumLoader(QObject):
             dec.setSource(QUrl())   # rend le fichier (Windows le verrouille sinon)
             dec.deleteLater()
 
-    def _done(self, dec, tid):
+    def _chunk(self, dec):
         if dec is not self.dec:
             return
-        data, self.chunks = b"".join(self.chunks), []
-        self.stop()
+        while dec.bufferAvailable():            # tout ce qui est prêt d'un coup : l'interface n'est pas ralentie
+            data = read_pcm(dec)
+            if not data:
+                break
+            self.chunks.append(data)
+            self._size += len(data)
+        if self._step < len(self.STEPS) and self._size >= self.STEPS[self._step] * SPECTRUM_RATE * 2:
+            self._step += 1
+            self._compute(False)
+
+    def _done(self, dec):
+        if dec is self.dec:
+            self._compute(True)
+
+    def _compute(self, last):
+        chunks, tid = list(self.chunks), self.tid
+        if last:
+            self.stop()
 
         def work():
             import numpy as np
             try:
-                bands = spectrum_bands(np.frombuffer(data, dtype=np.int16))
+                bands = spectrum_bands(np.frombuffer(b"".join(chunks), dtype=np.int16))
             except Exception:
                 bands = None
-            self.ready.emit(tid, bands)
-
+            if last and bands is not None:
+                self._store(tid, bands)
+            try:
+                self._got.emit((tid, bands, last))
+            except RuntimeError:
+                pass                            # page fermée entre-temps
         threading.Thread(target=work, daemon=True).start()
+
+    def _on_bands(self, got):
+        tid, bands, last = got
+        if last and bands is not None:
+            self._remember(tid, bands)
+        if tid != self.tid:                     # on est déjà passé à un autre son
+            return
+        n = 0 if bands is None else len(bands)
+        if last or n > self._shown:
+            self._shown = n
+            self.ready.emit(tid, bands)
+        if last:
+            self._prepare()
+
+    def _prepare(self):
+        t, self._next = self._next, None
+        if t and self.cached(t["id"]) is None:
+            if self._ahead is None:
+                self._ahead = SpectrumLoader(self)
+            self._ahead.load(t["id"], t.get("path"), t.get("duration") or 0)
 
 
 class CoverArt(QWidget):
@@ -1502,7 +1599,7 @@ class KaraokePage(QWidget):
             self.spectrum.stop()
             self._say("note", "Rien en lecture", "Lance une musique pour chanter avec ses paroles.")
             return
-        self.spectrum.load(t["id"], t.get("path"), t.get("duration") or 0)
+        self.spectrum.load(t["id"], t.get("path"), t.get("duration") or 0, self.m.player.next_track())
         self._show_lines([], False, loading=True)
 
         def work(track=dict(t)):

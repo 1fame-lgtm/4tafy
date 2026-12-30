@@ -13,10 +13,17 @@
 //   GET /s/<code>                 version web, ouverte sur ce partage (l'adresse du site principal y renvoie)
 //   GET /s/<code>/manifest        playlists et sons
 //   GET /s/<code>/<kind>/<id>     fichier (Range accepté : lecture et avance rapide dans le navigateur)
+// Synchro entre appareils (mêmes playlists sur PC, Linux et iPhone) :
+//   GET / PUT / DELETE /api/sync/<salle>       un seul bloc par synchro, chiffré par les applis : le serveur ne peut
+//                                              pas le lire. En-têtes : Authorization: Bearer <jeton>, X-Rev (révision
+//                                              connue). PUT refusé (409) si un autre appareil a écrit entre-temps.
+//   Stockage : un Durable Object par synchro (écritures dans l'ordre), effacé après 180 jours sans visite.
 // Divers : GET /api/latest -> dernière version publiée sur GitHub (pour les boutons de téléchargement).
 //
 // Stockage : Workers KV, tout expire tout seul après SHARE_DAYS jours. Une valeur KV fait 25 Mio au plus : les
 // fichiers sont découpés en morceaux de 20 Mio.
+
+import { DurableObject } from "cloudflare:workers";
 
 const CHUNK = 20 * 1024 * 1024;
 const KINDS = new Set(["audio", "cover", "plcover"]);
@@ -56,6 +63,7 @@ async function route(request, env, ctx) {
       if (parts.length === 4 && parts[3] === "manifest" && m === "PUT") return putManifest(request, env, code);
       if (parts.length === 5 && m === "PUT") return putFile(request, env, code, parts[3], parts[4], url);
     }
+    if (parts[1] === "sync" && parts.length === 3 && env.SYNC) return syncRoom(request, env, parts[2]);
     return json({ error: "Introuvable" }, 404);
   }
 
@@ -174,6 +182,94 @@ async function allowCreate(request) {
   if (n >= 20) return false;
   await cache.put(key, new Response(String(n + 1), { headers: { "Cache-Control": "max-age=3600" } }));
   return true;
+}
+
+// ============================================================================================ synchro
+const ROOM_RE = /^[0-9a-f]{40}$/;
+const SYNC_MAX = 1_900_000;                 // une ligne d'un Durable Object fait 2 Mo au plus
+const SYNC_DAYS = 180;
+
+async function syncRoom(request, env, room) {
+  if (!ROOM_RE.test(room)) return json({ error: "Synchro inconnue" }, 404);
+  const auth = request.headers.get("Authorization") || "";
+  if (!/^Bearer [0-9a-f]{64}$/.test(auth)) return json({ error: "Non autorisé" }, 403);
+  const hash = await sha256(auth.slice(7));
+  const stub = env.SYNC.get(env.SYNC.idFromName(room));
+  const rev = clampInt(request.headers.get("X-Rev"), -1, Number.MAX_SAFE_INTEGER, -1);
+  const bin = (body, status, r) => new Response(body, {
+    status, headers: { "Content-Type": "application/octet-stream", "Cache-Control": "no-store", "X-Rev": String(r) },
+  });
+  if (request.method === "GET") {
+    const d = await stub.read(hash, rev);
+    if (d.status === 204) return bin(null, 204, d.rev);
+    if (d.status !== 200) {
+      const r = json({ error: d.status === 410 ? "Synchro arrêtée" : "Synchro introuvable" }, d.status);
+      r.headers.set("X-Sync", "1");           // réponse voulue : les applis ignorent un 404 venu d'ailleurs
+      return r;
+    }
+    return bin(d.data, 200, d.rev);
+  }
+  if (request.method === "PUT") {
+    if (Number(request.headers.get("Content-Length") || 0) > SYNC_MAX) return json({ error: "Bibliothèque trop grande" }, 413);
+    const data = await request.arrayBuffer();
+    if (!data.byteLength || data.byteLength > SYNC_MAX) return json({ error: "Bibliothèque trop grande" }, 413);
+    if (rev <= 0 && !(await allowCreate(request))) return json({ error: "Trop de créations, réessaie dans une heure." }, 429);
+    const d = await stub.write(hash, rev, data);
+    return d.status === 200 ? bin(null, 200, d.rev) : json({ error: "Refusé" }, d.status);
+  }
+  if (request.method === "DELETE") {
+    const d = await stub.erase(hash);
+    return json({ ok: d.status === 200 }, d.status);
+  }
+  return json({ error: "Méthode inconnue" }, 405);
+}
+
+export class SyncRoom extends DurableObject {
+  row() {
+    this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS room (id INTEGER PRIMARY KEY, hash TEXT, rev INTEGER, data BLOB)");
+    return this.ctx.storage.sql.exec("SELECT hash, rev, data FROM room WHERE id = 1").toArray()[0];
+  }
+
+  async keep() {                             // repousse l'effacement, une fois par jour au plus
+    const at = Date.now() + SYNC_DAYS * 86400000;
+    const now = await this.ctx.storage.getAlarm();
+    if (!now || at - now > 86400000) await this.ctx.storage.setAlarm(at);
+  }
+
+  async read(hash, rev) {
+    if (!(await this.ctx.storage.getAlarm())) return { status: 404 };      // jamais écrite : rien à créer
+    const r = this.row();
+    if (!r) return { status: 404 };
+    if (r.hash !== hash) return { status: 403 };
+    if (r.rev < 0) return { status: 410 };
+    await this.keep();
+    return r.rev === rev ? { status: 204, rev } : { status: 200, rev: r.rev, data: r.data };
+  }
+
+  async write(hash, rev, data) {
+    const r = this.row();
+    if (r && r.hash !== hash) return { status: 403 };
+    if (r && r.rev < 0) return { status: 410 };
+    if ((r ? r.rev : 0) !== rev) return { status: 409 };
+    this.ctx.storage.sql.exec("INSERT OR REPLACE INTO room (id, hash, rev, data) VALUES (1, ?, ?, ?)", hash, rev + 1, data);
+    await this.keep();
+    return { status: 200, rev: rev + 1 };
+  }
+
+  async erase(hash) {                        // contenu effacé tout de suite ; reste « arrêtée », pour prévenir les autres appareils
+    if (!(await this.ctx.storage.getAlarm())) return { status: 404 };
+    const r = this.row();
+    if (r && r.hash !== hash) return { status: 403 };
+    this.ctx.storage.sql.exec("INSERT OR REPLACE INTO room (id, hash, rev, data) VALUES (1, ?, -1, NULL)", hash);
+    return { status: 200 };
+  }
+
+  async clear() {
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+  }
+
+  alarm() { return this.clear(); }
 }
 
 // ============================================================================================ version web

@@ -33,6 +33,7 @@ UNCERTAIN = 70  # en dessous de ce score, la correspondance est jugée douteuse
 
 
 def norm(s):
+    s = (s or "").replace("œ", "oe").replace("Œ", "oe").replace("æ", "ae").replace("Æ", "ae").replace("’", "'")
     s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
     s = s.replace("&", " and ").replace("$", "s")
     s = re.sub(r"[^a-z0-9]+", " ", s)

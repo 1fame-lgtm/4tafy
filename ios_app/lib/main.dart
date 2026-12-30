@@ -22,12 +22,15 @@ import 'services/bg_download.dart';
 import 'services/pc_sync.dart';
 import 'services/share_link.dart';
 import 'services/spotify.dart';
+import 'services/sync.dart';
+import 'services/sync_core.dart';
 import 'ui/add_menu.dart';
 import 'ui/home.dart';
 import 'ui/library_page.dart';
 import 'ui/look.dart';
 import 'ui/now_playing.dart';
 import 'ui/search.dart';
+import 'ui/sync_page.dart';
 import 'ui/widgets.dart';
 
 Future<void> main() async {
@@ -41,6 +44,7 @@ Future<void> main() async {
   player = PlayerController(library, settings);
   importer = Importer(library);
   follow = Follow(settings);
+  deviceSync = SyncService(library, importer, toast)..load();
   lyricsIndex = LyricsIndex(library);
   watchQueueEnd();
   importer.finished.listen((r) {
@@ -53,7 +57,9 @@ Future<void> main() async {
   runApp(const FourtafyApp());
   // app ouverte par le QR code du PC (lien « fourtafy://recevoir?… »)
   final first = WidgetsBinding.instance.platformDispatcher.defaultRouteName;
-  if (PcLink.parse(first) != null) {
+  if (parseSyncCode(first.contains('://') ? first : '').isNotEmpty) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => openSync(parseSyncCode(first)));
+  } else if (PcLink.parse(first) != null) {
     WidgetsBinding.instance.addPostFrameCallback((_) => openReceive(PcLink.parse(first)));
   } else if (SharedPlaylist.isShare(first)) {
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_openShared(first)));
@@ -81,6 +87,10 @@ class _LinkObserver with WidgetsBindingObserver {
     final text = routeInformation.uri.toString();
     if (SharedPlaylist.isShare(text)) {
       unawaited(_openShared(text));
+      return true;
+    }
+    if (text.contains('://') && parseSyncCode(text).isNotEmpty) {
+      openSync(parseSyncCode(text));
       return true;
     }
     final link = PcLink.parse(text);

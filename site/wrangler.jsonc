@@ -10,6 +10,8 @@
   "workers_dev": true,
   "assets": { "directory": "./public", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*", "/s/*"] },
   "kv_namespaces": [{ "binding": "SHARES", "id": "c0289987e9964e51a08f004d135cb5ad" }],
+  "durable_objects": { "bindings": [{ "name": "SYNC", "class_name": "SyncRoom" }] },   // synchro entre appareils
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncRoom"] }],
   "vars": {
     "WEB_ORIGIN": "https://4tafy-web.1fame.workers.dev",   // version web (wrangler.web.jsonc)
     "SHARE_DAYS": "7",

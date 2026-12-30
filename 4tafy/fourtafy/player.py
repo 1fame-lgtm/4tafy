@@ -97,6 +97,11 @@ class Player(QObject):
     def is_playing(self):
         return self.mp.playbackState() == QMediaPlayer.PlayingState
 
+    def next_track(self):
+        """Le son qui suit dans la file (None à la fin), pour préparer son affichage."""
+        ids = self.upcoming()
+        return self.lib.get(ids[0]) if ids else None
+
     def upcoming(self):
         return self.queue[self.index + 1:] if self.index >= 0 else list(self.queue)
 

@@ -22,6 +22,7 @@ import 'package:fourtafy/core/store.dart';
 import 'package:fourtafy/main.dart';
 import 'package:fourtafy/services/extras.dart';
 import 'package:fourtafy/services/importer.dart';
+import 'package:fourtafy/services/sync.dart';
 import 'package:fourtafy/services/lyrics.dart';
 import 'package:fourtafy/services/pc_sync.dart';
 import 'package:fourtafy/ui/add_menu.dart';
@@ -153,6 +154,7 @@ Future<void> fakeData() async {
   player = PlayerController(library, settings, engine: FakeEngine());
   importer = Importer(library);
   follow = Follow(settings);
+  deviceSync = SyncService(library, importer, (_) {});
   discover = Discover(library, settings);
   lyricsIndex = LyricsIndex(library);
   await player.playIds(ids, demo != null ? 3 : 1);

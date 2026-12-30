@@ -31,6 +31,7 @@ class Library:
     def __init__(self, path=LIBRARY_FILE):
         self.path = Path(path)
         self.lock = threading.RLock()
+        self.rev = 0              # +1 à chaque enregistrement (la synchro voit qu'il y a du nouveau)
         self.tracks = {}
         self.playlists = []
         self.profile = _config.PROFILE_ID
@@ -80,6 +81,7 @@ class Library:
 
     def save(self):
         with self.lock:
+            self.rev += 1
             ensure_dirs()
             if self.profile == "main":
                 self._write(self.path, {"version": 1, "tracks": list(self.tracks.values()),

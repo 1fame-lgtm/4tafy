@@ -12,11 +12,13 @@ import 'core/theme.dart';
 import 'services/deezer.dart';
 import 'services/extras.dart';
 import 'services/importer.dart';
+import 'services/sync.dart';
 
 late Settings settings;
 late Library library;
 late PlayerController player;
 late Importer importer;
+late SyncService deviceSync;
 late Follow follow;
 late Discover discover;
 late LyricsIndex lyricsIndex;

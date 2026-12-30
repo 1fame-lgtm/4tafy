@@ -11,6 +11,18 @@ from .themes import qcolor
 
 # version → [(icône, titre, détail)] ; la plus récente d'abord
 NEWS = [
+    ("1.42", [
+        ("repeat", "Les mêmes playlists partout",
+         "Tes playlists, tes titres likés et tes écoutes deviennent les mêmes sur ton PC, ton Linux et ton iPhone. Pour commencer : Paramètres, « Synchroniser mes appareils ». Tout est chiffré avant de partir, le site 4tafy ne peut rien lire."),
+        ("cinema", "Créer un clip vidéo",
+         "Clic droit sur un son, « Créer un clip vidéo… » : choisis le passage, 10, 15 ou 30 secondes, et un style avec les paroles, la pochette ou un vinyle. La vidéo est au format des stories et de TikTok."),
+        ("quiz", "Blind test",
+         "Sur l'Accueil : reconnais tes propres sons en quinze secondes, seul ou jusqu'à quatre joueurs, chacun son tour. La pochette devient nette avec le temps."),
+        ("trophy", "Succès et niveaux",
+         "Ton niveau monte avec tes heures d'écoute, et seize succès se débloquent au fil du temps. À retrouver sur l'Accueil."),
+        ("note", "Pluie, et des barres sans attente",
+         "Nouveau style du mode cinéma : des gouttes glissent sur la pochette floue. Et les barres du son sous le titre s'affichent presque tout de suite, au lieu de plusieurs secondes."),
+    ]),
     ("1.41", [
         ("cinema", "Plein écran sans attendre",
          "Agrandir la fenêtre ou appuyer sur F11 ne bloque plus 4tafy pendant plusieurs secondes. Avec le thème Liquid "

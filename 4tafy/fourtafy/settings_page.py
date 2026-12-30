@@ -596,6 +596,10 @@ class SettingsPage(QScrollArea):
         self.updater.applied.connect(self._on_applied)
         self._show_installed()
 
+        # ------------------------------------------------ synchro
+        c = card("Synchro", "repeat")
+        self.sync_info = row(c, "Mes appareils", "", ghost("Synchroniser mes appareils", self._open_sync))
+
         # ------------------------------------------------ iPhone
         c = card("iPhone", "phone")
         row(c, "4tafy sur iPhone", "Le tuto pas à pas pour installer l'app. Pour copier une playlist : clic droit "
@@ -684,6 +688,15 @@ class SettingsPage(QScrollArea):
         self.upd_restore.setEnabled(self._last_backup() is not None)
         extra = f" (« {st['label']} » du {self._fmt_date(st['date'])})" if st.get("label") else ""
         self.upd_status.setText(f"Version installée : <b>{local_label()}</b>{extra}")
+
+    def _open_sync(self):
+        from .sync import SyncDialog
+        SyncDialog(self.m).exec()
+
+    def show_sync(self):
+        from .i18n import tr
+        self.sync_info.setText(tr("Mêmes playlists, titres likés et écoutes sur tes PC et ton iPhone.") + " "
+                               + self.m.sync.summary() + ("" if self.m.sync.summary().endswith(".") else "."))
 
     def _iphone_guide(self):
         from .iphone_guide import IphoneGuideDialog
@@ -855,6 +868,8 @@ class SettingsPage(QScrollArea):
     def load(self):
         """Synchronise les contrôles avec les réglages."""
         self._loading = True
+        if hasattr(self.m, "sync"):
+            self.show_sync()
         s = self.s
         every = {**self.my_btns, **self.preset_btns}
         for name, b in every.items():

@@ -48,6 +48,7 @@ dependencies:
   media_kit_libs_windows_audio: ^1.0.9
   flutter_js: ^0.8.7
   background_downloader: ^9.7.1
+  crypto: ^3.0.6          # synchro entre appareils
 
 dev_dependencies:
   flutter_test:

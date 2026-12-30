@@ -676,6 +676,14 @@ class HomePage(QScrollArea, OnlineAdder):
         t.setToolTip("4tafy Wrapped : ton année en musique, en une image à partager")
         t.clicked.connect(m.show_wrapped)
         tiles.append(t)
+        from .blindtest import tile_pixmap as tile
+        t = Tile(tile("quiz", "#6366f1", "#312e81"), "Blind test")
+        t.setToolTip("Reconnais tes sons, seul ou à plusieurs")
+        t.clicked.connect(m.show_blindtest)
+        tiles.append(t)
+        t = Tile(tile("trophy", "#f59e0b", "#7c2d12"), "Succès et niveau")
+        t.clicked.connect(m.show_success)
+        tiles.append(t)
         for pl in lib.playlists[:6]:
             t = Tile(m.playlist_cover(pl, 64, 6), pl["name"])
             t.clicked.connect(lambda pid=pl["id"]: m.open_playlist(pid))

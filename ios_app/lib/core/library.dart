@@ -54,6 +54,7 @@ class Playlist {
 class Library extends ChangeNotifier {
   final Map<String, Track> tracks = {};
   final List<Playlist> playlists = [];
+  int rev = 0;               // +1 à chaque enregistrement (la synchro voit qu'il y a du nouveau)
   File get _file => Paths.file('library.json');
 
   void load() {
@@ -76,6 +77,7 @@ class Library extends ChangeNotifier {
   }
 
   void save({bool notify = true}) {
+    rev++;
     writeJson(_file, {
       'tracks': {for (final t in tracks.values) t.id: t.data},
       'playlists': [for (final p in playlists) p.data],

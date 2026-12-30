@@ -21,6 +21,15 @@ const _coverMax = 3 * 1024 * 1024;
 const _audioExt = {'m4a', 'mp3', 'aac', 'wav', 'flac', 'aif', 'aiff', 'caf'};
 const _coverExt = {'jpg', 'jpeg', 'png', 'webp'};
 
+/// Adresse du site 4tafy (partage et synchro) : elle peut changer sans mettre l'app à jour.
+Future<String> shareSite() async {
+  try {
+    final u = (await getText(_siteFile, timeout: const Duration(seconds: 8))).trim().replaceAll(RegExp(r'/+$'), '');
+    if (RegExp(r'^https://[0-9A-Za-z.\-]+$').hasMatch(u)) return u;
+  } catch (_) {}
+  return _defaultSite;
+}
+
 class ShareException implements Exception {
   final String message;
   const ShareException(this.message);
@@ -112,14 +121,7 @@ class OnlineShare {
 
   void cancel() => cancelled = true;
 
-  Future<String> _site() async {
-    if (fixedSite != null) return fixedSite!;
-    try {
-      final u = (await getText(_siteFile, timeout: const Duration(seconds: 8))).trim().replaceAll(RegExp(r'/+$'), '');
-      if (RegExp(r'^https://[0-9A-Za-z.\-]+$').hasMatch(u)) return u;
-    } catch (_) {}
-    return _defaultSite;
-  }
+  Future<String> _site() async => fixedSite ?? await shareSite();
 
   Future<Map<String, dynamic>> _send(String method, String url, {List<int>? body, Map<String, String>? headers,
       Duration timeout = const Duration(minutes: 5)}) async {

@@ -1,4 +1,4 @@
-"""Mode cinéma : le son en cours sur tout l'écran, sans les paroles, dans six styles faits avec sa pochette.
+"""Mode cinéma : le son en cours sur tout l'écran, sans les paroles, dans sept styles faits avec sa pochette.
 
 S'ouvre avec le bouton à côté de « J'aime » ou Ctrl+Maj+C. Les commandes n'apparaissent que si la souris bouge ;
 flèches gauche et droite pour changer de style, Échap pour revenir. Le style choisi est gardé.
@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QWidget
 from . import graphics as gfx
 from .stage_view import motion, soft_shadow
 
-STYLES = [("film", "Film"), ("vinyl", "Vinyle"), ("spectrum", "Spectre"), ("mirror", "Reflet"), ("wall", "Mur"),
+STYLES = [("film", "Film"), ("vinyl", "Vinyle"), ("spectrum", "Spectre"), ("mirror", "Reflet"), ("wall", "Mur"), ("rain", "Pluie"),
           ("kaleido", "Kaléidoscope")]
 KEYS = [k for k, _n in STYLES]
 DOCK_ROOM = 104            # bas de l'écran gardé libre pour les commandes : jamais de texte dessous
@@ -335,7 +335,7 @@ class CinemaView(QWidget):
         self.track = dict(t)
         self._cols = palette_from_cover(t, cover_color(t, self.m.settings.colors["accent"]))
         self._res, self._bg, self._bands = {}, None, None
-        self._loader.load(t["id"], t.get("path"), t.get("duration") or 0)
+        self._loader.load(t["id"], t.get("path"), t.get("duration") or 0, self.m.player.next_track())
         self.dock.sync()
         self.update()
 
@@ -774,6 +774,125 @@ class CinemaView(QWidget):
             q.fillRect(QRectF(0, 0, W, H), g)
         p.drawImage(QRectF(0, 0, W, H), self._small(back))
         self._cover(p, x, y, side, 14, 0.02)
+
+    # -- Pluie : la pochette derrière une vitre mouillée, des gouttes qui glissent et laissent une trace nette
+    def _rain_back(self, W, H, soft, light):
+        """La pochette floue sur tout l'écran ; `soft` : taille de l'image floue (petite = très flou)."""
+        src = _square(self.track, 320).toImage().scaled(soft, soft, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+        side = max(W, H)
+        img = QPixmap(W, H)
+        q = QPainter(img)
+        q.setRenderHint(QPainter.SmoothPixmapTransform)
+        big = src.scaled(soft * 5, soft * 5, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)   # deux fois : sans carrés
+        q.drawImage(QRectF((W - side) / 2, (H - side) / 2, side, side), big)
+        q.setPen(Qt.NoPen)
+        rnd = random.Random(11)
+        for i in range(16):                                            # lumières de la ville, floues
+            c = QColor(self._cols[i % len(self._cols)]).lighter(170)
+            r, x, y = H * rnd.uniform(0.03, 0.085), W * rnd.random(), H * rnd.uniform(0.35, 1)
+            g = QRadialGradient(QPointF(x, y), r)
+            for at, a in ((0, 70), (0.75, 52), (1, 0)):
+                c.setAlpha(int(a * light))
+                g.setColorAt(at, c)
+            q.setBrush(g)
+            q.drawEllipse(QPointF(x, y), r, r)
+        q.fillRect(0, 0, W, H, QColor(8, 8, 16, 70) if light < 1 else _white(44))   # la trace d'une goutte est plus claire
+        q.end()
+        return img
+
+    def _rain_drop(self, r):
+        """Une goutte : elle montre la scène à l'envers, sombre en haut, avec un petit reflet."""
+        n = int(r * 2) + 4
+        pm = QPixmap(n, n)
+        pm.fill(Qt.transparent)
+        q = QPainter(pm)
+        q.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        path = QPainterPath()
+        path.addEllipse(QPointF(n / 2, n / 2), r, r)
+        q.setClipPath(path)
+        q.drawImage(QRectF(0, 0, n, n), self._get("lens", lambda: _square(self.track, 64).toImage().mirrored(True, True)))
+        g = QLinearGradient(0, 0, 0, n)
+        for at, c in ((0, QColor(0, 0, 10, 190)), (0.5, QColor(0, 0, 10, 60)), (1, _white(95))):
+            g.setColorAt(at, c)
+        q.fillRect(0, 0, n, n, g)
+        q.setClipping(False)
+        q.setPen(Qt.NoPen)
+        q.setBrush(_white(210))
+        q.drawEllipse(QPointF(n / 2 - r * 0.32, n / 2 - r * 0.42), r * 0.17, r * 0.13)
+        q.end()
+        return pm
+
+    def _rain_glass(self, W, H):
+        """Les gouttes posées sur la vitre (une seule image)."""
+        pm = QPixmap(W, H)
+        pm.fill(Qt.transparent)
+        q = QPainter(pm)
+        q.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        rnd, k = random.Random(5), max(0.9, H / 1080)
+        drops = {r: self._rain_drop(max(1.5, r * k)) for r in (2, 3, 4, 6, 8, 11)}
+        for r, count in ((2, 420), (3, 230), (4, 110), (6, 60), (8, 34), (11, 14)):
+            for _i in range(int(count * 1.35 * W * H / (1920 * 1080) / (k * k))):
+                d = drops[r]
+                z = rnd.uniform(0.8, 1.2)
+                q.drawPixmap(QRectF(rnd.uniform(-10, W), rnd.uniform(-10, H), d.width() * z,
+                                    d.height() * z * rnd.uniform(1, 1.25)), d, QRectF(d.rect()))
+        q.end()
+        return pm
+
+    def _draw_rain(self, p, W, H):
+        side, x, y, _b = self._center("rain")
+        p.drawPixmap(0, 0, self._get("rback", lambda: self._rain_back(W, H, 14, 0.7)))
+        p.drawPixmap(0, 0, self._get("rglass", lambda: self._rain_glass(W, H)))
+        clear, k = self._get("rclear", lambda: self._rain_back(W, H, 44, 1.0)), max(0.9, H / 1080)
+        heads = self._get("rheads", lambda: {r: self._rain_drop(r * k) for r in (9, 12, 15)})
+        rnd = random
+
+        def fall(start):
+            return {"x": rnd.uniform(0.01, 0.99) * W, "y": rnd.uniform(-0.2, 1.1) * H if start else -30 * k,
+                    "r": rnd.choice((9, 12, 15)), "v": rnd.uniform(60, 190) * k, "go": 1.0, "stop": rnd.uniform(0, 3),
+                    "len": rnd.uniform(0.22, 0.6) * H, "s": rnd.uniform(0, 6)}
+        run = self._get("rain", lambda: {"at": self._phase, "all": [fall(True) for _i in range(max(8, int(W / 95)))]})
+        dt, run["at"] = max(0.0, min(0.1, self._phase - run["at"])), self._phase
+        p.setPen(Qt.NoPen)
+        for d in run["all"]:
+            d["stop"] -= dt
+            if d["stop"] <= 0:                                         # elle s'accroche, puis repart d'un coup
+                d["go"] = 0.12 if d["go"] > 0.5 else rnd.uniform(0.8, 1.6)
+                d["stop"] = rnd.uniform(0.3, 1.4) if d["go"] < 0.5 else rnd.uniform(0.8, 3)
+            d["y"] += dt * d["v"] * d["go"] * (1 + 1.6 * self._bass)
+            if d["y"] - d["len"] > H:
+                d.update(fall(False))
+            hy, r, n = d["y"], d["r"] * k, 14
+            left, right = [], []
+            for i in range(n + 1):                                     # trace : fine en haut, large près de la goutte
+                f = i / n
+                yy = hy - d["len"] * (1 - f)
+                xx = d["x"] + 5 * k * math.sin(yy / (70 * k) + d["s"])
+                w = r * 0.82 * f ** 0.6 * (0.86 + 0.14 * math.sin(yy / (23 * k) + d["s"] * 3))
+                left.append(QPointF(xx - w, yy))
+                right.append(QPointF(xx + w, yy))
+            p.setBrush(QBrush(clear))
+            p.setOpacity(0.55)
+            p.drawPolygon(QPolygonF(left + right[::-1]))
+            p.setOpacity(1)
+            hx, pm = d["x"] + 5 * k * math.sin(hy / (70 * k) + d["s"]), heads[d["r"]]
+            p.drawPixmap(QRectF(hx - r * 1.05, hy - r * 1.3, r * 2.1, r * 2.7), pm, QRectF(pm.rect()))
+        shade = self._get("rshade", lambda: self._rain_shade(W, H))
+        p.drawPixmap(0, 0, shade)
+        self._cover(p, x, y, side, 14, 0.02)
+
+    def _rain_shade(self, W, H):
+        pm = QPixmap(W, H)
+        pm.fill(Qt.transparent)
+        q = QPainter(pm)
+        self._vignette(q, W, H, 130, 0)
+        g = QLinearGradient(0, H * 0.5, 0, H)                          # bas plus sombre : le titre se lit toujours
+        g.setColorAt(0, QColor(8, 8, 12, 0))
+        g.setColorAt(0.45, QColor(8, 8, 12, 90))
+        g.setColorAt(1, QColor(8, 8, 12, 165))
+        q.fillRect(0, 0, W, H, g)
+        q.end()
+        return pm
 
     # -- Kaléidoscope : la pochette se répète en miroir et tourne sur elle-même
     def _draw_kaleido(self, p, W, H):

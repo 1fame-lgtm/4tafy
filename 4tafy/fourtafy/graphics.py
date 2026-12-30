@@ -255,6 +255,45 @@ def _draw(name, p, c):
     elif name == "edit":                       # crayon
         p.drawPolygon(_poly((5, 19), (5.6, 15.4), (15.6, 5.4), (18.6, 8.4), (8.6, 18.4)))
         p.drawLine(QPointF(13.6, 7.4), QPointF(16.6, 10.4))
+    elif name == "check":
+        p.setPen(_pen(c, 2.4))
+        p.drawPolyline(_poly((5, 12.8), (10, 17.6), (19.2, 7)))
+    elif name == "moon":
+        a = QPainterPath(); a.addEllipse(QPointF(11.4, 12.6), 8, 8)
+        b = QPainterPath(); b.addEllipse(QPointF(15.8, 8.8), 7, 7)
+        p.setPen(Qt.NoPen); p.setBrush(c)
+        p.drawPath(a.subtracted(b))
+    elif name == "sun":
+        p.setBrush(c)
+        p.drawEllipse(QPointF(12, 12), 3.8, 3.8)
+        for k in range(8):
+            x, y = math.cos(k * math.pi / 4), math.sin(k * math.pi / 4)
+            p.drawLine(QPointF(12 + 7 * x, 12 + 7 * y), QPointF(12 + 9.2 * x, 12 + 9.2 * y))
+    elif name == "flame":
+        path = QPainterPath(); path.moveTo(12.6, 2.6)
+        path.cubicTo(13.6, 7, 18.8, 9.2, 18.8, 14.6); path.cubicTo(18.8, 18.7, 15.7, 21.4, 12, 21.4)
+        path.cubicTo(8.2, 21.4, 5.2, 18.7, 5.2, 14.8); path.cubicTo(5.2, 12.2, 6.5, 10.2, 7.9, 8.8)
+        path.cubicTo(8.3, 10.6, 9.1, 11.6, 10.2, 12); path.cubicTo(9.6, 8.2, 10.4, 5, 12.6, 2.6)
+        p.setPen(Qt.NoPen); p.setBrush(c)
+        p.drawPath(path)
+    elif name == "star":
+        p.setPen(_pen(c, 1.4)); p.setBrush(c)
+        p.drawPolygon(QPolygonF([QPointF(12 + r * math.sin(k * math.pi / 5), 12.6 - r * math.cos(k * math.pi / 5))
+                                 for k in range(10) for r in ((9 if k % 2 == 0 else 3.9),)]))
+    elif name == "trophy":
+        path = QPainterPath(); path.moveTo(7, 4); path.lineTo(17, 4); path.lineTo(17, 9)
+        path.cubicTo(17, 12.4, 14.8, 14.4, 12, 14.4); path.cubicTo(9.2, 14.4, 7, 12.4, 7, 9); path.closeSubpath()
+        p.drawPath(path)
+        p.drawArc(QRectF(3.4, 5.4, 7, 6), 100 * 16, 130 * 16)
+        p.drawArc(QRectF(13.6, 5.4, 7, 6), 80 * 16, -130 * 16)
+        p.drawLine(QPointF(12, 14.4), QPointF(12, 19.6))
+        p.drawLine(QPointF(8, 19.8), QPointF(16, 19.8))
+    elif name == "quiz":                       # blind test : note de musique dans un rond
+        p.drawEllipse(QPointF(12, 12), 9.2, 9.2)
+        p.setPen(_pen(c, 1.8))
+        p.drawPolyline(_poly((11, 15.2), (11, 7.8), (15, 6.8), (15, 9)))
+        p.setPen(Qt.NoPen); p.setBrush(c)
+        p.drawEllipse(QPointF(9.4, 15.3), 1.9, 1.6)
     elif name == "mix":                        # deux sons superposés
         p.drawEllipse(QPointF(9, 12), 5.6, 5.6)
         p.drawEllipse(QPointF(15, 12), 5.6, 5.6)

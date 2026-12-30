@@ -188,7 +188,13 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(0, lambda: live_tap.route(self.player))
         from .wrapped import WrappedPage
         self.wrapped_page = WrappedPage(self)    # 4tafy Wrapped : bilan de l'année en image
+        from .blindtest import BlindTestPage
+        from .clip import ClipPage
+        from .success import SuccessPage, Watcher
+        self.success = Watcher(self)
+        self.blind_page, self.success_page, self.clip_page = BlindTestPage(self), SuccessPage(self), ClipPage(self)
         for p in (self.home, self.tracks_page, self.import_page, self.queue_page, self.settings_page,
+                  self.blind_page, self.success_page, self.clip_page,
                   self.settings_page.params_page, self.studio_page, self.plugins_page, self.lyrics_page,
                   self.artist_page, self.wrapped_page):
             self.stack.addWidget(p)
@@ -227,6 +233,9 @@ class MainWindow(QMainWindow):
         p.queue_changed.connect(lambda: self.queue_page.refresh() if self.view[0] == "queue" else None)
         p.error.connect(self.toast)
         self.worker.library_changed.connect(self.schedule_refresh)
+        from .sync import SyncService
+        self.sync = SyncService(self)                 # mêmes playlists sur tous les appareils
+        self.sync.changed.connect(self.settings_page.show_sync)
         self.worker.log.connect(lambda msg, lvl: self.toast(msg) if lvl == "err" else None)
 
         # réglages de lecture restaurés
@@ -1190,6 +1199,8 @@ class MainWindow(QMainWindow):
         self.eq_btn.sync()
         self.stage_btn.sync()
         self.wrapped_page.apply_theme()
+        for p in (self.blind_page, self.success_page, self.clip_page):
+            p.apply_theme()
         self._search_action.setIcon(gfx.icon("search", s.colors["subtext"]))
         self._top_search_icon.setIcon(gfx.icon("search", s.colors["subtext"]))
         self._top_lib.setIcon(gfx.icon("library", s.colors["subtext"]))
@@ -1283,7 +1294,7 @@ class MainWindow(QMainWindow):
     TITLES = {"home": "Accueil", "library": "Bibliothèque", "liked": "Titres likés", "search": "Recherche",
               "import": "Importer", "queue": "File d'attente", "settings": "Personnaliser", "studio": "Studio",
               "plugins": "Effets & outils", "lyrics": "Paroles", "params": "Paramètres", "artist": "Artiste",
-              "wrapped": "Ton bilan"}
+              "wrapped": "Ton bilan", "blindtest": "Blind test", "success": "Succès", "clip": "Créer un clip"}
 
     def _set_nav(self, key):
         if key in getattr(self, "nav_btns", {}) and not self.nav_btns[key].isChecked():
@@ -1436,6 +1447,28 @@ class MainWindow(QMainWindow):
         self.wrapped_page.open()
         self.stack.setCurrentWidget(self.wrapped_page)
 
+    def show_blindtest(self):
+        self._remember(("blindtest", None))
+        self._set_nav("blindtest")
+        self.blind_page.open()
+        self.stack.setCurrentWidget(self.blind_page)
+
+    def show_success(self):
+        self._remember(("success", None))
+        self._set_nav("success")
+        self.success_page.open()
+        self.stack.setCurrentWidget(self.success_page)
+
+    def show_clip(self, tid):
+        """Créer un clip vidéo d'un son (menu clic droit)."""
+        t = self.lib.get(tid)
+        if not t:
+            return self.show_home()
+        self._remember(("clip", tid))
+        self._set_nav("clip")
+        self.clip_page.open(t)
+        self.stack.setCurrentWidget(self.clip_page)
+
     def show_lyrics(self, toggle=True):
         """Bouton micro : ouvre les paroles en karaoké (re-clic = retour à la page d'avant)."""
         if toggle and self.view[0] == "lyrics":
@@ -1462,6 +1495,7 @@ class MainWindow(QMainWindow):
                 {"library": self.show_library, "liked": self.show_liked, "import": self.show_import,
                  "queue": self.show_queue, "settings": self.show_settings, "params": self.show_params,
                  "studio": self.show_studio, "plugins": self.show_plugins, "wrapped": self.show_wrapped,
+                 "blindtest": self.show_blindtest, "success": self.show_success, "clip": lambda: self.show_clip(pid),
                  "lyrics": lambda: self.show_lyrics(toggle=False)}.get(kind, self.show_home)()
         finally:
             self._navigating = False
@@ -2069,6 +2103,8 @@ class MainWindow(QMainWindow):
             menu.addAction(ic("search"), "Corriger le son (mauvaise musique)…", lambda: self.fix_match(tids[0]))
         if n == 2:
             menu.addAction(ic("mix"), "Mixer ces 2 sons (superposés)…", lambda: self.overlay_mix(tids, pid))
+        if t:
+            menu.addAction(ic("cinema"), "Créer un clip vidéo…", lambda: self.show_clip(tids[0]))
         # le reste, moins courant, est rangé sous « Plus »
         more = sub_menu("Plus", "dots")
         if n >= 2:

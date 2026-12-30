@@ -18,6 +18,7 @@ import 'artist.dart';
 import 'home.dart';
 import 'look.dart';
 import 'sound.dart';
+import 'sync_page.dart';
 import 'widgets.dart';
 import 'wrapped.dart';
 
@@ -143,6 +144,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 'pas de saturation, même avec les basses à fond. Sons téléchargés en AAC, la meilleure qualité proposée.'),
                 style: subStyle(12.5)),
           ),
+        ]),
+        _group(tr('Mes appareils'), [
+          ListenableBuilder(listenable: deviceSync, builder: (_, _) => _link(Icons.devices_rounded, tr('Synchro'),
+              () => _push(const SyncPage()), value: deviceSync.on ? tr('Activée') : tr('Désactivée'))),
         ]),
         _group(tr('Import'), [
           _link(Icons.computer_rounded, tr('Recevoir des playlists du PC'), () => openReceive(null)),
